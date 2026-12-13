@@ -2,10 +2,12 @@ import { createElement } from 'lwc';
 import Today from 'app/today';
 import { SEED } from 'data/seed';
 import { ensureBlockIds } from 'data/model';
+import { getStore } from 'data/store';
 
 // Stored timetables always have row ids; the seed gets them on first save.
 const schedule = ensureBlockIds(SEED);
-const flush = () => Promise.resolve();
+// Store calls and LWC re-renders all settle as microtasks.
+const flush = async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); };
 
 function mount(now) {
   const el = createElement('app-today', { is: Today });
@@ -19,7 +21,10 @@ const $ = (el, sel) => el.shadowRoot.querySelector(sel);
 const text = (el, sel) => $(el, sel).textContent.trim();
 const all = (el, sel) => [...el.shadowRoot.querySelectorAll(sel)].map((n) => n.textContent.trim());
 
+beforeEach(() => localStorage.clear());
+
 afterEach(() => {
+  jest.restoreAllMocks();
   while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
 });
 
@@ -80,5 +85,75 @@ describe('app-today', () => {
     el.now = new Date(2026, 11, 14, 10, 31);
     await flush();
     expect(text(el, '.now .title')).toBe('Free time');
+  });
+
+  describe('done, skip and undo', () => {
+    const gymTime = new Date(2026, 11, 14, 9, 30);
+    const marks = () => getStore().listBlockLogs('2026-12-14', '2026-12-14');
+
+    it('offers Skip and Mark done for the block running now', async () => {
+      const el = mount(gymTime);
+      await flush();
+      expect(all(el, '.actions button')).toEqual(['Skip', 'Mark done']);
+      expect($(el, '.saved')).toBeNull();
+    });
+
+    it('marks the block done with one tap, then undoes it', async () => {
+      const el = mount(gymTime);
+      await flush();
+      $(el, '.primary').click();
+      await flush();
+      expect(text(el, '.status')).toBe('Done ✓');
+      expect($(el, '.actions')).toBeNull();
+      expect(text(el, '[role="status"]')).toBe('Gym marked done');
+      expect(await marks()).toMatchObject([{ blockKey: 'gym', status: 'done' }]);
+
+      $(el, '.undo').click();
+      await flush();
+      expect(all(el, '.actions button')).toEqual(['Skip', 'Mark done']);
+      expect(await marks()).toEqual([]);
+    });
+
+    it('skips the block', async () => {
+      const el = mount(gymTime);
+      await flush();
+      $(el, '.secondary').click();
+      await flush();
+      expect(text(el, '.status')).toBe('Skipped');
+      expect(await marks()).toMatchObject([{ blockKey: 'gym', status: 'skipped' }]);
+    });
+
+    it('shows a mark already stored for today', async () => {
+      await getStore().setBlockStatus('2026-12-14', 'gym', 'skipped');
+      const el = mount(gymTime);
+      await flush();
+      expect(text(el, '.status')).toBe('Skipped');
+    });
+
+    it('starts the next day with no marks', async () => {
+      await getStore().setBlockStatus('2026-12-14', 'gym', 'done');
+      const el = mount(gymTime);
+      await flush();
+      el.now = new Date(2026, 11, 15, 9, 30); // Tuesday, gym again
+      await flush();
+      expect(all(el, '.actions button')).toEqual(['Skip', 'Mark done']);
+    });
+
+    it('goes back to the stored status and says so when saving fails', async () => {
+      jest.spyOn(getStore(), 'setBlockStatus').mockRejectedValueOnce(new Error('offline'));
+      const el = mount(gymTime);
+      await flush();
+      $(el, '.primary').click();
+      await flush();
+      expect(text(el, '.error')).toBe('Couldn’t save that. Try again.');
+      expect(all(el, '.actions button')).toEqual(['Skip', 'Mark done']);
+    });
+
+    it('has no buttons during free time', async () => {
+      const el = mount(new Date(2026, 11, 14, 10, 35));
+      await flush();
+      expect($(el, '.actions')).toBeNull();
+      expect($(el, '.saved')).toBeNull();
+    });
   });
 });

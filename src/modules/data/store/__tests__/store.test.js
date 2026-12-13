@@ -66,3 +66,39 @@ describe('local store: schedule', () => {
     expect(cb).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('local store: block marks', () => {
+  let store;
+  beforeEach(() => {
+    localStorage.clear();
+    store = createLocalStore('test');
+  });
+
+  it('records one mark per date and block, and a second mark replaces it', async () => {
+    await store.setBlockStatus('2026-12-14', 'gym', 'done');
+    await store.setBlockStatus('2026-12-14', 'gym', 'skipped');
+    const logs = await store.listBlockLogs('2026-12-14', '2026-12-14');
+    expect(logs).toHaveLength(1);
+    expect(logs[0]).toMatchObject({ id: '2026-12-14_gym', date: '2026-12-14', blockKey: 'gym', status: 'skipped', deleted: false });
+    expect(logs[0].updatedAt).toEqual(expect.any(Number));
+  });
+
+  it('clears a mark with a soft delete, and can mark it again', async () => {
+    await store.setBlockStatus('2026-12-14', 'gym', 'done');
+    await store.setBlockStatus('2026-12-14', 'gym', null);
+    expect(await store.listBlockLogs('2026-12-14', '2026-12-14')).toEqual([]);
+    expect(JSON.parse(localStorage.getItem('test:blockLogs'))['2026-12-14_gym'].deleted).toBe(true);
+
+    await store.setBlockStatus('2026-12-14', 'gym', 'done');
+    expect(await store.listBlockLogs('2026-12-14', '2026-12-14')).toHaveLength(1);
+  });
+
+  it('lists only marks inside the date range, and tells subscribers about changes', async () => {
+    const cb = jest.fn();
+    store.subscribe('blockLogs', cb);
+    await store.setBlockStatus('2026-12-13', 'gym', 'done');
+    await store.setBlockStatus('2026-12-14', 'run', 'skipped');
+    expect((await store.listBlockLogs('2026-12-14', '2026-12-14')).map((l) => l.blockKey)).toEqual(['run']);
+    expect(cb).toHaveBeenCalledTimes(2);
+  });
+});
