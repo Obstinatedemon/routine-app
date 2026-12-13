@@ -3,7 +3,7 @@
 // Think of it as your Selector + Service layer. Today it is backed by
 // localStorage; in step 2 we add a Firestore adapter with the same methods,
 // and later a FastAPI/Postgres one. Components never change.
-import { blockLogId } from 'data/model';
+import { blockLogId, ensureBlockIds, newRecord } from 'data/model';
 
 /** @typedef {'scheduleVersions' | 'blockLogs' | 'items' | 'goals'} Collection */
 
@@ -12,6 +12,7 @@ import { blockLogId } from 'data/model';
  * because the real backends (Firestore, an HTTP API) are.
  * @typedef {{
  *   getSchedule(date: string): Promise<import('data/model').ScheduleVersion | null>,
+ *   ensureSchedule(today: string, starter: import('data/model').ScheduleVersion): Promise<import('data/model').ScheduleVersion | null>,
  *   saveSchedule(v: import('data/model').ScheduleVersion): Promise<void>,
  *   setBlockStatus(date: string, blockKey: string, status: 'done' | 'skipped' | null): Promise<void>,
  *   listBlockLogs(from: string, to: string): Promise<import('data/model').BlockLog[]>,
@@ -65,6 +66,25 @@ export function createLocalStore(ns = 'routine') {
       return live('scheduleVersions')
         .filter((v) => v.effectiveFrom <= date)
         .sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom))[0] || null;
+    },
+    async ensureSchedule(today, starter) {
+      // First run: save the starter timetable as the first version, with a real
+      // UUID and row ids. It takes effect from its own date, or today if earlier.
+      if (live('scheduleVersions').length === 0) {
+        const first = ensureBlockIds(/** @type {import('data/model').ScheduleVersion} */ (newRecord({
+          effectiveFrom: today < starter.effectiveFrom ? today : starter.effectiveFrom,
+          blocks: starter.blocks,
+          dayDetails: starter.dayDetails
+        })));
+        upsert('scheduleVersions', first);
+        return first;
+      }
+      // Older data may have rows without ids: add them once, so edits can find rows.
+      const current = await this.getSchedule(today);
+      if (!current) return null;
+      const fixed = ensureBlockIds(current);
+      if (fixed !== current) upsert('scheduleVersions', fixed);
+      return fixed;
     },
     async saveSchedule(v) {
       upsert('scheduleVersions', v);

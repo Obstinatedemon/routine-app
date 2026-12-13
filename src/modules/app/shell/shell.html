@@ -1,8 +1,11 @@
 <template>
   <div class="app">
     <header class="top">
-      <p class="date">{dateLabel}</p>
-      <h1>{title}</h1>
+      <div>
+        <p class="date">{dateLabel}</p>
+        <h1>{title}</h1>
+      </div>
+      <button lwc:if={isToday} type="button" class="edit" onclick={handleEditTimetable}>Edit</button>
     </header>
 
     <main class="view">
@@ -37,6 +40,10 @@
             </template>
           </dl>
         </section>
+      </template>
+
+      <template lwc:elseif={isTimetable}>
+        <app-timetable schedule={schedule} today={todayKey} onclose={handleCloseTimetable}></app-timetable>
       </template>
 
       <template lwc:else>

@@ -16,9 +16,11 @@
 /**
  * One time block in the timetable.
  * `days` uses JS getDay(): 0 = Sun ... 6 = Sat.
- * The same `key` may appear twice with different days (e.g. temple at 10:55 Mon–Sat, 9:00 Sun).
+ * `id` identifies this row for editing. `key` is the streak identity: it never
+ * changes once created, and the same key may appear on two rows with different
+ * days (e.g. temple at 10:55 Mon–Sat, 9:00 Sun).
  * @typedef {{
- *   key: string, title: string, detail?: string,
+ *   id: string, key: string, title: string, detail?: string,
  *   start: string, end?: string | null,
  *   days: number[], optional?: boolean, category: string
  * }} Block
@@ -109,8 +111,17 @@ export const blockLogId = (/** @type {string} */ date, /** @type {string} */ key
  * @param {Date} d
  */
 export function blocksForDate(version, d) {
-  const day = d.getDay();
-  const list = version.blocks
+  return blocksForDay(version.blocks, d.getDay());
+}
+
+/**
+ * The blocks on a weekday (0 = Sun ... 6 = Sat), sorted, with computed minute ranges.
+ * Same rules as Today, so the editor and overlap checks agree with what Today shows.
+ * @param {Block[]} blocks
+ * @param {number} day
+ */
+export function blocksForDay(blocks, day) {
+  const list = blocks
     .filter((b) => b.days.includes(day))
     .map((b) => ({ ...b, startMin: toMin(b.start), endMin: b.end ? toMin(b.end) : -1 }))
     .sort((a, b) => a.startMin - b.startMin);
@@ -160,4 +171,193 @@ export function dayDetails(version, d) {
   return DETAIL_LABELS
     .filter(([k]) => row[k])
     .map(([k, label]) => ({ key: k, label, value: row[k] }));
+}
+
+// ---------------------------------------------------------------------------
+// Editing the timetable (FR-01). All pure: they return new objects and never
+// touch storage. The store saves the result.
+
+/** The fields a block row stores. Anything else (startMin, range...) is derived. */
+const BLOCK_FIELDS = /** @type {const} */ ([
+  'id', 'key', 'title', 'detail', 'start', 'end', 'days', 'optional', 'category'
+]);
+
+/** Categories offered in the editor. Existing blocks may use others. */
+export const CATEGORIES = /** @type {const} */ ([
+  'routine', 'gym', 'run', 'care', 'meal', 'learning', 'work', 'sleep'
+]);
+
+/** Display label and dot colour per category, from the UI design. */
+const CATEGORY_INFO = {
+  routine: { label: 'Routine', color: '#80868b' },
+  gym: { label: 'Gym', color: '#2563eb' },
+  run: { label: 'Running', color: '#0891b2' },
+  care: { label: 'Skin care', color: '#db2777' },
+  meal: { label: 'Meals', color: '#ca8a04' },
+  learning: { label: 'Learning', color: '#7c3aed' },
+  work: { label: 'Work', color: '#0f766e' },
+  sleep: { label: 'Sleep', color: '#475569' }
+};
+
+/**
+ * Label and colour for a category. An unknown category (from older data)
+ * gets its own name, capitalised, and a neutral grey.
+ * @param {string} category
+ * @returns {{ label: string, color: string }}
+ */
+export function categoryInfo(category) {
+  const known = CATEGORY_INFO[/** @type {keyof typeof CATEGORY_INFO} */ (category)];
+  if (known) return known;
+  const name = String(category || '');
+  return { label: name ? name[0].toUpperCase() + name.slice(1) : 'Other', color: '#80868b' };
+}
+
+/** Weekdays in the order the editor shows them: Monday first. */
+export const WEEK = /** @type {const} */ ([
+  { day: 1, short: 'Mon', long: 'Monday' }, { day: 2, short: 'Tue', long: 'Tuesday' },
+  { day: 3, short: 'Wed', long: 'Wednesday' }, { day: 4, short: 'Thu', long: 'Thursday' },
+  { day: 5, short: 'Fri', long: 'Friday' }, { day: 6, short: 'Sat', long: 'Saturday' },
+  { day: 0, short: 'Sun', long: 'Sunday' }
+]);
+
+/**
+ * A new streak key. Random, never derived from the title: titles can be
+ * edited, keys can't, and a key that reads like an old title would mislead.
+ */
+export const newBlockKey = () => crypto.randomUUID();
+
+/**
+ * Give every block row an id, keeping ids that exist. Older data (and the seed)
+ * has no row ids; they are added once, when the version is saved.
+ * @param {ScheduleVersion} version
+ * @returns {ScheduleVersion}
+ */
+export function ensureBlockIds(version) {
+  if (version.blocks.every((b) => b.id)) return version;
+  return { ...version, blocks: version.blocks.map((b) => (b.id ? b : { ...b, id: crypto.randomUUID() })) };
+}
+
+/** @param {Record<string, any>} b */
+const pickBlockFields = (b) => {
+  /** @type {Record<string, any>} */
+  const out = {};
+  for (const f of BLOCK_FIELDS) if (b[f] !== undefined) out[f] = b[f];
+  return /** @type {Block} */ (out);
+};
+
+/**
+ * Add a block, or replace the row with the same id.
+ * A new block gets a new id and key. An existing block always keeps its
+ * stored key, whatever the edit says: logs and streaks depend on it.
+ * @param {Block[]} blocks
+ * @param {Partial<Block>} block
+ * @returns {Block[]}
+ */
+export function upsertBlock(blocks, block) {
+  const existing = block.id ? blocks.find((b) => b.id === block.id) : undefined;
+  if (!existing) {
+    return [...blocks, pickBlockFields({ ...block, id: crypto.randomUUID(), key: newBlockKey() })];
+  }
+  const updated = pickBlockFields({ ...block, id: existing.id, key: existing.key });
+  return blocks.map((b) => (b.id === existing.id ? updated : b));
+}
+
+/**
+ * Remove a block row. Earlier versions still hold it, so past days, logs and
+ * streaks stay as they were.
+ * @param {Block[]} blocks
+ * @param {string} id
+ */
+export const removeBlock = (blocks, id) => blocks.filter((b) => b.id !== id);
+
+/**
+ * The version to save after an edit made on `today`.
+ * Editing never rewrites the past: if the current version started before
+ * today, the edit becomes a new version effective today. If it already
+ * started today, it is updated in place (several edits in one day = one version).
+ * @param {ScheduleVersion} current  the version in effect today
+ * @param {Block[]} blocks           the edited block list
+ * @param {string} today             dateKey() of today
+ * @returns {ScheduleVersion}
+ */
+export function editedVersion(current, blocks, today) {
+  if (current.effectiveFrom === today) return { ...current, blocks };
+  return /** @type {ScheduleVersion} */ (newRecord({
+    effectiveFrom: today,
+    blocks,
+    dayDetails: current.dayDetails
+  }));
+}
+
+/**
+ * Other blocks that overlap `candidate` on any of its days.
+ * Ranges are worked out as Today shows them, with the candidate in place:
+ * an open-ended block runs until the next one starts, so it never overlaps.
+ * @param {Block[]} blocks      the timetable (may include the candidate's old row)
+ * @param {Partial<Block>} candidate  the block being saved
+ * @returns {{ id: string, title: string, range: string, days: number[] }[]}
+ */
+export function findOverlaps(blocks, candidate) {
+  const self = candidate.id || '__candidate__';
+  const others = blocks.filter((b) => b.id !== self);
+  const withCandidate = [...others, /** @type {Block} */ ({ ...candidate, id: self })];
+  /** @type {Map<string, { id: string, title: string, range: string, days: number[] }>} */
+  const hits = new Map();
+  for (const day of candidate.days || []) {
+    const list = blocksForDay(withCandidate, day);
+    const me = list.find((b) => b.id === self);
+    if (!me) continue;
+    for (const b of list) {
+      if (b.id === self) continue;
+      if (me.startMin < b.endMin && b.startMin < me.endMin) {
+        const hit = hits.get(b.id) || { id: b.id, title: b.title, range: b.range, days: [] };
+        hit.days.push(day);
+        hits.set(b.id, hit);
+      }
+    }
+  }
+  return [...hits.values()];
+}
+
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$|^24:00$/;
+
+/**
+ * Problems that stop a block from being saved, by field. Empty when valid.
+ * Overlaps are not errors: they are a warning the user can override.
+ * @param {Partial<Block>} b
+ * @returns {Record<string, string>}
+ */
+export function validateBlock(b) {
+  /** @type {Record<string, string>} */
+  const errors = {};
+  if (!b.title || !b.title.trim()) errors.title = 'Enter a title.';
+  if (!b.start || !HHMM.test(b.start)) errors.start = 'Enter a start time.';
+  if (b.end && !HHMM.test(b.end)) errors.end = 'Enter a valid end time, or leave it empty.';
+  else if (b.end && b.start && HHMM.test(b.start) && toMin(b.end) <= toMin(b.start)) {
+    errors.end = 'End must be after the start.';
+  }
+  if (!b.days || b.days.length === 0) errors.days = 'Choose at least one day.';
+  if (!b.category) errors.category = 'Choose a category.';
+  return errors;
+}
+
+/**
+ * The value for an <input type="time">, which can't show 24:00.
+ * @param {string | null | undefined} hhmm
+ */
+export const toTimeInput = (hhmm) => (!hhmm ? '' : hhmm === '24:00' ? '00:00' : hhmm);
+
+/**
+ * A stored time from an <input type="time"> value.
+ * An end of 00:00 means midnight at the end of the day (24:00). A start of
+ * 00:00 stays 24:00 if it was 24:00 before (the nightly sleep block).
+ * @param {string} value
+ * @param {'start' | 'end'} field
+ * @param {string | null | undefined} previous  the stored value before the edit
+ * @returns {string | null}
+ */
+export function fromTimeInput(value, field, previous) {
+  if (!value) return field === 'end' ? null : '';
+  if (value === '00:00' && (field === 'end' || previous === '24:00')) return '24:00';
+  return value;
 }
