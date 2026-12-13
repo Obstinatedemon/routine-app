@@ -33,6 +33,14 @@ afterEach(() => {
   while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
 });
 
+/** The side menu's own shadow root, once open. */
+const drawer = (el) => $(el, 'app-nav-drawer');
+const inDrawer = (el, sel) => drawer(el).shadowRoot.querySelector(sel);
+async function openMenu(el) {
+  $(el, '.menu').click();
+  await flush();
+}
+
 async function mount() {
   const el = createElement('app-shell', { is: Shell });
   document.body.appendChild(el);
@@ -57,18 +65,56 @@ describe('app-shell', () => {
     expect(nowTitle(el)).toBe('Weights');
   });
 
-  it('opens the timetable from Today and goes back', async () => {
+  it('has a menu button and no bottom tabs', async () => {
     const el = await mount();
-    $(el, '.edit').click();
-    await flush();
-    expect($(el, 'h1').textContent).toBe('Timetable');
-    expect($(el, 'app-timetable')).not.toBeNull();
-    expect($(el, '.edit')).toBeNull();
+    expect($(el, '.tabs')).toBeNull();
+    expect($(el, '.menu').getAttribute('aria-label')).toBe('Open menu');
+    expect($(el, '.menu').getAttribute('aria-expanded')).toBe('false');
+    expect(drawer(el)).toBeNull();
+  });
 
-    $(el, 'app-timetable').dispatchEvent(new CustomEvent('close'));
+  it('opens the menu with Today highlighted and the signed-in account', async () => {
+    const el = await mount();
+    await openMenu(el);
+    expect(drawer(el)).not.toBeNull();
+    expect($(el, '.menu').getAttribute('aria-expanded')).toBe('true');
+    expect(drawer(el).current).toBe('today');
+    expect(drawer(el).user).toEqual(ME);
+  });
+
+  it('goes to the week timetable from the menu, and back to Today', async () => {
+    const el = await mount();
+    await openMenu(el);
+    inDrawer(el, '[data-id="timetable"]').click();
+    await flush();
+    expect(drawer(el)).toBeNull();
+    expect($(el, 'h1').textContent).toBe('Week timetable');
+    expect($(el, 'app-timetable')).not.toBeNull();
+    expect($(el, '[aria-label="Full day"]')).toBeNull();
+
+    await openMenu(el);
+    expect(drawer(el).current).toBe('timetable');
+    inDrawer(el, '[data-id="today"]').click();
     await flush();
     expect($(el, 'h1').textContent).toBe('Today');
-    expect($(el, 'app-timetable')).toBeNull();
+
+    // The timetable's own "‹ Today" link also goes back.
+    await openMenu(el);
+    inDrawer(el, '[data-id="timetable"]').click();
+    await flush();
+    $(el, 'app-timetable').dispatchEvent(new CustomEvent('close'));
+    await flush();
+    expect($(el, 'app-today')).not.toBeNull();
+  });
+
+  it('closes the menu and puts focus back on the menu button', async () => {
+    const el = await mount();
+    await openMenu(el);
+    drawer(el).dispatchEvent(new CustomEvent('close'));
+    await flush();
+    expect(drawer(el)).toBeNull();
+    expect(el.shadowRoot.activeElement).toBe($(el, '.menu'));
+    expect($(el, 'h1').textContent).toBe('Today');
   });
 
   it('shows nothing until it knows who is signed in', async () => {
@@ -91,15 +137,13 @@ describe('app-shell', () => {
     expect(nowTitle(el)).toBe('Gym');
   });
 
-  it('signs out from the account card and goes back to the sign-in screen', async () => {
+  it('signs out from the menu and goes back to the sign-in screen', async () => {
     const el = await mount();
-    $(el, '[data-id="stats"]').click();
-    await flush();
-    expect($(el, '.account .meta').textContent).toBe('Signed in as me@example.com');
-
-    $(el, '.account button').click();
+    await openMenu(el);
+    inDrawer(el, '.signout').click();
     await flush();
     expect(signOut).toHaveBeenCalledTimes(1);
+    expect(drawer(el)).toBeNull();
 
     setUser(null); // what Firebase reports after signing out
     await flush();

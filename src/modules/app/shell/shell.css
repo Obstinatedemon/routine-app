@@ -1,56 +1,22 @@
 /* Scoped to this component by shadow DOM; tokens come from :root in index.html. */
+*, *::before, *::after { box-sizing: border-box; }
+
 .app {
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  padding: env(safe-area-inset-top) 16px calc(88px + env(safe-area-inset-bottom));
+  padding: env(safe-area-inset-top) 16px calc(24px + env(safe-area-inset-bottom));
 }
 
-.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 20px 4px 12px; }
-.edit {
-  min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 12px;
-  background: var(--card); color: var(--ink); font: 600 15px var(--font);
-}
-.actions { display: flex; gap: 8px; flex-shrink: 0; }
+/* Header as on the design: menu button, title, then the screen's own actions. */
+.top { display: flex; align-items: center; gap: 12px; padding: 20px 0 12px; }
+.heading { flex-grow: 1; min-width: 0; }
 .icon {
-  display: flex; align-items: center; justify-content: center; width: 44px; height: 44px;
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 44px; height: 44px;
   border: 0; border-radius: 12px; background: var(--card); color: var(--ink);
 }
-.edit:focus-visible, .icon:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.icon:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .date { margin: 0; color: var(--muted); font-size: 14px; }
-h1 { margin: 2px 0 0; font-size: 34px; line-height: 1.05; }
+h1 { margin: 2px 0 0; font-size: 34px; line-height: 1.05; overflow-wrap: anywhere; }
 
 .view { display: grid; gap: 12px; }
-
-.card {
-  background: var(--card);
-  border-radius: var(--radius);
-  padding: 16px 18px;
-}
-
-h2 { margin: 0; font-size: 24px; line-height: 1.15; }
-.meta { margin: 6px 0 0; color: var(--muted); font-size: 15px; }
-
-/* Bottom tab bar: thumb reach on a phone. */
-.tabs {
-  position: fixed;
-  inset: auto 0 0 0;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
-  background: var(--bg);
-  border-top: 1px solid var(--line);
-}
-.tab {
-  min-height: 48px;
-  border: 0;
-  border-radius: 12px;
-  background: none;
-  color: var(--muted);
-  font: 600 14px var(--font);
-}
-.tab.active { color: var(--accent-ink); background: var(--card); }
-.tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-
-.account { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.account .meta { margin: 0; overflow-wrap: anywhere; }

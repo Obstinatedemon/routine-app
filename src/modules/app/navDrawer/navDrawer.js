@@ -1,0 +1,93 @@
+import { LightningElement, api } from 'lwc';
+
+// Icons from the NavDrawer design on the canvas.
+const ICONS = {
+  today: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 15h2',
+  timetable: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 10v10M14 10v10',
+  signOut: 'M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10'
+};
+
+// Only screens that exist. Each later story adds its own item here
+// (Tasks, Goals, Notes, Streaks and history, Reminders, Settings...).
+const ITEMS = [
+  { id: 'today', label: 'Today' },
+  { id: 'timetable', label: 'Week timetable' }
+];
+
+/**
+ * The side menu (RT-56), shown by the shell only while open.
+ * Fires `navigate` with { screen }, `close` and `signout`.
+ */
+export default class NavDrawer extends LightningElement {
+  /** The screen on show: its item is highlighted. */
+  @api current = 'today';
+  /** The signed-in user: { name, email }. */
+  @api user;
+
+  focused = false;
+
+  get items() {
+    return ITEMS.map((it) => {
+      const on = it.id === this.current;
+      return { ...it, icon: ICONS[it.id], cls: on ? 'item current' : 'item', ariaCurrent: on ? 'page' : null };
+    });
+  }
+
+  get signOutIcon() {
+    return ICONS.signOut;
+  }
+
+  get name() {
+    return (this.user && (this.user.name || this.user.email)) || '';
+  }
+
+  get email() {
+    return (this.user && this.user.name && this.user.email) || '';
+  }
+
+  get initial() {
+    return this.name.trim().charAt(0).toUpperCase() || '?';
+  }
+
+  /** Focus starts on the current screen's item, so Enter or Esc gets you straight back. */
+  renderedCallback() {
+    if (this.focused) return;
+    this.focused = true;
+    const start = this.template.querySelector('.item.current') || this.template.querySelector('button');
+    if (start) start.focus();
+  }
+
+  handleItem(event) {
+    this.dispatchEvent(new CustomEvent('navigate', { detail: { screen: event.currentTarget.dataset.id } }));
+  }
+
+  handleClose() {
+    this.dispatchEvent(new CustomEvent('close'));
+  }
+
+  handleSignOut() {
+    this.dispatchEvent(new CustomEvent('signout'));
+  }
+
+  /** A modal: Esc closes it, and Tab stays inside it. */
+  handleKeydown(event) {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      this.handleClose();
+      return;
+    }
+    if (event.key !== 'Tab') return;
+    const buttons = [...this.template.querySelectorAll('.panel button')];
+    if (!buttons.length) return;
+    const first = buttons[0];
+    const last = buttons[buttons.length - 1];
+    const active = this.template.activeElement;
+    if (event.shiftKey && active === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && active === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+}

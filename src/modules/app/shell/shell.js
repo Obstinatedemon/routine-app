@@ -4,23 +4,19 @@ import { getStore } from 'data/store';
 import { signOut, watchUser } from 'data/auth';
 import { dateKey } from 'data/model';
 
-const TABS = [
-  { id: 'today', label: 'Today' },
-  { id: 'goals', label: 'Goals' },
-  { id: 'notes', label: 'Notes' },
-  { id: 'stats', label: 'Stats' }
-];
-
 export default class Shell extends LightningElement {
   // In LWC OSS every class field is reactive: reassigning it re-renders the template.
-  tab = 'today';
   now = new Date();
   /** The timetable version in effect today, from the store. */
   schedule = null;
   /** dateKey() the schedule was loaded for; a new day reloads it. */
   loadedFor = '';
-  /** Which view of the Today tab is open: 'today', 'timetable' or 'fullDay'. */
-  todayView = 'today';
+  /** The screen on show: 'today', 'fullDay' (opened from Today) or 'timetable'. */
+  screen = 'today';
+  /** True while the side menu is open. */
+  menuOpen = false;
+  /** Set when the menu closes, so focus goes back to the menu button. */
+  refocusMenuButton = false;
   /** undefined until Firebase says who is signed in, then a user or null. */
   user = undefined;
   timer;
@@ -60,8 +56,15 @@ export default class Shell extends LightningElement {
     this.unsubscribe = undefined;
     this.schedule = null;
     this.loadedFor = '';
-    this.tab = 'today';
-    this.todayView = 'today';
+    this.screen = 'today';
+    this.menuOpen = false;
+  }
+
+  renderedCallback() {
+    if (!this.refocusMenuButton) return;
+    this.refocusMenuButton = false;
+    const button = this.template.querySelector('.menu');
+    if (button) button.focus();
   }
 
   /** First run saves the starter timetable; after that it reads what is stored. */
@@ -77,33 +80,39 @@ export default class Shell extends LightningElement {
     this.schedule = await getStore().getSchedule(today);
   }
 
-  handleTab(event) {
-    this.tab = event.currentTarget.dataset.id;
-    this.todayView = 'today';
+  handleMenu() {
+    this.menuOpen = true;
   }
 
-  handleEditTimetable() {
-    this.todayView = 'timetable';
+  closeMenu() {
+    this.menuOpen = false;
+    this.refocusMenuButton = true;
   }
 
-  handleCloseTimetable() {
-    this.todayView = 'today';
+  handleNavigate(event) {
+    this.screen = event.detail.screen;
+    this.closeMenu();
+  }
+
+  handleBackToToday() {
+    this.screen = 'today';
   }
 
   handleFullDay() {
-    this.todayView = 'fullDay';
-  }
-
-  handleCloseFullDay() {
-    this.todayView = 'today';
+    this.screen = 'fullDay';
   }
 
   async handleSignOut() {
+    this.menuOpen = false;
     try {
       await signOut();
     } catch (e) {
       console.error(e);
     }
+  }
+
+  get menuExpanded() {
+    return this.menuOpen ? 'true' : 'false';
   }
 
   get isCheckingUser() {
@@ -114,31 +123,32 @@ export default class Shell extends LightningElement {
     return this.user === null;
   }
 
-  get accountLabel() {
-    return this.user ? this.user.email || this.user.name : '';
-  }
-
   get todayKey() {
     return dateKey(this.now);
   }
 
   get isToday() {
-    return this.tab === 'today' && this.todayView === 'today';
+    return this.screen === 'today';
   }
 
   get isTimetable() {
-    return this.tab === 'today' && this.todayView === 'timetable';
+    return this.screen === 'timetable';
   }
 
   get isFullDay() {
-    return this.tab === 'today' && this.todayView === 'fullDay';
+    return this.screen === 'fullDay';
+  }
+
+  /** The menu item to highlight: the full day belongs to Today. */
+  get menuCurrent() {
+    return this.isTimetable ? 'timetable' : 'today';
   }
 
   /** The full day is titled by its date, as on the design. */
   get title() {
-    if (this.isTimetable) return 'Timetable';
+    if (this.isTimetable) return 'Week timetable';
     if (this.isFullDay) return this.dateLabel;
-    return TABS.find((t) => t.id === this.tab).label;
+    return 'Today';
   }
 
   get dateLabel() {
@@ -148,14 +158,5 @@ export default class Shell extends LightningElement {
   /** Today shows the date in its clock card; other views show it above the title. */
   get showDate() {
     return !this.isToday && !this.isFullDay;
-  }
-
-  // Templates can't evaluate expressions, so derived UI state lives in getters.
-  get tabList() {
-    return TABS.map((t) => ({
-      ...t,
-      cls: t.id === this.tab ? 'tab active' : 'tab',
-      ariaCurrent: t.id === this.tab ? 'page' : null
-    }));
   }
 }

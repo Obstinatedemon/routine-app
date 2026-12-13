@@ -5,19 +5,21 @@
   </template>
   <div lwc:else class="app">
     <header class="top">
-      <div>
+      <button type="button" class="icon menu" aria-label="Open menu" aria-haspopup="dialog"
+        aria-expanded={menuExpanded} onclick={handleMenu}>
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"></path></svg>
+      </button>
+      <div class="heading">
         <p lwc:if={showDate} class="date">{dateLabel}</p>
         <h1>{title}</h1>
       </div>
-      <div lwc:if={isToday} class="actions">
-        <button type="button" class="icon" aria-label="Full day" title="Full day" onclick={handleFullDay}>
-          <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-            stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M8 14h3M8 17h6"></path>
-          </svg>
-        </button>
-        <button type="button" class="edit" onclick={handleEditTimetable}>Edit timetable</button>
-      </div>
+      <button lwc:if={isToday} type="button" class="icon" aria-label="Full day" title="Full day" onclick={handleFullDay}>
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M8 14h3M8 17h6"></path>
+        </svg>
+      </button>
     </header>
 
     <main class="view">
@@ -26,32 +28,17 @@
       </template>
 
       <template lwc:elseif={isFullDay}>
-        <app-day-list schedule={schedule} now={now} onclose={handleCloseFullDay}></app-day-list>
+        <app-day-list schedule={schedule} now={now} onclose={handleBackToToday}></app-day-list>
       </template>
 
       <template lwc:elseif={isTimetable}>
-        <app-timetable schedule={schedule} today={todayKey} onclose={handleCloseTimetable}></app-timetable>
-      </template>
-
-      <template lwc:else>
-        <section class="card">
-          <h2>{title}</h2>
-          <p class="meta">Arrives in a later step.</p>
-        </section>
-        <!-- Until the side menu (RT-56) has an account section. -->
-        <section class="card account">
-          <p class="meta">Signed in as {accountLabel}</p>
-          <button type="button" class="edit" onclick={handleSignOut}>Sign out</button>
-        </section>
+        <app-timetable schedule={schedule} today={todayKey} onclose={handleBackToToday}></app-timetable>
       </template>
     </main>
 
-    <nav class="tabs" aria-label="Sections">
-      <template for:each={tabList} for:item="t">
-        <button key={t.id} class={t.cls} data-id={t.id} aria-current={t.ariaCurrent} onclick={handleTab}>
-          {t.label}
-        </button>
-      </template>
-    </nav>
+    <template lwc:if={menuOpen}>
+      <app-nav-drawer current={menuCurrent} user={user}
+        onnavigate={handleNavigate} onclose={closeMenu} onsignout={handleSignOut}></app-nav-drawer>
+    </template>
   </div>
 </template>
