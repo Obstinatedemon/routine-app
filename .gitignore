@@ -4,3 +4,5 @@ android/app/build/
 .env
 *.keystore
 service-account*.json
+.firebase/
+.agents/
