@@ -1,0 +1,99 @@
+import { LightningElement, api } from 'lwc';
+import {
+  blocksForDate, blockNotes, categoryInfo, currentAndNext, fmtClock, fmtMinutes, upcomingBlocks
+} from 'data/model';
+
+/** Dot colour for "Free time" and "Sleep", which are not real blocks. */
+const IDLE_COLOR = '#c8c8c3';
+
+const pad = (n) => String(n).padStart(2, '0');
+
+/**
+ * Today, as on the ClockToday screen: a live clock, the block running now with
+ * time left and progress, and the next two blocks. It only displays: the shell
+ * loads the schedule and passes the time in every second.
+ */
+export default class Today extends LightningElement {
+  /** The timetable version in effect today. */
+  @api schedule;
+  /** The current time, updated by the shell every second. */
+  @api now = new Date();
+
+  get dateLine() {
+    return this.now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  }
+
+  get clock() {
+    const h = this.now.getHours();
+    return {
+      hm: `${h % 12 || 12}:${pad(this.now.getMinutes())}`,
+      sec: `:${pad(this.now.getSeconds())}`,
+      period: h < 12 ? 'AM' : 'PM',
+      label: this.now.toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true })
+    };
+  }
+
+  get blocks() {
+    return this.schedule ? blocksForDate(this.schedule, this.now) : [];
+  }
+
+  get upcomingList() {
+    return this.schedule ? upcomingBlocks(this.schedule, this.now, 2) : [];
+  }
+
+  /** The Now card: a real block, or Free time / Sleep until the next one. */
+  get current() {
+    const state = currentAndNext(this.blocks, this.now);
+    const b = state.current;
+    if (b && b.id) {
+      const { label, color } = categoryInfo(b.category);
+      const pct = Math.round(state.progress * 100);
+      const notes = blockNotes(this.schedule, this.now, b);
+      return {
+        isBlock: true,
+        title: b.title,
+        time: `${b.range} · ${label}${b.optional ? ' · optional' : ''}`,
+        left: `${fmtMinutes(Math.ceil(state.secondsLeft / 60))} left`,
+        pct: String(pct),
+        fillStyle: `width: ${Math.max(3, pct)}%`,
+        dotStyle: `background: ${color}`,
+        notes: notes.join(' · ')
+      };
+    }
+    const next = this.upcomingList[0];
+    if (!next) {
+      return { isBlock: false, title: 'Nothing scheduled', time: 'Add blocks in the timetable', left: '', dotStyle: `background: ${IDLE_COLOR}` };
+    }
+    // Before the first block of the day, or with nothing left today: sleep. Between blocks: free time.
+    const asleep = next.tomorrow || (b && !b.id);
+    const mins = fmtMinutes(Math.ceil(next.secondsUntil / 60));
+    return {
+      isBlock: false,
+      title: asleep ? 'Sleep' : 'Free time',
+      time: `Until ${next.title}${next.tomorrow ? ' tomorrow' : ''} at ${fmtClock(next.startMin)}`,
+      left: asleep ? `${mins} to go` : `${mins} free`,
+      dotStyle: `background: ${IDLE_COLOR}`
+    };
+  }
+
+  get upcoming() {
+    return this.upcomingList.map((u, i) => {
+      const { label, color } = categoryInfo(u.category);
+      const notes = blockNotes(this.schedule, this.now, u);
+      return {
+        id: `${u.tomorrow ? 't' : 'd'}-${u.id || u.key}`,
+        label: i === 0 ? 'Up next' : 'After that',
+        title: u.title,
+        time: u.range,
+        inText: u.tomorrow ? `Tomorrow · ${fmtClock(u.startMin)}` : `in ${fmtMinutes(Math.ceil(u.secondsUntil / 60))}`,
+        taskLine: [label + (u.optional ? ' · optional' : '')].concat(notes).join(' · '),
+        dotStyle: `background: ${color}`,
+        cls: i === 0 ? 'up divided' : 'up'
+      };
+    });
+  }
+
+  get hasUpcoming() {
+    return this.upcoming.length > 0;
+  }
+}

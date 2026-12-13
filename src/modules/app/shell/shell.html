@@ -2,44 +2,15 @@
   <div class="app">
     <header class="top">
       <div>
-        <p class="date">{dateLabel}</p>
+        <p lwc:if={showDate} class="date">{dateLabel}</p>
         <h1>{title}</h1>
       </div>
-      <button lwc:if={isToday} type="button" class="edit" onclick={handleEditTimetable}>Edit</button>
+      <button lwc:if={isToday} type="button" class="edit" onclick={handleEditTimetable}>Edit timetable</button>
     </header>
 
     <main class="view">
       <template lwc:if={isToday}>
-        <section class="card now">
-          <p class="label">Now</p>
-          <template lwc:if={current}>
-            <h2>{current.title}</h2>
-            <p class="meta">{current.range} · {timeLeft} left</p>
-            <div class="bar"><span style={barStyle}></span></div>
-            <p lwc:if={current.detail} class="detail">{current.detail}</p>
-          </template>
-          <template lwc:else>
-            <h2>Nothing scheduled</h2>
-          </template>
-        </section>
-
-        <section lwc:if={next} class="card next">
-          <p class="label">Next</p>
-          <h3>{next.title}</h3>
-          <p class="meta">{next.range} · starts in <strong>{timeToNext}</strong></p>
-        </section>
-
-        <section class="card details">
-          <p class="label">Today's details</p>
-          <dl>
-            <template for:each={details} for:item="d">
-              <div key={d.key} class="row">
-                <dt>{d.label}</dt>
-                <dd>{d.value}</dd>
-              </div>
-            </template>
-          </dl>
-        </section>
+        <app-today schedule={schedule} now={now}></app-today>
       </template>
 
       <template lwc:elseif={isTimetable}>

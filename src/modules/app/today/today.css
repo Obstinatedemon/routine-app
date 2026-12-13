@@ -1,0 +1,50 @@
+/* The page-wide box-sizing rule in index.html does not reach into shadow DOM. */
+*, *::before, *::after { box-sizing: border-box; }
+
+/* Sizes and colours follow the ClockToday screen on the design canvas. */
+.today { display: grid; gap: 14px; }
+
+/* Clock: a dark card in both colour schemes, as drawn. */
+.clock {
+  display: grid; gap: 8px; padding: 14px 18px; border-radius: 20px;
+  background: #121417; color: #fff;
+}
+@media (prefers-color-scheme: dark) {
+  .clock { background: var(--card); }
+}
+.date { margin: 0; font-size: 14px; color: #c9ccd1; }
+.time {
+  display: flex; align-items: baseline; gap: 6px; margin: 0;
+  font-variant-numeric: tabular-nums; line-height: 1;
+}
+.hm { font-size: 52px; font-weight: 700; letter-spacing: -1px; }
+.sec { font-size: 22px; font-weight: 600; color: #c9ccd1; }
+.period { font-size: 18px; font-weight: 600; }
+
+/* Now */
+.now {
+  display: grid; gap: 10px; padding: 14px 16px; border-radius: 20px; border: 2px solid var(--accent);
+}
+.head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+h2 {
+  margin: 0; font-size: 13px; letter-spacing: 0.6px; text-transform: uppercase; color: var(--accent-ink);
+}
+.left, .in { font-size: 14px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+.what { display: flex; align-items: center; gap: 10px; }
+.stack { display: grid; gap: 1px; }
+.dot { width: 10px; height: 10px; border-radius: 5px; flex-shrink: 0; }
+.dot.big { width: 12px; height: 12px; border-radius: 6px; }
+.now .title { font-size: 24px; font-weight: 700; line-height: 1.15; }
+.now .when { font-size: 15px; color: var(--muted); }
+.progress { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.fill { height: 8px; border-radius: 4px; background: var(--accent); transition: width 1s linear; }
+.notes { margin: 0; font-size: 14px; line-height: 1.4; }
+
+/* Up next and After that */
+.upcoming { display: grid; padding: 4px 16px; border-radius: 20px; background: var(--card); }
+.up { display: grid; gap: 4px; padding: 12px 0; }
+.up.divided { border-bottom: 1px solid var(--line); }
+.label { font-size: 13px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase; color: var(--muted); }
+.up .title { flex-grow: 1; min-width: 0; font-size: 18px; font-weight: 700; line-height: 1.25; }
+.up .when { flex-shrink: 0; white-space: nowrap; font-size: 14px; color: var(--muted); }
+.task { padding-left: 20px; font-size: 14px; line-height: 1.4; }

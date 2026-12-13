@@ -6,6 +6,8 @@ import { editedVersion, upsertBlock } from 'data/model';
 // Store calls and LWC re-renders all settle as microtasks.
 const flush = async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); };
 const $ = (el, sel) => el.shadowRoot.querySelector(sel);
+// The block running now, inside app-today.
+const nowTitle = (el) => $(el, 'app-today').shadowRoot.querySelector('.now .title').textContent;
 
 beforeEach(() => {
   localStorage.clear();
@@ -28,7 +30,7 @@ async function mount() {
 describe('app-shell', () => {
   it('shows the stored timetable in Today, seeding it on first run', async () => {
     const el = await mount();
-    expect($(el, '.now h2').textContent).toBe('Gym');
+    expect(nowTitle(el)).toBe('Gym');
     expect(await getStore().getSchedule('2026-12-14')).not.toBeNull();
   });
 
@@ -39,7 +41,7 @@ describe('app-shell', () => {
     const gym = v.blocks.find((b) => b.key === 'gym');
     await store.saveSchedule(editedVersion(v, upsertBlock(v.blocks, { ...gym, title: 'Weights' }), '2026-12-14'));
     await flush();
-    expect($(el, '.now h2').textContent).toBe('Weights');
+    expect(nowTitle(el)).toBe('Weights');
   });
 
   it('opens the timetable from Today and goes back', async () => {
