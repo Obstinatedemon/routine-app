@@ -1,7 +1,8 @@
 import {
   dateKey, monthKey, blocksForDay, ensureBlockIds, upsertBlock, removeBlock,
   editedVersion, findOverlaps, validateBlock, toTimeInput, fromTimeInput,
-  CATEGORIES, categoryInfo, fmtMinutes, upcomingBlocks, blockNotes, blocksForDate
+  CATEGORIES, categoryInfo, fmtMinutes, upcomingBlocks, blockNotes, blocksForDate,
+  yearKey, itemScopeKey, newTask, shiftPeriod, periodTitle
 } from 'data/model';
 import { SEED } from 'data/seed';
 
@@ -238,5 +239,58 @@ describe('blocksForDay ranges', () => {
   it('shows a block with no length as a single time, not 12:00 AM–12:00 AM', () => {
     const sleep = blocksForDate(SEED, new Date(2026, 11, 14)).find((b) => b.key === 'sleep');
     expect(sleep.range).toBe('12:00 AM');
+  });
+});
+
+describe('task levels', () => {
+  const d = new Date(2026, 11, 13, 9);
+
+  it('keys each of the five levels', () => {
+    expect(yearKey(d)).toBe('2026');
+    expect(itemScopeKey('block', d, 'gym')).toBe('2026-12-13|gym');
+    expect(itemScopeKey('day', d)).toBe('2026-12-13');
+    expect(itemScopeKey('month', d)).toBe('2026-12');
+    expect(itemScopeKey('year', d)).toBe('2026');
+    expect(itemScopeKey('global', d)).toBe('global');
+  });
+
+  it('uses the local date, not UTC, just after midnight', () => {
+    const early = new Date(2026, 11, 14, 0, 30); // still 13 Dec in UTC
+    expect(itemScopeKey('day', early)).toBe('2026-12-14');
+  });
+
+  it('makes a task with the base fields, trimmed text and its category', () => {
+    const t = newTask({ scope: 'month', d, text: '  Read 2 books ', category: 'learning' });
+    expect(t).toMatchObject({ kind: 'task', scope: 'month', scopeKey: '2026-12', text: 'Read 2 books', done: false, category: 'learning', deleted: false });
+    expect(t.id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(t.updatedAt).toEqual(expect.any(Number));
+    expect(t.date).toBeUndefined();
+  });
+
+  it('gives block tasks their date and block', () => {
+    const t = newTask({ scope: 'block', d, text: 'Stretch', category: 'gym', blockKey: 'gym' });
+    expect(t).toMatchObject({ scopeKey: '2026-12-13|gym', date: '2026-12-13', blockKey: 'gym' });
+  });
+
+  it('moves between days, months and years without spilling over', () => {
+    expect(dateKey(shiftPeriod('day', d, 19))).toBe('2027-01-01');
+    expect(dateKey(shiftPeriod('day', d, -13))).toBe('2026-11-30');
+    expect(monthKey(shiftPeriod('month', new Date(2027, 0, 31), 1))).toBe('2027-02');
+    expect(monthKey(shiftPeriod('month', d, -12))).toBe('2025-12');
+    expect(yearKey(shiftPeriod('year', d, 1))).toBe('2027');
+  });
+
+  it('titles periods as on the design', () => {
+    expect(periodTitle('day', d, d)).toBe('Today, Sun 13 Dec');
+    expect(periodTitle('day', shiftPeriod('day', d, 1), d)).toBe('Tomorrow, Mon 14 Dec');
+    expect(periodTitle('day', shiftPeriod('day', d, -1), d)).toBe('Yesterday, Sat 12 Dec');
+    expect(periodTitle('day', shiftPeriod('day', d, 5), d)).toBe('Fri 18 Dec');
+    expect(periodTitle('month', d, d)).toBe('December 2026');
+    expect(periodTitle('year', shiftPeriod('year', d, 1), d)).toBe('2027');
+  });
+
+  it('has a Personal category', () => {
+    expect(CATEGORIES).toContain('personal');
+    expect(categoryInfo('personal')).toMatchObject({ label: 'Personal', color: '#4d7c0f' });
   });
 });

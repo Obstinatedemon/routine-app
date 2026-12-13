@@ -6,7 +6,7 @@
 //   Block.key       ~ an External ID: stays the same when you edit times/titles,
 //                     so streaks and logs keep pointing at the same block
 //   BlockLog        ~ one child record per (date, block); id = `${date}_${key}`
-//   Item.scopeKey   ~ a polymorphic lookup: '2026-12-13|gym', '2026-12-13', '2026-12', 'global'
+//   Item.scopeKey   ~ a polymorphic lookup: '2026-12-13|gym', '2026-12-13', '2026-12', '2026', 'global'
 
 /**
  * Every stored record carries these three fields (Id, LastModifiedDate, IsDeleted).
@@ -41,11 +41,17 @@
 
 /** @typedef {Base & { date: string, blockKey: string, status: 'done' | 'skipped', at: number }} BlockLog */
 
+/** @typedef {'block' | 'day' | 'month' | 'year' | 'global'} ItemScope */
+
 /**
+ * A task (or later a note) at one of five levels. scopeKey says which block,
+ * day, month or year it belongs to (see itemScopeKey). Block items also carry
+ * their `date`, so one query finds a day's block tasks.
  * @typedef {Base & {
  *   kind: 'task' | 'note',
- *   scope: 'block' | 'day' | 'month' | 'global',
- *   scopeKey: string, text: string, done: boolean
+ *   scope: ItemScope,
+ *   scopeKey: string, text: string, done: boolean,
+ *   category: string, date?: string, blockKey?: string
  * }} Item
  */
 
@@ -70,6 +76,9 @@ export const dateKey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad
 
 /** @param {Date} d */
 export const monthKey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
+
+/** @param {Date} d */
+export const yearKey = (d) => String(d.getFullYear());
 
 /** 'HH:MM' -> minutes since midnight. '24:00' is allowed and means end of day. */
 export const toMin = (/** @type {string} */ hhmm) => {
@@ -239,7 +248,7 @@ const BLOCK_FIELDS = /** @type {const} */ ([
 
 /** Categories offered in the editor. Existing blocks may use others. */
 export const CATEGORIES = /** @type {const} */ ([
-  'routine', 'gym', 'run', 'care', 'meal', 'learning', 'work', 'sleep'
+  'routine', 'gym', 'run', 'care', 'meal', 'learning', 'work', 'personal', 'sleep'
 ]);
 
 /** Display label, dot colour and row tint per category, from the UI design. */
@@ -251,6 +260,7 @@ const CATEGORY_INFO = {
   meal: { label: 'Meals', color: '#ca8a04', tint: '#f8edc9' },
   learning: { label: 'Learning', color: '#7c3aed', tint: '#ebe1fd' },
   work: { label: 'Work', color: '#0f766e', tint: '#d5efea' },
+  personal: { label: 'Personal', color: '#4d7c0f', tint: '#e3efd5' },
   sleep: { label: 'Sleep', color: '#475569', tint: '#e2e5ea' }
 };
 
@@ -415,4 +425,60 @@ export function fromTimeInput(value, field, previous) {
   if (!value) return field === 'end' ? null : '';
   if (value === '00:00' && (field === 'end' || previous === '24:00')) return '24:00';
   return value;
+}
+
+/**
+ * Which block, day, month or year an item belongs to.
+ * @param {ItemScope} scope
+ * @param {Date} d
+ * @param {string} [blockKey]  for block items
+ */
+export function itemScopeKey(scope, d, blockKey) {
+  switch (scope) {
+    case 'block': return `${dateKey(d)}|${blockKey}`;
+    case 'day': return dateKey(d);
+    case 'month': return monthKey(d);
+    case 'year': return yearKey(d);
+    default: return 'global';
+  }
+}
+
+/**
+ * A new task. Block tasks also record their date and block.
+ * @param {{ scope: ItemScope, d: Date, text: string, category: string, blockKey?: string }} fields
+ * @returns {Item}
+ */
+export function newTask({ scope, d, text, category, blockKey }) {
+  const item = { kind: 'task', scope, scopeKey: itemScopeKey(scope, d, blockKey), text: text.trim(), done: false, category };
+  if (scope === 'block') Object.assign(item, { date: dateKey(d), blockKey });
+  return /** @type {Item} */ (newRecord(item));
+}
+
+/**
+ * The date `steps` days, months or years away, at noon so no clock change
+ * can move it to another day. Day 31 never spills into the next month.
+ * @param {'day' | 'month' | 'year'} scope
+ * @param {Date} d
+ * @param {number} steps
+ */
+export function shiftPeriod(scope, d, steps) {
+  if (scope === 'day') return new Date(d.getFullYear(), d.getMonth(), d.getDate() + steps, 12);
+  if (scope === 'month') return new Date(d.getFullYear(), d.getMonth() + steps, 1, 12);
+  return new Date(d.getFullYear() + steps, 0, 1, 12);
+}
+
+/**
+ * The title above a period's list, as on the design: 'Today, Sun 13 Dec',
+ * 'Tomorrow, Mon 14 Dec', 'Fri 18 Dec', 'December 2026', '2027'.
+ * @param {'day' | 'month' | 'year'} scope
+ * @param {Date} d
+ * @param {Date} today
+ */
+export function periodTitle(scope, d, today) {
+  if (scope === 'year') return yearKey(d);
+  if (scope === 'month') return d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+  const label = d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+  const near = { 0: 'Today', 1: 'Tomorrow', '-1': 'Yesterday' };
+  const diff = Math.round((shiftPeriod('day', d, 0).getTime() - shiftPeriod('day', today, 0).getTime()) / 86400000);
+  return near[diff] ? `${near[diff]}, ${label}` : label;
 }

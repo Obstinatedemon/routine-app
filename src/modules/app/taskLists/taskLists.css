@@ -1,0 +1,91 @@
+*, *::before, *::after { box-sizing: border-box; }
+
+/* Follows the TaskLists screen on the design canvas. */
+.page { display: grid; gap: 14px; min-width: 0; }
+.back {
+  justify-self: start; min-height: 44px; padding: 0 4px; border: 0; background: none;
+  color: var(--accent-ink); font: 600 16px var(--font);
+}
+
+/* Segmented control for the five levels. */
+.levels {
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px;
+  padding: 4px; border-radius: 12px; background: var(--card);
+}
+.level {
+  min-height: 44px; padding: 0 2px; border: 0; border-radius: 9px;
+  background: transparent; color: var(--ink); font: 600 14px var(--font);
+}
+.level.on { background: var(--bg); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); }
+
+/* Category chips scroll sideways, edge to edge. */
+.chips {
+  display: flex; gap: 8px; overflow-x: auto; margin: 0 -16px; padding: 0 16px 2px; scrollbar-width: none;
+}
+.chips::-webkit-scrollbar { display: none; }
+.chip {
+  display: flex; align-items: center; gap: 7px; flex-shrink: 0; min-height: 44px; padding: 0 14px;
+  border: 1px solid var(--line); border-radius: 22px; background: var(--bg); color: var(--ink);
+  font: 600 14px var(--font); white-space: nowrap;
+}
+.chip.on { border-color: var(--ink); background: var(--ink); color: var(--bg); }
+.count { font-weight: 500; opacity: 0.75; }
+.dot { width: 9px; height: 9px; border-radius: 5px; flex-shrink: 0; }
+.dot.big { width: 10px; height: 10px; }
+
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.intro, .empty { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.4; }
+.error { margin: 0; color: var(--danger); }
+
+/* Period header: ‹ title and progress › */
+.period { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.step {
+  width: 44px; height: 44px; flex-shrink: 0; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--bg); color: var(--ink); font: 600 20px var(--font);
+}
+.period-text { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.period-text strong { font-size: 18px; }
+.period-text span { font-size: 14px; color: var(--muted); }
+.period-text.solo { align-items: flex-start; text-align: left; }
+.bar { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.fill { height: 8px; border-radius: 4px; background: var(--accent); transition: width 200ms ease-out; }
+
+.card { display: grid; gap: 4px; padding: 6px 14px 12px; border-radius: var(--radius); background: var(--card); }
+
+.list { margin: 0; padding: 0; list-style: none; }
+.task { display: flex; align-items: center; gap: 4px; border-bottom: 1px solid var(--line); }
+.task label { display: flex; align-items: center; gap: 10px; flex-grow: 1; min-width: 0; min-height: 48px; cursor: pointer; }
+.task input { width: 22px; height: 22px; margin: 0; flex-shrink: 0; accent-color: var(--accent); }
+.text { font-size: 16px; line-height: 1.35; overflow-wrap: anywhere; }
+.task.done .text { color: var(--muted); text-decoration: line-through; }
+.delete {
+  width: 44px; height: 44px; flex-shrink: 0; border: 0; border-radius: 12px;
+  background: none; color: var(--muted); font: 400 24px var(--font);
+}
+
+.add { display: flex; gap: 8px; padding-top: 10px; }
+.add input {
+  flex-grow: 1; min-width: 0; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--bg); color: var(--ink); font: 16px var(--font);
+}
+.add button, .add-open {
+  min-height: 44px; padding: 0 16px; border: 0; border-radius: 12px;
+  background: var(--accent); color: #fff; font: 600 15px var(--font);
+}
+.add-open {
+  justify-self: start; margin-top: 6px; border: 1px solid var(--line);
+  background: var(--bg); color: var(--ink);
+}
+
+/* Blocks level: one card per block. */
+.block { padding: 10px 14px 12px; }
+.block-head { display: flex; align-items: center; gap: 10px; min-height: 36px; }
+.block-head h2 { margin: 0; flex-grow: 1; min-width: 0; font-size: 17px; overflow-wrap: anywhere; }
+.time { font-size: 14px; color: var(--muted); white-space: nowrap; }
+.block-cat { padding-left: 20px; font-size: 13px; font-weight: 600; color: var(--muted); }
+
+@media (prefers-color-scheme: dark) {
+  /* The page colour is darker than the track there: lift the chosen level instead. */
+  .level.on { background: var(--line); box-shadow: none; }
+}

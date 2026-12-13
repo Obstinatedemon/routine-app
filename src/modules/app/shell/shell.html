@@ -34,6 +34,10 @@
       <template lwc:elseif={isTimetable}>
         <app-timetable schedule={schedule} today={todayKey} onclose={handleBackToToday}></app-timetable>
       </template>
+
+      <template lwc:elseif={isTasks}>
+        <app-task-lists schedule={schedule} now={now} onclose={handleBackToToday}></app-task-lists>
+      </template>
     </main>
 
     <template lwc:if={menuOpen}>

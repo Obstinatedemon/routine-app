@@ -11,7 +11,7 @@ export default class Shell extends LightningElement {
   schedule = null;
   /** dateKey() the schedule was loaded for; a new day reloads it. */
   loadedFor = '';
-  /** The screen on show: 'today', 'fullDay' (opened from Today) or 'timetable'. */
+  /** The screen on show: 'today', 'fullDay' (opened from Today), 'timetable' or 'tasks'. */
   screen = 'today';
   /** True while the side menu is open. */
   menuOpen = false;
@@ -139,14 +139,19 @@ export default class Shell extends LightningElement {
     return this.screen === 'fullDay';
   }
 
+  get isTasks() {
+    return this.screen === 'tasks';
+  }
+
   /** The menu item to highlight: the full day belongs to Today. */
   get menuCurrent() {
-    return this.isTimetable ? 'timetable' : 'today';
+    return this.screen === 'fullDay' ? 'today' : this.screen;
   }
 
   /** The full day is titled by its date, as on the design. */
   get title() {
     if (this.isTimetable) return 'Week timetable';
+    if (this.isTasks) return 'Tasks';
     if (this.isFullDay) return this.dateLabel;
     return 'Today';
   }
