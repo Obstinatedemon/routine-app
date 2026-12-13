@@ -16,7 +16,11 @@
       --ink: #121417;
       --muted: #5f6368;
       --line: #e2e2de;
-      --accent: #ff6a13;
+      /* Accent from the UI design. White text on it passes WCAG AA (5.2:1). */
+      --accent: #c2410c;
+      /* Accent used as text or links on the page background. */
+      --accent-ink: #c2410c;
+      --danger: #b91c1c;
       --done: #1f9d55;
       --skip: #9aa0a6;
       --radius: 18px;
@@ -29,6 +33,9 @@
         --ink: #f2f2f0;
         --muted: #a0a4a8;
         --line: #2a2e33;
+        /* #c2410c is too dark to read as text on the dark background. */
+        --accent-ink: #fb923c;
+        --danger: #f87171;
       }
     }
     @media (prefers-reduced-motion: reduce) {

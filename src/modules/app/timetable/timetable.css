@@ -6,7 +6,7 @@
 .link, .add {
   min-height: 44px; padding: 0 14px; border-radius: 12px; font: 600 16px var(--font);
 }
-.link { border: 0; background: none; color: var(--accent); padding-left: 4px; }
+.link { border: 0; background: none; color: var(--accent-ink); padding-left: 4px; }
 .add { border: 0; background: var(--accent); color: #fff; }
 .chips { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
 .chip {

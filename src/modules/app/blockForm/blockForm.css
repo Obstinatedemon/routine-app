@@ -1,29 +1,68 @@
 /* The page-wide box-sizing rule in index.html does not reach into shadow DOM. */
 *, *::before, *::after { box-sizing: border-box; }
 
+/* Layout and sizes follow the BlockRepeat screen on the design canvas. */
+.page { display: grid; gap: 12px; }
+.back {
+  justify-self: start; min-height: 44px; padding: 0 4px; border: 0; background: none;
+  color: var(--accent-ink); font: 600 16px var(--font);
+}
 .card { display: grid; gap: 14px; background: var(--card); border-radius: var(--radius); padding: 16px 18px; }
-h2 { margin: 0; font-size: 22px; }
+h2 { margin: 0; font-size: 26px; line-height: 1.1; }
+h3 { margin: 4px 0 0; font-size: 18px; }
 .field { display: grid; gap: 6px; margin: 0; padding: 0; border: 0; min-width: 0; }
 .field > span, legend { font-size: 14px; color: var(--muted); padding: 0; }
-input[type='text'], input[type='time'], select {
+legend { margin-bottom: 6px; }
+input[type='text'], input[type='time'] {
   min-height: 44px; width: 100%; padding: 8px 12px;
   border: 1px solid var(--line); border-radius: 12px;
   background: var(--bg); color: var(--ink); font: 16px var(--font);
 }
-[aria-invalid='true'] { border-color: #c5221f; }
+[aria-invalid='true'] { border-color: var(--danger); }
 .times { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.hint { margin: -6px 0 0; font-size: 13px; color: var(--muted); }
+.hint { margin: -6px 0 0; font-size: 13px; line-height: 1.4; color: var(--muted); }
+
+/* Category chips: real radio buttons, drawn as pills with a coloured dot. */
+.cats { display: flex; flex-wrap: wrap; gap: 8px; }
+.cat {
+  display: flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 12px;
+  border: 1px solid var(--line); border-radius: 22px; background: var(--bg);
+  color: var(--ink); font: 600 14px var(--font); cursor: pointer;
+}
+.cat.on { border: 2px solid var(--accent); padding: 0 11px; }
+.dot { width: 10px; height: 10px; border-radius: 5px; flex-shrink: 0; }
+.sr-only {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+.cat:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Switch row, as in the design: label on the left, track on the right. */
+.switch-row {
+  display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 0;
+  border: 0; background: none; color: var(--ink); font: 16px var(--font); text-align: start;
+}
+.switch-text { display: grid; gap: 2px; flex-grow: 1; }
+.switch-text small { font-size: 13px; color: var(--muted); }
+.track {
+  position: relative; flex-shrink: 0; width: 44px; height: 26px; border-radius: 13px; background: #80868b;
+}
+.knob {
+  position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 10px; background: #fff;
+}
+[aria-checked='true'] .track { background: var(--accent); }
+[aria-checked='true'] .knob { left: 21px; }
+
 .chips { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
 .chip {
   min-height: 44px; border: 1px solid var(--line); border-radius: 12px;
   background: var(--bg); color: var(--ink); font: 600 14px var(--font);
 }
 .chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
-.check { display: flex; align-items: center; gap: 10px; min-height: 44px; }
-.check input { width: 22px; height: 22px; accent-color: var(--accent); }
-.error { color: #c5221f; font-size: 14px; }
+
+.error { color: var(--danger); font-size: 14px; }
 .warning {
-  border: 2px solid var(--accent); border-radius: 12px; padding: 10px 12px; font-size: 15px;
+  background: var(--bg); border: 2px solid var(--accent); border-radius: 12px; padding: 10px 12px; font-size: 15px;
 }
 .warning ul { margin: 4px 0 0; padding-left: 20px; }
 .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -32,7 +71,7 @@ button.primary, button.secondary, button.danger {
 }
 .primary { background: var(--accent); color: #fff; }
 .secondary { background: var(--bg); color: var(--ink); border: 1px solid var(--line); }
-.danger { background: none; color: #c5221f; }
-button:focus-visible, input:focus-visible, select:focus-visible {
+.danger { background: none; color: var(--danger); }
+button:focus-visible, input:focus-visible {
   outline: 2px solid var(--accent); outline-offset: 2px;
 }

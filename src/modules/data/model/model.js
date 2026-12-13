@@ -187,6 +187,31 @@ export const CATEGORIES = /** @type {const} */ ([
   'routine', 'gym', 'run', 'care', 'meal', 'learning', 'work', 'sleep'
 ]);
 
+/** Display label and dot colour per category, from the UI design. */
+const CATEGORY_INFO = {
+  routine: { label: 'Routine', color: '#80868b' },
+  gym: { label: 'Gym', color: '#2563eb' },
+  run: { label: 'Running', color: '#0891b2' },
+  care: { label: 'Skin care', color: '#db2777' },
+  meal: { label: 'Meals', color: '#ca8a04' },
+  learning: { label: 'Learning', color: '#7c3aed' },
+  work: { label: 'Work', color: '#0f766e' },
+  sleep: { label: 'Sleep', color: '#475569' }
+};
+
+/**
+ * Label and colour for a category. An unknown category (from older data)
+ * gets its own name, capitalised, and a neutral grey.
+ * @param {string} category
+ * @returns {{ label: string, color: string }}
+ */
+export function categoryInfo(category) {
+  const known = CATEGORY_INFO[/** @type {keyof typeof CATEGORY_INFO} */ (category)];
+  if (known) return known;
+  const name = String(category || '');
+  return { label: name ? name[0].toUpperCase() + name.slice(1) : 'Other', color: '#80868b' };
+}
+
 /** Weekdays in the order the editor shows them: Monday first. */
 export const WEEK = /** @type {const} */ ([
   { day: 1, short: 'Mon', long: 'Monday' }, { day: 2, short: 'Tue', long: 'Tuesday' },

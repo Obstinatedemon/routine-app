@@ -1,6 +1,7 @@
 import {
   dateKey, monthKey, blocksForDay, ensureBlockIds, upsertBlock, removeBlock,
-  editedVersion, findOverlaps, validateBlock, toTimeInput, fromTimeInput
+  editedVersion, findOverlaps, validateBlock, toTimeInput, fromTimeInput,
+  CATEGORIES, categoryInfo
 } from 'data/model';
 import { SEED } from 'data/seed';
 
@@ -175,5 +176,19 @@ describe('time inputs', () => {
   it('keeps a 24:00 start as 24:00, and a real 00:00 start as 00:00', () => {
     expect(fromTimeInput('00:00', 'start', '24:00')).toBe('24:00');
     expect(fromTimeInput('00:00', 'start', '23:00')).toBe('00:00');
+  });
+});
+
+describe('categoryInfo', () => {
+  it('gives every editor category a label and a colour', () => {
+    for (const c of CATEGORIES) {
+      const info = categoryInfo(c);
+      expect(info.label).toBeTruthy();
+      expect(info.color).toMatch(/^#[0-9a-f]{6}$/);
+    }
+    expect(categoryInfo('care').label).toBe('Skin care');
+  });
+  it('labels an unknown category by its own name in grey', () => {
+    expect(categoryInfo('temple')).toEqual({ label: 'Temple', color: '#80868b' });
   });
 });

@@ -1,6 +1,6 @@
 import { LightningElement, api } from 'lwc';
 import {
-  CATEGORIES, WEEK, findOverlaps, validateBlock, toTimeInput, fromTimeInput
+  CATEGORIES, WEEK, categoryInfo, findOverlaps, validateBlock, toTimeInput, fromTimeInput
 } from 'data/model';
 
 /**
@@ -62,7 +62,15 @@ export default class BlockForm extends LightningElement {
   get categoryOptions() {
     const list = [...CATEGORIES];
     if (this.draft.category && !list.includes(this.draft.category)) list.push(this.draft.category);
-    return list.map((c) => ({ value: c, label: c[0].toUpperCase() + c.slice(1), selected: c === this.draft.category }));
+    return list.map((c) => {
+      const { label, color } = categoryInfo(c);
+      const selected = c === this.draft.category;
+      return { value: c, label, selected, cls: selected ? 'cat on' : 'cat', dotStyle: `background: ${color}` };
+    });
+  }
+
+  get optionalChecked() {
+    return String(!!this.draft.optional);
   }
 
   /** Overlaps are worked out live, so the warning shows before Save is tapped. */
@@ -93,6 +101,11 @@ export default class BlockForm extends LightningElement {
     if (name === 'start' || name === 'end') value = fromTimeInput(value, name, this._block[name]);
     this.draft = { ...this.draft, [name]: value };
     if (this.errors[name]) this.errors = { ...this.errors, [name]: undefined };
+    this.confirmDelete = false;
+  }
+
+  handleOptional() {
+    this.draft = { ...this.draft, optional: !this.draft.optional };
     this.confirmDelete = false;
   }
 

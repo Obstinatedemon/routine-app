@@ -96,6 +96,49 @@ describe('app-block-form', () => {
     expect(onSave.mock.calls[0][0].detail.end).toBe('24:00');
   });
 
+  it('shows categories as labelled radio chips and saves the one picked', async () => {
+    const el = mount(gym);
+    const onSave = jest.fn();
+    el.addEventListener('save', onSave);
+
+    const chips = $$(el, '.cat');
+    expect(chips.map((c) => c.textContent.trim())).toContain('Skin care');
+    expect($(el, 'input[name="category"]:checked').value).toBe('gym');
+    expect($(el, '.cat.on').textContent.trim()).toBe('Gym');
+
+    $(el, 'input[name="category"][value="care"]').click();
+    await flush();
+    expect($(el, '.cat.on').textContent.trim()).toBe('Skin care');
+    await submit(el);
+    expect(onSave.mock.calls[0][0].detail.category).toBe('care');
+  });
+
+  it('keeps a category the editor does not offer', () => {
+    const el = mount({ ...gym, category: 'temple' });
+    expect($(el, '.cat.on').textContent.trim()).toBe('Temple');
+  });
+
+  it('turns the optional switch on and saves it', async () => {
+    const el = mount(gym);
+    const onSave = jest.fn();
+    el.addEventListener('save', onSave);
+    const sw = $(el, '[role="switch"]');
+    expect(sw.getAttribute('aria-checked')).toBe('false');
+    sw.click();
+    await flush();
+    expect(sw.getAttribute('aria-checked')).toBe('true');
+    await submit(el);
+    expect(onSave.mock.calls[0][0].detail.optional).toBe(true);
+  });
+
+  it('goes back without saving from the back button', () => {
+    const el = mount(gym);
+    const onCancel = jest.fn();
+    el.addEventListener('cancel', onCancel);
+    $(el, '.back').click();
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
   it('asks for a second tap before deleting', async () => {
     const el = mount(gym);
     const onDelete = jest.fn();
