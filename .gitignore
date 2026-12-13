@@ -6,3 +6,6 @@ android/app/build/
 service-account*.json
 .firebase/
 .agents/
+
+# Firebase emulator logs
+*-debug.log
