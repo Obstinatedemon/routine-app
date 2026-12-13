@@ -21,6 +21,7 @@
   },
   "dependencies": {
     "@capacitor/android": "^9.2.0",
-    "@capacitor/core": "^9.2.0"
+    "@capacitor/core": "^9.2.0",
+    "firebase": "^13.5.0"
   }
 }
