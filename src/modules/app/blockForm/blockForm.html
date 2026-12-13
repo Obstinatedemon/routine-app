@@ -1,0 +1,72 @@
+<template>
+  <form class="card" onsubmit={handleSave} novalidate>
+    <h2>{heading}</h2>
+
+    <label class="field">
+      <span>Title</span>
+      <input name="title" type="text" value={draft.title} oninput={handleInput}
+        autocomplete="off" aria-invalid={invalid.title} />
+      <small lwc:if={errors.title} class="error">{errors.title}</small>
+    </label>
+
+    <div class="times">
+      <label class="field">
+        <span>Start</span>
+        <input name="start" type="time" value={startValue} onchange={handleInput} aria-invalid={invalid.start} />
+        <small lwc:if={errors.start} class="error">{errors.start}</small>
+      </label>
+      <label class="field">
+        <span>End (optional)</span>
+        <input name="end" type="time" value={endValue} onchange={handleInput} aria-invalid={invalid.end} />
+        <small lwc:if={errors.end} class="error">{errors.end}</small>
+      </label>
+    </div>
+    <p class="hint">Without an end, the block runs until the next one starts. An end of 00:00 means midnight.</p>
+
+    <fieldset class="field">
+      <legend>Days</legend>
+      <div class="chips">
+        <template for:each={dayOptions} for:item="d">
+          <button key={d.day} type="button" class={d.cls} data-day={d.day}
+            aria-pressed={d.pressed} aria-label={d.long} onclick={handleDay}>{d.short}</button>
+        </template>
+      </div>
+      <small lwc:if={errors.days} class="error">{errors.days}</small>
+    </fieldset>
+
+    <label class="field">
+      <span>Category</span>
+      <select name="category" onchange={handleInput} aria-invalid={invalid.category}>
+        <template for:each={categoryOptions} for:item="c">
+          <option key={c.value} value={c.value} selected={c.selected}>{c.label}</option>
+        </template>
+      </select>
+      <small lwc:if={errors.category} class="error">{errors.category}</small>
+    </label>
+
+    <label class="check">
+      <input name="optional" type="checkbox" checked={draft.optional} onchange={handleInput} />
+      <span>Optional: skipping it never breaks a streak</span>
+    </label>
+
+    <label class="field">
+      <span>Detail (optional)</span>
+      <input name="detail" type="text" value={draft.detail} oninput={handleInput} autocomplete="off" />
+    </label>
+
+    <div lwc:if={hasOverlaps} class="warning" role="status">
+      <strong>Overlaps with:</strong>
+      <ul>
+        <template for:each={overlaps} for:item="o">
+          <li key={o.id}>{o.text}</li>
+        </template>
+      </ul>
+    </div>
+
+    <div class="actions">
+      <button type="button" class="secondary" onclick={handleCancel}>Cancel</button>
+      <button type="submit" class="primary">{saveLabel}</button>
+    </div>
+    <button lwc:if={block.id} type="button" class="danger" onclick={handleDelete}>{deleteLabel}</button>
+  </form>
+</template>

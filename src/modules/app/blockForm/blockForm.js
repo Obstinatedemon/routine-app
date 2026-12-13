@@ -1,0 +1,130 @@
+import { LightningElement, api } from 'lwc';
+import {
+  CATEGORIES, WEEK, findOverlaps, validateBlock, toTimeInput, fromTimeInput
+} from 'data/model';
+
+/**
+ * Form to add or edit one time block. It never saves anything itself: it fires
+ * `save` (detail: the block), `delete` (detail: { id }) or `cancel`, and the
+ * parent decides how to store it.
+ */
+export default class BlockForm extends LightningElement {
+  /** Every block in the timetable, used to flag overlaps before saving. */
+  @api blocks = [];
+
+  _block = {};
+  draft = { days: [] };
+  errors = {};
+  confirmDelete = false;
+
+  /** The block to edit. A block without an id is a new one. */
+  @api
+  get block() {
+    return this._block;
+  }
+  set block(value) {
+    this._block = value || {};
+    this.draft = { ...this._block, days: [...(this._block.days || [])] };
+    this.errors = {};
+    this.confirmDelete = false;
+  }
+
+  get isNew() {
+    return !this._block.id;
+  }
+
+  get heading() {
+    return this.isNew ? 'New block' : 'Edit block';
+  }
+
+  /** aria-invalid per field: 'true' when the field has an error, otherwise absent. */
+  get invalid() {
+    const out = {};
+    for (const k of ['title', 'start', 'end', 'days', 'category']) out[k] = this.errors[k] ? 'true' : null;
+    return out;
+  }
+
+  get startValue() {
+    return toTimeInput(this.draft.start);
+  }
+
+  get endValue() {
+    return toTimeInput(this.draft.end);
+  }
+
+  get dayOptions() {
+    return WEEK.map((w) => {
+      const on = this.draft.days.includes(w.day);
+      return { ...w, pressed: String(on), cls: on ? 'chip on' : 'chip' };
+    });
+  }
+
+  get categoryOptions() {
+    const list = [...CATEGORIES];
+    if (this.draft.category && !list.includes(this.draft.category)) list.push(this.draft.category);
+    return list.map((c) => ({ value: c, label: c[0].toUpperCase() + c.slice(1), selected: c === this.draft.category }));
+  }
+
+  /** Overlaps are worked out live, so the warning shows before Save is tapped. */
+  get overlaps() {
+    if (validateBlock(this.draft).start) return [];
+    const short = (d) => WEEK.find((w) => w.day === d).short;
+    return findOverlaps(this.blocks || [], this.draft).map((o) => ({
+      ...o,
+      text: `${o.title} (${o.range}) on ${o.days.map(short).join(', ')}`
+    }));
+  }
+
+  get hasOverlaps() {
+    return this.overlaps.length > 0;
+  }
+
+  get saveLabel() {
+    return this.hasOverlaps ? 'Save anyway' : 'Save';
+  }
+
+  get deleteLabel() {
+    return this.confirmDelete ? 'Tap again to delete' : 'Delete block';
+  }
+
+  handleInput(event) {
+    const { name, type } = event.target;
+    let value = type === 'checkbox' ? event.target.checked : event.target.value;
+    if (name === 'start' || name === 'end') value = fromTimeInput(value, name, this._block[name]);
+    this.draft = { ...this.draft, [name]: value };
+    if (this.errors[name]) this.errors = { ...this.errors, [name]: undefined };
+    this.confirmDelete = false;
+  }
+
+  handleDay(event) {
+    const day = Number(event.currentTarget.dataset.day);
+    const days = this.draft.days.includes(day)
+      ? this.draft.days.filter((d) => d !== day)
+      : [...this.draft.days, day].sort((a, b) => a - b);
+    this.draft = { ...this.draft, days };
+    if (this.errors.days) this.errors = { ...this.errors, days: undefined };
+  }
+
+  handleSave(event) {
+    event.preventDefault();
+    const errors = validateBlock(this.draft);
+    this.errors = errors;
+    if (Object.keys(errors).length) return;
+    const block = { ...this.draft, title: this.draft.title.trim(), optional: !!this.draft.optional };
+    if (!block.end) block.end = null;
+    if (!block.detail || !block.detail.trim()) delete block.detail;
+    this.dispatchEvent(new CustomEvent('save', { detail: block }));
+  }
+
+  handleDelete() {
+    if (!this.confirmDelete) {
+      this.confirmDelete = true;
+      return;
+    }
+    this.dispatchEvent(new CustomEvent('delete', { detail: { id: this._block.id } }));
+  }
+
+  handleCancel() {
+    this.dispatchEvent(new CustomEvent('cancel'));
+  }
+}
