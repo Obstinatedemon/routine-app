@@ -25,6 +25,34 @@ import { blockLogId, ensureBlockIds, newRecord } from 'data/model';
  * }} Store
  */
 
+/** Later than any real date: getSchedule(FAR_FUTURE) finds any version at all. */
+const FAR_FUTURE = '9999-12-31';
+
+/**
+ * Shared by every adapter. First run saves the starter timetable as the first
+ * version, with a real UUID and row ids, effective from its own date or today
+ * if earlier. Older data may have rows without ids: add them once.
+ * @param {Pick<Store, 'getSchedule' | 'saveSchedule'>} store
+ * @param {string} today
+ * @param {import('data/model').ScheduleVersion} starter
+ */
+export async function ensureScheduleIn(store, today, starter) {
+  if (!(await store.getSchedule(FAR_FUTURE))) {
+    const first = ensureBlockIds(/** @type {import('data/model').ScheduleVersion} */ (newRecord({
+      effectiveFrom: today < starter.effectiveFrom ? today : starter.effectiveFrom,
+      blocks: starter.blocks,
+      dayDetails: starter.dayDetails
+    })));
+    await store.saveSchedule(first);
+    return first;
+  }
+  const current = await store.getSchedule(today);
+  if (!current) return null;
+  const fixed = ensureBlockIds(current);
+  if (fixed !== current) await store.saveSchedule(fixed);
+  return fixed;
+}
+
 /**
  * localStorage adapter. Good enough for step 1 on one device.
  * @param {string} ns  key prefix, so dev and prod data never mix
@@ -68,23 +96,7 @@ export function createLocalStore(ns = 'routine') {
         .sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom))[0] || null;
     },
     async ensureSchedule(today, starter) {
-      // First run: save the starter timetable as the first version, with a real
-      // UUID and row ids. It takes effect from its own date, or today if earlier.
-      if (live('scheduleVersions').length === 0) {
-        const first = ensureBlockIds(/** @type {import('data/model').ScheduleVersion} */ (newRecord({
-          effectiveFrom: today < starter.effectiveFrom ? today : starter.effectiveFrom,
-          blocks: starter.blocks,
-          dayDetails: starter.dayDetails
-        })));
-        upsert('scheduleVersions', first);
-        return first;
-      }
-      // Older data may have rows without ids: add them once, so edits can find rows.
-      const current = await this.getSchedule(today);
-      if (!current) return null;
-      const fixed = ensureBlockIds(current);
-      if (fixed !== current) upsert('scheduleVersions', fixed);
-      return fixed;
+      return ensureScheduleIn(this, today, starter);
     },
     async saveSchedule(v) {
       upsert('scheduleVersions', v);

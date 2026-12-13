@@ -12,6 +12,17 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
+      # The Firestore emulator runs on Java.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/firebase/emulators
+          key: firebase-emulators-${{ hashFiles('package-lock.json') }}
       - run: npm ci
       - run: npm test --if-present
+      # Firestore store and security rules, against the emulator.
+      - run: npm run test:rules
       - run: npm run build

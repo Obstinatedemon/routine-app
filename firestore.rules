@@ -1,7 +1,36 @@
 rules_version = '2';
 
+// Each user reads and writes only their own records, under users/{uid}.
+// Records are never hard-deleted (soft delete: deleted = true), and an older
+// change can't overwrite a newer one: updatedAt must not go backwards.
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    function isKnownCollection(name) {
+      return name in ['scheduleVersions', 'blockLogs', 'items', 'goals'];
+    }
+
+    // Every record carries id (same as the document id), updatedAt (epoch ms) and deleted.
+    function hasBaseFields(id) {
+      let data = request.resource.data;
+      return data.id == id
+        && data.updatedAt is int
+        && data.deleted is bool;
+    }
+
+    match /users/{uid}/{collectionName}/{id} {
+      allow read: if isOwner(uid) && isKnownCollection(collectionName);
+      allow create: if isOwner(uid) && isKnownCollection(collectionName) && hasBaseFields(id);
+      allow update: if isOwner(uid) && isKnownCollection(collectionName) && hasBaseFields(id)
+        && request.resource.data.updatedAt >= resource.data.updatedAt;
+      allow delete: if false;
+    }
+
+    // Anything else is closed.
     match /{document=**} {
       allow read, write: if false;
     }

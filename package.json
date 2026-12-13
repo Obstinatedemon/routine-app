@@ -8,7 +8,8 @@
     "dev": "rollup -c -w",
     "build": "rollup -c",
     "android": "npm run build && npx cap sync android && npx cap run android",
-    "test": "jest"
+    "test": "jest",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-routine \"jest -c jest.emulator.config.js\""
   },
   "devDependencies": {
     "@capacitor/cli": "^9.2.0",
@@ -17,6 +18,7 @@
     "@lwc/rollup-plugin": "^9.7.1",
     "@rollup/plugin-node-resolve": "^16.1.0",
     "@rollup/plugin-replace": "^6.1.0",
+    "firebase-tools": "^15.39.0",
     "jest": "^30.5.2",
     "lwc": "^9.7.1",
     "rollup": "^4.70.2",
