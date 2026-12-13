@@ -7,13 +7,17 @@
   "scripts": {
     "dev": "rollup -c -w",
     "build": "rollup -c",
-    "android": "npm run build && npx cap sync android && npx cap run android"
+    "android": "npm run build && npx cap sync android && npx cap run android",
+    "test": "jest"
   },
   "devDependencies": {
     "@capacitor/cli": "^9.2.0",
+    "@lwc/engine-server": "^9.7.1",
+    "@lwc/jest-preset": "^19.6.1",
     "@lwc/rollup-plugin": "^9.7.1",
     "@rollup/plugin-node-resolve": "^16.1.0",
     "@rollup/plugin-replace": "^6.1.0",
+    "jest": "^30.5.2",
     "lwc": "^9.7.1",
     "rollup": "^4.70.2",
     "rollup-plugin-livereload": "^2.0.5",
