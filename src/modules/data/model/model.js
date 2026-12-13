@@ -93,6 +93,13 @@ export const fmtDuration = (/** @type {number} */ sec) => {
   return h > 0 ? `${h}h ${pad(m)}m` : `${pad(m)}:${pad(s % 60)}`;
 };
 
+/** minutes -> '45 min', '2 h' or '1 h 5 min', as the Today design writes it */
+export const fmtMinutes = (/** @type {number} */ min) => {
+  const m = Math.max(0, Math.round(min));
+  if (m < 60) return `${m} min`;
+  return `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`;
+};
+
 /** New record with the three base fields filled in. */
 export const newRecord = (/** @type {Record<string, any>} */ fields) => ({
   id: crypto.randomUUID(),
@@ -127,7 +134,8 @@ export function blocksForDay(blocks, day) {
     .sort((a, b) => a.startMin - b.startMin);
   list.forEach((b, i) => {
     if (b.endMin < 0) b.endMin = i + 1 < list.length ? list[i + 1].startMin : 24 * 60;
-    b.range = `${fmtClock(b.startMin)}–${fmtClock(b.endMin)}`;
+    // A block with no length (Sleep at 24:00) is a moment, not a range.
+    b.range = b.endMin > b.startMin ? `${fmtClock(b.startMin)}–${fmtClock(b.endMin)}` : fmtClock(b.startMin);
   });
   return list;
 }
@@ -154,6 +162,53 @@ export function currentAndNext(blocks, d) {
     secondsToNext: next ? next.startMin * 60 - sec : 0,
     progress: current ? (min - current.startMin) / (current.endMin - current.startMin) : 0
   };
+}
+
+/**
+ * The next blocks after now, running into tomorrow when today has too few left.
+ * @param {ScheduleVersion} version
+ * @param {Date} d
+ * @param {number} [count]
+ * @returns {Array<ReturnType<typeof blocksForDay>[number] & { tomorrow: boolean, secondsUntil: number }>}
+ */
+export function upcomingBlocks(version, d, count = 2) {
+  const sec = d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds();
+  const today = blocksForDate(version, d)
+    .filter((b) => b.startMin * 60 > sec)
+    .map((b) => ({ ...b, tomorrow: false, secondsUntil: b.startMin * 60 - sec }));
+  if (today.length >= count) return today.slice(0, count);
+  const next = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1);
+  const tomorrow = blocksForDate(version, next)
+    .map((b) => ({ ...b, tomorrow: true, secondsUntil: 24 * 3600 - sec + b.startMin * 60 }));
+  return today.concat(tomorrow).slice(0, count);
+}
+
+/** Which of today's details belong to which block, by the block's permanent key. */
+const DETAILS_BY_BLOCK = /** @type {Record<string, string[]>} */ ({
+  gym: ['gym'],
+  shower: ['hairWash'],
+  breakfast: ['food'],
+  run: ['slot5pm'],
+  learn2: ['slot5pm'],
+  night: ['nightActive']
+});
+
+/**
+ * The notes to show under a block on a date: its own detail, then the day's
+ * details that belong to it (gym split, hair wash, food note...).
+ * @param {ScheduleVersion} version
+ * @param {Date} d
+ * @param {{ key: string, detail?: string }} block
+ * @returns {string[]}
+ */
+export function blockNotes(version, d, block) {
+  const row = /** @type {Record<string, string>} */ ((version.dayDetails || {})[d.getDay()] || {});
+  const own = block.detail ? [block.detail] : [];
+  const PREFIX = /** @type {Record<string, string>} */ ({ hairWash: 'Hair wash: ', nightActive: 'Active: ', food: 'Food: ' });
+  const fromDay = (DETAILS_BY_BLOCK[block.key] || [])
+    .filter((k) => row[k])
+    .map((k) => (PREFIX[k] || '') + row[k]);
+  return own.concat(fromDay.filter((t) => !own.includes(t)));
 }
 
 const DETAIL_LABELS = /** @type {const} */ ([

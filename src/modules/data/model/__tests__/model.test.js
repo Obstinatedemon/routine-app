@@ -1,7 +1,7 @@
 import {
   dateKey, monthKey, blocksForDay, ensureBlockIds, upsertBlock, removeBlock,
   editedVersion, findOverlaps, validateBlock, toTimeInput, fromTimeInput,
-  CATEGORIES, categoryInfo
+  CATEGORIES, categoryInfo, fmtMinutes, upcomingBlocks, blockNotes, blocksForDate
 } from 'data/model';
 import { SEED } from 'data/seed';
 
@@ -190,5 +190,52 @@ describe('categoryInfo', () => {
   });
   it('labels an unknown category by its own name in grey', () => {
     expect(categoryInfo('temple')).toEqual({ label: 'Temple', color: '#80868b' });
+  });
+});
+
+describe('fmtMinutes', () => {
+  it('writes minutes and hours as the Today design does', () => {
+    expect(fmtMinutes(45)).toBe('45 min');
+    expect(fmtMinutes(120)).toBe('2 h');
+    expect(fmtMinutes(65)).toBe('1 h 5 min');
+    expect(fmtMinutes(-3)).toBe('0 min');
+  });
+});
+
+describe('upcomingBlocks', () => {
+  it('lists the next two blocks today with the seconds until each', () => {
+    const at = new Date(2026, 11, 14, 9, 0); // Monday, during gym
+    const up = upcomingBlocks(SEED, at);
+    expect(up.map((b) => b.title)).toEqual(['Shower and morning skin care', 'Temple time']);
+    expect(up[0]).toMatchObject({ tomorrow: false, secondsUntil: 100 * 60 });
+  });
+
+  it('runs into tomorrow when today has too few blocks left', () => {
+    const at = new Date(2026, 11, 14, 23, 50); // Monday night
+    const up = upcomingBlocks(SEED, at);
+    expect(up.map((b) => [b.title, b.tomorrow])).toEqual([['Sleep', false], ['Wake up', true]]);
+    expect(up[1].secondsUntil).toBe((10 + 8 * 60) * 60);
+  });
+});
+
+describe('blockNotes', () => {
+  const monday = new Date(2026, 11, 14, 9, 0);
+  const notesFor = (key) => blockNotes(SEED, monday, blocksForDate(SEED, monday).find((b) => b.key === key));
+
+  it('puts the day\'s details under the block they belong to', () => {
+    expect(notesFor('gym')).toEqual(['Warm-up, lifting, abs (Tue/Thu/Sat), stretching', 'Chest + Triceps']);
+    expect(notesFor('shower')).toContain('Hair wash: Triclenz');
+    expect(notesFor('night')).toContain('Active: Kojivit');
+  });
+
+  it('gives a block with no detail and no day details no notes', () => {
+    expect(blockNotes(SEED, monday, { key: 'custom' })).toEqual([]);
+  });
+});
+
+describe('blocksForDay ranges', () => {
+  it('shows a block with no length as a single time, not 12:00 AM–12:00 AM', () => {
+    const sleep = blocksForDate(SEED, new Date(2026, 11, 14)).find((b) => b.key === 'sleep');
+    expect(sleep.range).toBe('12:00 AM');
   });
 });

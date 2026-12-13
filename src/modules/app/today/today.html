@@ -1,0 +1,50 @@
+<template>
+  <div class="today">
+    <section class="clock" aria-label="Clock">
+      <p class="date">{dateLine}</p>
+      <p class="time" role="timer" aria-live="off" aria-label={clock.label}>
+        <span class="hm" aria-hidden="true">{clock.hm}</span>
+        <span class="sec" aria-hidden="true">{clock.sec}</span>
+        <span class="period" aria-hidden="true">{clock.period}</span>
+      </p>
+    </section>
+
+    <section class="now" aria-labelledby="now-h">
+      <div class="head">
+        <h2 id="now-h">Now</h2>
+        <span class="left">{current.left}</span>
+      </div>
+      <div class="what">
+        <span class="dot big" style={current.dotStyle} aria-hidden="true"></span>
+        <div class="stack">
+          <span class="title">{current.title}</span>
+          <span class="when">{current.time}</span>
+        </div>
+      </div>
+      <template lwc:if={current.isBlock}>
+        <div class="progress" role="progressbar" aria-label="Time passed in this block"
+          aria-valuemin="0" aria-valuemax="100" aria-valuenow={current.pct}>
+          <div class="fill" style={current.fillStyle}></div>
+        </div>
+        <p lwc:if={current.notes} class="notes">{current.notes}</p>
+      </template>
+    </section>
+
+    <section lwc:if={hasUpcoming} class="upcoming" aria-label="Coming up">
+      <template for:each={upcoming} for:item="u">
+        <div key={u.id} class={u.cls}>
+          <div class="head">
+            <span class="label">{u.label}</span>
+            <span class="in">{u.inText}</span>
+          </div>
+          <div class="what">
+            <span class="dot" style={u.dotStyle} aria-hidden="true"></span>
+            <span class="title">{u.title}</span>
+            <span class="when">{u.time}</span>
+          </div>
+          <span class="task">{u.taskLine}</span>
+        </div>
+      </template>
+    </section>
+  </div>
+</template>

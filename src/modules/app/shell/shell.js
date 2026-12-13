@@ -1,7 +1,7 @@
 import { LightningElement } from 'lwc';
 import { SEED } from 'data/seed';
 import { getStore } from 'data/store';
-import { blocksForDate, currentAndNext, dateKey, dayDetails, fmtDuration } from 'data/model';
+import { dateKey } from 'data/model';
 
 const TABS = [
   { id: 'today', label: 'Today' },
@@ -9,8 +9,6 @@ const TABS = [
   { id: 'notes', label: 'Notes' },
   { id: 'stats', label: 'Stats' }
 ];
-
-const NO_STATE = { current: null, next: null, secondsLeft: 0, secondsToNext: 0, progress: 0 };
 
 export default class Shell extends LightningElement {
   // In LWC OSS every class field is reactive: reassigning it re-renders the template.
@@ -72,11 +70,6 @@ export default class Shell extends LightningElement {
     return dateKey(this.now);
   }
 
-  get state() {
-    if (!this.schedule) return NO_STATE;
-    return currentAndNext(blocksForDate(this.schedule, this.now), this.now);
-  }
-
   get isToday() {
     return this.tab === 'today' && !this.editingTimetable;
   }
@@ -93,28 +86,9 @@ export default class Shell extends LightningElement {
     return this.now.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
   }
 
-  get current() {
-    return this.state.current;
-  }
-
-  get next() {
-    return this.state.next;
-  }
-
-  get timeLeft() {
-    return fmtDuration(this.state.secondsLeft);
-  }
-
-  get timeToNext() {
-    return fmtDuration(this.state.secondsToNext);
-  }
-
-  get barStyle() {
-    return `width:${Math.round(this.state.progress * 100)}%`;
-  }
-
-  get details() {
-    return this.schedule ? dayDetails(this.schedule, this.now) : [];
+  /** Today shows the date in its clock card; other views show it above the title. */
+  get showDate() {
+    return !this.isToday;
   }
 
   // Templates can't evaluate expressions, so derived UI state lives in getters.
