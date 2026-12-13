@@ -9,7 +9,7 @@ Fix this bug: $ARGUMENTS
 1. If it's a Jira key, read the issue through the Atlassian MCP server: steps
    to reproduce, expected and actual result, device and app version.
    Otherwise use the description.
-2. Branch from an updated main: `fix/<KEY>-<slug>` (as in /story-start step 4).
+2. Branch from an updated dev: `fix/<KEY>-<slug>` (as in /story-start step 4).
    If there is no Jira issue yet, ask me whether to create one first.
 3. Find the root cause. Explain it in two or three sentences before changing
    anything.

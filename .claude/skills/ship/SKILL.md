@@ -6,14 +6,14 @@ disable-model-invocation: true
 Ship the work on the current branch.
 
 1. Read the branch name. The Jira key is the part like RT-12. If the branch is
-   main, or has no key, stop and tell me.
+   main or dev, or has no key, stop and tell me.
 2. Run /verify. Stop if anything fails.
-3. Review `git diff main...HEAD` and any uncommitted changes. List anything
+3. Review `git diff origin/dev...HEAD` and any uncommitted changes. List anything
    that isn't part of this story and ask before including it.
 4. Commit what's left with a conventional message:
    `<type>(<KEY>): <what changed, imperative, under 72 characters>`
 5. `git push`
-6. Open the pull request with `gh pr create --base main`. Title:
+6. Open the pull request with `gh pr create --base dev`. Title:
    `<type>(<KEY>): <summary>`. Body:
    - Jira: <KEY>
    - What changed (bullets)

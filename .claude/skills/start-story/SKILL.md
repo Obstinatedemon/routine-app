@@ -13,6 +13,6 @@ Start story $ARGUMENTS. If no key is given, ask which story.
 4. Draft a plan: files to change, tests to add, decisions with a recommendation, and anything left out of scope. Follow the rules in CLAUDE.md.
 5. Stop and ask for approval. Do nothing else until it is given.
 6. After approval:
-   - Create the branch from an up-to-date main: `feat/<KEY>-<short-slug>`, or `fix/<KEY>-<short-slug>` for bugs.
+   - Create the branch from an up-to-date dev (`git fetch`, then branch from `origin/dev`): `feat/<KEY>-<short-slug>`, or `fix/<KEY>-<short-slug>` for bugs.
    - Move the issue to In Progress in Jira.
    - Begin with the first step of the plan.

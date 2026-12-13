@@ -23,3 +23,4 @@ Mobile-first routine tracker. Requirements: docs/brd.md (IDs FR-xx, AI-xx).
 ## Workflow
 - For anything beyond a small fix, show a plan and wait for my approval
 - One story per branch and pull request; conventional commits: feat(RT-12): ...
+- Branches start from dev and pull requests target dev; main only gets dev on a release (/release). Both need the build check
