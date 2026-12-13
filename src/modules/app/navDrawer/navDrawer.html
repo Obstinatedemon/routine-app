@@ -1,0 +1,33 @@
+<template>
+  <div class="layer" onkeydown={handleKeydown}>
+    <div class="scrim" aria-hidden="true" onclick={handleClose}></div>
+    <div class="panel" role="dialog" aria-modal="true" aria-label="Menu">
+      <div class="profile">
+        <span class="avatar" aria-hidden="true">{initial}</span>
+        <span class="who">
+          <span class="name">{name}</span>
+          <span lwc:if={email} class="email">{email}</span>
+        </span>
+      </div>
+
+      <nav aria-label="Main">
+        <template for:each={items} for:item="it">
+          <button key={it.id} type="button" class={it.cls} data-id={it.id} aria-current={it.ariaCurrent}
+            onclick={handleItem}>
+            <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d={it.icon}></path></svg>
+            <span>{it.label}</span>
+          </button>
+        </template>
+      </nav>
+
+      <div class="rule"></div>
+
+      <button type="button" class="item signout" onclick={handleSignOut}>
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d={signOutIcon}></path></svg>
+        <span>Sign out</span>
+      </button>
+    </div>
+  </div>
+</template>

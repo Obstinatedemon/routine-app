@@ -1,0 +1,50 @@
+*, *::before, *::after { box-sizing: border-box; }
+
+/* Follows the NavDrawer screen on the design canvas. */
+.layer { position: fixed; inset: 0; z-index: 10; }
+.scrim { position: absolute; inset: 0; background: rgba(18, 20, 23, 0.45); animation: fade 160ms ease-out; }
+
+.panel {
+  position: absolute; top: 0; bottom: 0; left: 0;
+  width: min(304px, 85vw);
+  display: flex; flex-direction: column; gap: 6px;
+  padding: calc(16px + env(safe-area-inset-top)) 12px calc(16px + env(safe-area-inset-bottom));
+  border-radius: 0 20px 20px 0;
+  background: var(--bg); color: var(--ink);
+  overflow-y: auto; overscroll-behavior: contain;
+  animation: slide 200ms ease-out;
+}
+
+.profile {
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 10px 14px; margin-bottom: 6px; border-bottom: 1px solid var(--line);
+}
+.avatar {
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  width: 52px; height: 52px; border-radius: 26px;
+  background: var(--accent); color: #fff; font-size: 22px; font-weight: 700;
+}
+.who { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.name { font-size: 18px; font-weight: 700; overflow-wrap: anywhere; }
+.email { font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
+
+nav { display: flex; flex-direction: column; gap: 6px; }
+.item {
+  display: flex; align-items: center; gap: 14px; width: 100%;
+  min-height: 48px; padding: 0 12px; border: 0; border-radius: 12px;
+  background: transparent; color: var(--ink); font: 500 16px var(--font); text-align: left;
+}
+.item.current { background: var(--card); color: var(--accent-ink); font-weight: 700; }
+.item:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.item svg { flex-shrink: 0; }
+
+.rule { height: 1px; margin: 6px 4px; background: var(--line); }
+
+@media (prefers-color-scheme: dark) {
+  .scrim { background: rgba(0, 0, 0, 0.6); }
+  .panel { background: var(--card); }
+  .item.current { background: var(--line); }
+}
+
+@keyframes slide { from { transform: translateX(-100%); } }
+@keyframes fade { from { opacity: 0; } }
