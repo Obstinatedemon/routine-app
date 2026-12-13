@@ -1,4 +1,4 @@
-import { createLocalStore } from 'data/store';
+import { createLocalStore, getStore, moveLocalInto, setStore } from 'data/store';
 import { SEED } from 'data/seed';
 import { editedVersion, removeBlock, upsertBlock } from 'data/model';
 
@@ -100,5 +100,62 @@ describe('local store: block marks', () => {
     await store.setBlockStatus('2026-12-14', 'run', 'skipped');
     expect((await store.listBlockLogs('2026-12-14', '2026-12-14')).map((l) => l.blockKey)).toEqual(['run']);
     expect(cb).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('first sign-in: moving local data into the account', () => {
+  let device;
+  let account;
+  beforeEach(async () => {
+    localStorage.clear();
+    device = createLocalStore('device');
+    // Another local store stands in for the account's Firestore store.
+    account = createLocalStore('account');
+  });
+
+  it('copies the timetable, marks, items and goals, but not deleted records', async () => {
+    const v = await device.ensureSchedule('2026-12-20', SEED);
+    await device.setBlockStatus('2026-12-20', 'gym', 'done');
+    await device.setBlockStatus('2026-12-20', 'run', 'skipped');
+    await device.setBlockStatus('2026-12-19', 'gym', 'done');
+    await device.setBlockStatus('2026-12-19', 'gym', null);
+    await device.saveItem({ id: 'i1', deleted: false, updatedAt: 1, scope: 'day', scopeKey: '2026-12-20', text: 'Call' });
+    await device.saveGoal({ id: 'g1', deleted: false, updatedAt: 1, horizon: 'month', text: 'Run 50 km' });
+
+    expect(await moveLocalInto(account, 'device')).toBe(true);
+
+    expect((await account.getSchedule('2026-12-20')).id).toBe(v.id);
+    const logs = await account.listBlockLogs('2026-12-19', '2026-12-20');
+    expect(logs.map((l) => `${l.date} ${l.blockKey} ${l.status}`).sort())
+      .toEqual(['2026-12-20 gym done', '2026-12-20 run skipped']);
+    expect((await account.listItems('day', '2026-12-20')).map((i) => i.text)).toEqual(['Call']);
+    expect((await account.listGoals('month')).map((g) => g.text)).toEqual(['Run 50 km']);
+  });
+
+  it('leaves an account that already has a timetable alone', async () => {
+    await device.ensureSchedule('2026-12-20', SEED);
+    await device.setBlockStatus('2026-12-20', 'gym', 'done');
+    const existing = await account.ensureSchedule('2026-12-20', SEED);
+
+    expect(await moveLocalInto(account, 'device')).toBe(false);
+    expect((await account.getSchedule('2026-12-20')).id).toBe(existing.id);
+    expect(await account.listBlockLogs('2026-12-20', '2026-12-20')).toEqual([]);
+  });
+
+  it('does nothing when the device has no data', async () => {
+    expect(await moveLocalInto(account, 'device')).toBe(false);
+    expect(await account.getSchedule('2026-12-20')).toBeNull();
+  });
+});
+
+describe('getStore and setStore', () => {
+  afterEach(() => setStore(null));
+
+  it('uses the given store until it is reset to the local store', () => {
+    const remote = createLocalStore('remote');
+    setStore(remote);
+    expect(getStore()).toBe(remote);
+    setStore(null);
+    expect(getStore()).not.toBe(remote);
   });
 });

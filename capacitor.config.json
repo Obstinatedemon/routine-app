@@ -1,5 +1,11 @@
 {
-  "appId": "com.yourdomain.routine",
+  "appId": "in.leanobs.routine",
   "appName": "Routine",
-  "webDir": "dist"
+  "webDir": "dist",
+  "plugins": {
+    "FirebaseAuthentication": {
+      "skipNativeAuth": true,
+      "providers": ["google.com"]
+    }
+  }
 }

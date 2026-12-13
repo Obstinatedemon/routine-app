@@ -1,0 +1,27 @@
+*, *::before, *::after { box-sizing: border-box; }
+
+.screen {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: calc(56px + env(safe-area-inset-top)) 24px calc(32px + env(safe-area-inset-bottom));
+}
+
+h1 { margin: 0; font-size: 44px; line-height: 1.05; color: var(--accent-ink); }
+.lede { margin: 12px 0 0; max-width: 28ch; font-size: 20px; line-height: 1.35; color: var(--ink); }
+
+.bottom { display: grid; gap: 12px; }
+
+.google {
+  display: flex; align-items: center; justify-content: center; gap: 12px;
+  min-height: 56px; width: 100%; padding: 0 20px;
+  border: 1px solid var(--line); border-radius: 16px;
+  background: var(--card); color: var(--ink); font: 600 17px var(--font);
+}
+.google:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.google:disabled { opacity: 0.6; }
+.g { width: 22px; height: 22px; flex-shrink: 0; }
+
+.error { margin: 0; color: var(--danger); font-size: 15px; }
+.fine { margin: 0; color: var(--muted); font-size: 13px; text-align: center; }

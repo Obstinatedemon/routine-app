@@ -136,10 +136,48 @@ export function createLocalStore(ns = 'routine') {
   };
 }
 
+/**
+ * First sign-in: copy what this device saved before signing in (the local
+ * store under `ns`) into the account. Only when the account has no timetable
+ * yet, so a second device never mixes its own starter data into an account
+ * that already has data. Deleted records stay behind. The local copy is left
+ * as it was.
+ * @param {Store} target  the account's store
+ * @param {string} [ns]
+ * @returns {Promise<boolean>} true if anything was copied
+ */
+export async function moveLocalInto(target, ns = 'routine') {
+  const local = createLocalStore(ns);
+  if (!(await local.getSchedule(FAR_FUTURE)) || (await target.getSchedule(FAR_FUTURE))) return false;
+  /** @param {Collection} c */
+  const live = (c) => {
+    try {
+      return Object.values(JSON.parse(localStorage.getItem(`${ns}:${c}`) || '{}')).filter((r) => !r.deleted);
+    } catch {
+      return [];
+    }
+  };
+  for (const v of live('scheduleVersions')) await target.saveSchedule(v);
+  for (const l of live('blockLogs')) await target.setBlockStatus(l.date, l.blockKey, l.status);
+  for (const i of live('items')) await target.saveItem(i);
+  for (const g of live('goals')) await target.saveGoal(g);
+  return true;
+}
+
 /** @type {Store | null} */
 let instance = null;
 
 /** One place decides which adapter the whole app uses. */
 export function getStore() {
   return (instance ||= createLocalStore());
+}
+
+/**
+ * Switch adapters: data/auth uses the Firestore store while someone is signed
+ * in. null goes back to the local store. Only call it while no screen holds
+ * a subscription, as the shell does around sign-in and sign-out.
+ * @param {Store | null} store
+ */
+export function setStore(store) {
+  instance = store;
 }
