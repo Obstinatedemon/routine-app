@@ -107,6 +107,25 @@ describe('app-shell', () => {
     expect($(el, 'app-today')).not.toBeNull();
   });
 
+  it('opens Tasks from the menu, with today’s timetable, and goes back', async () => {
+    const el = await mount();
+    await openMenu(el);
+    inDrawer(el, '[data-id="tasks"]').click();
+    await flush();
+    expect($(el, 'h1').textContent).toBe('Tasks');
+    const tasks = $(el, 'app-task-lists');
+    expect(tasks).not.toBeNull();
+    expect(tasks.schedule).toEqual(await getStore().getSchedule('2026-12-14'));
+
+    await openMenu(el);
+    expect(drawer(el).current).toBe('tasks');
+    drawer(el).dispatchEvent(new CustomEvent('close'));
+    await flush();
+    tasks.dispatchEvent(new CustomEvent('close'));
+    await flush();
+    expect($(el, 'h1').textContent).toBe('Today');
+  });
+
   it('closes the menu and puts focus back on the menu button', async () => {
     const el = await mount();
     await openMenu(el);

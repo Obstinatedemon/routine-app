@@ -66,6 +66,11 @@ export function createFirestoreStore(db, uid, { onError = defaultOnError } = {})
       const q = query(col('items'), where('scope', '==', scope), where('scopeKey', '==', scopeKey));
       return live(await getDocs(q));
     },
+    async listBlockItems(date) {
+      // Two equality filters: Firestore serves this without a composite index.
+      const q = query(col('items'), where('scope', '==', 'block'), where('date', '==', date));
+      return live(await getDocs(q));
+    },
     async saveItem(item) {
       upsert('items', item);
     },

@@ -1,0 +1,95 @@
+<template>
+  <div class="page">
+    <button type="button" class="back" onclick={handleBack}>‹ Today</button>
+
+    <div class="levels" role="group" aria-label="Task level">
+      <template for:each={levels} for:item="l">
+        <button key={l.id} type="button" class={l.cls} data-id={l.id} aria-pressed={l.pressed}
+          onclick={handleLevel}>{l.label}</button>
+      </template>
+    </div>
+
+    <div class="chips" role="group" aria-label="Filter by category">
+      <template for:each={chips} for:item="c">
+        <button key={c.id} type="button" class={c.cls} data-id={c.id} aria-pressed={c.pressed}
+          onclick={handleCategory}>
+          <span lwc:if={c.hasDot} class="dot" style={c.dot} aria-hidden="true"></span>
+          {c.label} <span class="count">{c.count}</span>
+        </button>
+      </template>
+    </div>
+
+    <p lwc:if={error} class="error" role="alert">{error}</p>
+
+    <template lwc:if={isBlocks}>
+      <p class="intro">Today’s blocks from your timetable. Tasks added here are for today only.</p>
+      <p lwc:if={noBlocks} class="empty">{noBlocksText}</p>
+      <template for:each={blocks} for:item="b">
+        <section key={b.key} class="card block">
+          <div class="block-head">
+            <span class="dot big" style={b.dot} aria-hidden="true"></span>
+            <h2>{b.title}</h2>
+            <span class="time">{b.time}</span>
+          </div>
+          <span class="block-cat">{b.category}</span>
+          <ul lwc:if={b.rows.length} class="list">
+            <template for:each={b.rows} for:item="t">
+              <li key={t.id} class={t.cls}>
+                <label>
+                  <input type="checkbox" data-id={t.id} checked={t.done} onchange={handleToggle}>
+                  <span class="text">{t.text}</span>
+                </label>
+                <button type="button" class="delete" data-id={t.id} aria-label={t.deleteLabel} onclick={handleDelete}>×</button>
+              </li>
+            </template>
+          </ul>
+          <template lwc:if={b.adding}>
+            <form class="add" data-key={b.key} onsubmit={handleBlockAdd} onkeydown={handleBlockAddKey}>
+              <input type="text" name="text" aria-label={b.inputLabel} placeholder="Add a task for today" autocomplete="off">
+              <button type="submit">Add</button>
+            </form>
+          </template>
+          <button lwc:else type="button" class="add-open" data-key={b.key} aria-label={b.addButtonLabel}
+            onclick={handleOpenBlockAdd}>+ Add</button>
+        </section>
+      </template>
+    </template>
+
+    <template lwc:else>
+      <div lwc:if={hasPeriods} class="period">
+        <button type="button" class="step" aria-label={prevLabel} onclick={handlePrev}>‹</button>
+        <div class="period-text">
+          <strong>{periodTitle}</strong>
+          <span>{progressLine}</span>
+        </div>
+        <button type="button" class="step" aria-label={nextLabel} onclick={handleNext}>›</button>
+      </div>
+      <div lwc:else class="period-text solo">
+        <strong>{periodTitle}</strong>
+        <span>{progressLine}</span>
+      </div>
+      <div class="bar" role="progressbar" aria-label="Done in this period" aria-valuemin="0" aria-valuemax="100"
+        aria-valuenow={pct}><div class="fill" style={barStyle}></div></div>
+
+      <section class="card">
+        <p lwc:if={isEmpty} class="empty">{emptyText}</p>
+        <ul lwc:else class="list">
+          <template for:each={rows} for:item="t">
+            <li key={t.id} class={t.cls}>
+              <label>
+                <input type="checkbox" data-id={t.id} checked={t.done} onchange={handleToggle}>
+                <span class="dot" style={t.dot} aria-hidden="true"></span>
+                <span class="text">{t.text}</span>
+              </label>
+              <button type="button" class="delete" data-id={t.id} aria-label={t.deleteLabel} onclick={handleDelete}>×</button>
+            </li>
+          </template>
+        </ul>
+        <form class="add" onsubmit={handleAdd}>
+          <input type="text" name="text" aria-label={addLabel} placeholder={addLabel} autocomplete="off">
+          <button type="submit">Add</button>
+        </form>
+      </section>
+    </template>
+  </div>
+</template>
