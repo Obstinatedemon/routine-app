@@ -17,6 +17,7 @@ import { blockLogId, ensureBlockIds, newRecord } from 'data/model';
  *   setBlockStatus(date: string, blockKey: string, status: 'done' | 'skipped' | null): Promise<void>,
  *   listBlockLogs(from: string, to: string): Promise<import('data/model').BlockLog[]>,
  *   listItems(scope: string, scopeKey: string): Promise<import('data/model').Item[]>,
+ *   listBlockItems(date: string): Promise<import('data/model').Item[]>,
  *   saveItem(item: import('data/model').Item): Promise<void>,
  *   listGoals(horizon: string): Promise<import('data/model').Goal[]>,
  *   saveGoal(goal: import('data/model').Goal): Promise<void>,
@@ -111,6 +112,9 @@ export function createLocalStore(ns = 'routine') {
     },
     async listItems(scope, scopeKey) {
       return live('items').filter((i) => i.scope === scope && i.scopeKey === scopeKey);
+    },
+    async listBlockItems(date) {
+      return live('items').filter((i) => i.scope === 'block' && i.date === date);
     },
     async saveItem(item) {
       upsert('items', item);

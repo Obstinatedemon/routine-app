@@ -159,3 +159,21 @@ describe('getStore and setStore', () => {
     expect(getStore()).not.toBe(remote);
   });
 });
+
+describe('local store: tasks', () => {
+  let store;
+  beforeEach(() => {
+    localStorage.clear();
+    store = createLocalStore('test');
+  });
+
+  it('lists a day’s block tasks, not other days, levels or deleted ones', async () => {
+    const base = { updatedAt: 0, deleted: false, kind: 'task', done: false, scope: 'block', category: 'gym' };
+    await store.saveItem({ ...base, id: 'b1', scopeKey: '2026-12-14|gym', date: '2026-12-14', blockKey: 'gym', text: 'Stretch' });
+    await store.saveItem({ ...base, id: 'b2', scopeKey: '2026-12-14|run', date: '2026-12-14', blockKey: 'run', text: 'Intervals' });
+    await store.saveItem({ ...base, id: 'b3', scopeKey: '2026-12-15|gym', date: '2026-12-15', blockKey: 'gym', text: 'Tomorrow' });
+    await store.saveItem({ ...base, id: 'd1', scope: 'day', scopeKey: '2026-12-14', date: '2026-12-14', text: 'Day task' });
+    await store.remove('items', 'b2');
+    expect((await store.listBlockItems('2026-12-14')).map((i) => i.text)).toEqual(['Stretch']);
+  });
+});

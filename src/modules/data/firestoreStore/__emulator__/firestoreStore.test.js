@@ -96,6 +96,18 @@ describe('Firestore store', () => {
     expect((await store.listGoals('month')).map((g) => g.id)).toEqual(['g1']);
   });
 
+  it('lists a day’s block tasks in one query, without deleted ones', async () => {
+    const { db, store } = storeFor('alice');
+    const base = { updatedAt: 0, deleted: false, kind: 'task', done: false, scope: 'block', category: 'gym' };
+    await store.saveItem({ ...base, id: 'b1', scopeKey: '2026-12-14|gym', date: '2026-12-14', blockKey: 'gym', text: 'Stretch' });
+    await store.saveItem({ ...base, id: 'b2', scopeKey: '2026-12-14|run', date: '2026-12-14', blockKey: 'run', text: 'Intervals' });
+    await store.saveItem({ ...base, id: 'b3', scopeKey: '2026-12-15|gym', date: '2026-12-15', blockKey: 'gym', text: 'Tomorrow' });
+    await store.saveItem({ ...base, id: 'd1', scope: 'day', scopeKey: '2026-12-14', text: 'Day task' });
+    await store.remove('items', 'b2');
+    await waitForPendingWrites(db);
+    expect((await store.listBlockItems('2026-12-14')).map((i) => i.text)).toEqual(['Stretch']);
+  });
+
   it('tells subscribers about changes, but not about the data already there', async () => {
     const { db, store } = storeFor('alice');
     await store.setBlockStatus('2026-12-14', 'gym', 'done');

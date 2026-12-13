@@ -4,6 +4,7 @@ import { LightningElement, api } from 'lwc';
 const ICONS = {
   today: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 15h2',
   timetable: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 10v10M14 10v10',
+  tasks: 'M5 4h14v16H5zM9 12l2 2 4-4',
   signOut: 'M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10'
 };
 
@@ -11,7 +12,8 @@ const ICONS = {
 // (Tasks, Goals, Notes, Streaks and history, Reminders, Settings...).
 const ITEMS = [
   { id: 'today', label: 'Today' },
-  { id: 'timetable', label: 'Week timetable' }
+  { id: 'timetable', label: 'Week timetable' },
+  { id: 'tasks', label: 'Tasks' }
 ];
 
 /**
