@@ -1,0 +1,113 @@
+// @ts-check
+// The store: the ONLY thing the UI talks to for data.
+// Think of it as your Selector + Service layer. Today it is backed by
+// localStorage; in step 2 we add a Firestore adapter with the same methods,
+// and later a FastAPI/Postgres one. Components never change.
+import { blockLogId } from 'data/model';
+
+/** @typedef {'scheduleVersions' | 'blockLogs' | 'items' | 'goals'} Collection */
+
+/**
+ * The contract every adapter must implement. All methods are async,
+ * because the real backends (Firestore, an HTTP API) are.
+ * @typedef {{
+ *   getSchedule(date: string): Promise<import('data/model').ScheduleVersion | null>,
+ *   saveSchedule(v: import('data/model').ScheduleVersion): Promise<void>,
+ *   setBlockStatus(date: string, blockKey: string, status: 'done' | 'skipped' | null): Promise<void>,
+ *   listBlockLogs(from: string, to: string): Promise<import('data/model').BlockLog[]>,
+ *   listItems(scope: string, scopeKey: string): Promise<import('data/model').Item[]>,
+ *   saveItem(item: import('data/model').Item): Promise<void>,
+ *   listGoals(horizon: string): Promise<import('data/model').Goal[]>,
+ *   saveGoal(goal: import('data/model').Goal): Promise<void>,
+ *   remove(collection: Collection, id: string): Promise<void>,
+ *   subscribe(collection: Collection, cb: () => void): () => void
+ * }} Store
+ */
+
+/**
+ * localStorage adapter. Good enough for step 1 on one device.
+ * @param {string} ns  key prefix, so dev and prod data never mix
+ * @returns {Store}
+ */
+export function createLocalStore(ns = 'routine') {
+  /** @type {Record<string, Set<() => void>>} */
+  const listeners = {};
+
+  /** @param {Collection} c */
+  const read = (c) => {
+    try {
+      return /** @type {Record<string, any>} */ (JSON.parse(localStorage.getItem(`${ns}:${c}`) || '{}'));
+    } catch {
+      return {};
+    }
+  };
+
+  /** @param {Collection} c @param {Record<string, any>} rows */
+  const write = (c, rows) => {
+    localStorage.setItem(`${ns}:${c}`, JSON.stringify(rows));
+    (listeners[c] || new Set()).forEach((cb) => cb());
+  };
+
+  /** Upsert with a fresh updatedAt: newest write wins across devices later. */
+  /** @param {Collection} c @param {{ id: string }} rec */
+  const upsert = (c, rec) => {
+    const rows = read(c);
+    rows[rec.id] = { ...rec, updatedAt: Date.now() };
+    write(c, rows);
+  };
+
+  /** @param {Collection} c */
+  const live = (c) => Object.values(read(c)).filter((r) => !r.deleted);
+
+  return {
+    async getSchedule(date) {
+      // Latest version whose effectiveFrom is on or before the date.
+      return live('scheduleVersions')
+        .filter((v) => v.effectiveFrom <= date)
+        .sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom))[0] || null;
+    },
+    async saveSchedule(v) {
+      upsert('scheduleVersions', v);
+    },
+    async setBlockStatus(date, blockKey, status) {
+      const id = blockLogId(date, blockKey);
+      if (status === null) return this.remove('blockLogs', id);
+      upsert('blockLogs', { id, deleted: false, date, blockKey, status, at: Date.now() });
+    },
+    async listBlockLogs(from, to) {
+      return live('blockLogs').filter((l) => l.date >= from && l.date <= to);
+    },
+    async listItems(scope, scopeKey) {
+      return live('items').filter((i) => i.scope === scope && i.scopeKey === scopeKey);
+    },
+    async saveItem(item) {
+      upsert('items', item);
+    },
+    async listGoals(horizon) {
+      return live('goals').filter((g) => g.horizon === horizon);
+    },
+    async saveGoal(goal) {
+      upsert('goals', goal);
+    },
+    async remove(collection, id) {
+      // Soft delete, like IsDeleted: other devices need to learn about the delete.
+      const rows = read(collection);
+      if (rows[id]) {
+        rows[id] = { ...rows[id], deleted: true, updatedAt: Date.now() };
+        write(collection, rows);
+      }
+    },
+    subscribe(collection, cb) {
+      (listeners[collection] ||= new Set()).add(cb);
+      return () => listeners[collection].delete(cb);
+    }
+  };
+}
+
+/** @type {Store | null} */
+let instance = null;
+
+/** One place decides which adapter the whole app uses. */
+export function getStore() {
+  return (instance ||= createLocalStore());
+}

@@ -1,0 +1,12 @@
+{
+  "name": "routine-app",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Mobile-first routine tracker: LWC (open source) + Capacitor + Firebase",
+  "scripts": {
+    "dev": "rollup -c -w",
+    "build": "rollup -c",
+    "android": "npm run build && npx cap sync android && npx cap run android"
+  }
+}
