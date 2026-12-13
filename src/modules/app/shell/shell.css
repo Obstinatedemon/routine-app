@@ -46,3 +46,6 @@ h2 { margin: 0; font-size: 24px; line-height: 1.15; }
 }
 .tab.active { color: var(--accent-ink); background: var(--card); }
 .tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.account { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.account .meta { margin: 0; overflow-wrap: anywhere; }

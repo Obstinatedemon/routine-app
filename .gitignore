@@ -9,3 +9,7 @@ service-account*.json
 
 # Firebase emulator logs
 *-debug.log
+
+# Firebase app config, kept out of the public repo (RT-25)
+firebase.config.json
+google-services.json

@@ -1,6 +1,7 @@
 import { LightningElement } from 'lwc';
 import { SEED } from 'data/seed';
 import { getStore } from 'data/store';
+import { signOut, watchUser } from 'data/auth';
 import { dateKey } from 'data/model';
 
 const TABS = [
@@ -20,24 +21,47 @@ export default class Shell extends LightningElement {
   loadedFor = '';
   /** True while the timetable editor is open. */
   editingTimetable = false;
+  /** undefined until Firebase says who is signed in, then a user or null. */
+  user = undefined;
   timer;
   unsubscribe;
+  stopWatchingUser;
 
   // Same lifecycle hooks as on the platform.
   connectedCallback() {
-    const store = getStore();
-    // Any saved timetable change re-reads the schedule, so Today updates at once.
-    this.unsubscribe = store.subscribe('scheduleVersions', () => this.load());
-    this.init(store);
+    // watchUser points getStore() at the account before calling back, so the
+    // data is only loaded, and the screens only built, after that.
+    this.stopWatchingUser = watchUser((user) => {
+      this.stopData();
+      this.user = user;
+      if (user) this.startData();
+    });
     this.timer = setInterval(() => {
       this.now = new Date(); // a new object -> LWC sees the change -> countdown updates
-      if (dateKey(this.now) !== this.loadedFor) this.load(); // past midnight: today's version
+      if (this.user && dateKey(this.now) !== this.loadedFor) this.load(); // past midnight: today's version
     }, 1000);
   }
 
   disconnectedCallback() {
     clearInterval(this.timer); // always clean up timers, or they leak
+    this.stopData();
+    if (this.stopWatchingUser) this.stopWatchingUser();
+  }
+
+  startData() {
+    const store = getStore();
+    // Any saved timetable change re-reads the schedule, so Today updates at once.
+    this.unsubscribe = store.subscribe('scheduleVersions', () => this.load());
+    this.init(store);
+  }
+
+  stopData() {
     if (this.unsubscribe) this.unsubscribe();
+    this.unsubscribe = undefined;
+    this.schedule = null;
+    this.loadedFor = '';
+    this.tab = 'today';
+    this.editingTimetable = false;
   }
 
   /** First run saves the starter timetable; after that it reads what is stored. */
@@ -64,6 +88,26 @@ export default class Shell extends LightningElement {
 
   handleCloseTimetable() {
     this.editingTimetable = false;
+  }
+
+  async handleSignOut() {
+    try {
+      await signOut();
+    } catch (e) {
+      console.error(e);
+    }
+  }
+
+  get isCheckingUser() {
+    return this.user === undefined;
+  }
+
+  get isSignedOut() {
+    return this.user === null;
+  }
+
+  get accountLabel() {
+    return this.user ? this.user.email || this.user.name : '';
   }
 
   get todayKey() {

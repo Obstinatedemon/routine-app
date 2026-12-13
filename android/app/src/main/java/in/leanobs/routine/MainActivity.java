@@ -1,4 +1,4 @@
-package com.yourdomain.routine;
+package in.leanobs.routine;
 
 import android.os.Bundle;
 import androidx.activity.EdgeToEdge;

@@ -309,7 +309,8 @@ The biggest risks are late reminders on Android and AI changes the user did not 
 
 **Open questions**
 
-- [ ] Final app name and app id (reverse of the owner's domain)
+- [x] App id: `in.leanobs.routine`, the reverse of the owner's domain leanobs.in (decided December 2026, RT-25)
+- [ ] Final app name
 - [ ] Day-complete threshold: keep 80% or change it?
 - [ ] Should notes ever be shared with AI, or stay excluded permanently?
 - [ ] Where the MCP server, calendar sync and push sender run: the mini PC or a paid cloud plan

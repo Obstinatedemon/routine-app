@@ -2,6 +2,13 @@ import { createElement } from 'lwc';
 import Shell from 'app/shell';
 import { getStore } from 'data/store';
 import { editedVersion, upsertBlock } from 'data/model';
+import { signOut, watchUser } from 'data/auth';
+
+// Firebase stays out of unit tests: data/auth is faked, and the store stays local.
+jest.mock('data/auth', () => ({ watchUser: jest.fn(), signOut: jest.fn(), signIn: jest.fn(), canSignIn: () => true }));
+const ME = { uid: 'u1', name: 'Me', email: 'me@example.com' };
+/** The callback the shell gave watchUser: call it to sign in or out. */
+let setUser;
 
 // Store calls and LWC re-renders all settle as microtasks.
 const flush = async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); };
@@ -11,6 +18,12 @@ const nowTitle = (el) => $(el, 'app-today').shadowRoot.querySelector('.now .titl
 
 beforeEach(() => {
   localStorage.clear();
+  watchUser.mockReset().mockImplementation((cb) => {
+    setUser = cb;
+    cb(ME);
+    return () => {};
+  });
+  signOut.mockReset().mockResolvedValue();
   // Monday 14 Dec 2026, 9:00 AM: the gym block is on.
   jest.useFakeTimers({ now: new Date(2026, 11, 14, 9, 0) });
 });
@@ -56,5 +69,59 @@ describe('app-shell', () => {
     await flush();
     expect($(el, 'h1').textContent).toBe('Today');
     expect($(el, 'app-timetable')).toBeNull();
+  });
+
+  it('shows nothing until it knows who is signed in', async () => {
+    watchUser.mockImplementation((cb) => { setUser = cb; return () => {}; });
+    const el = await mount();
+    expect($(el, 'app-sign-in')).toBeNull();
+    expect($(el, '.app')).toBeNull();
+  });
+
+  it('shows the sign-in screen when nobody is signed in, and the app once someone is', async () => {
+    watchUser.mockImplementation((cb) => { setUser = cb; cb(null); return () => {}; });
+    const el = await mount();
+    expect($(el, 'app-sign-in')).not.toBeNull();
+    expect($(el, 'app-today')).toBeNull();
+    expect(localStorage.length).toBe(0); // no data loaded or seeded while signed out
+
+    setUser(ME);
+    await flush();
+    expect($(el, 'app-sign-in')).toBeNull();
+    expect(nowTitle(el)).toBe('Gym');
+  });
+
+  it('signs out from the account card and goes back to the sign-in screen', async () => {
+    const el = await mount();
+    $(el, '[data-id="stats"]').click();
+    await flush();
+    expect($(el, '.account .meta').textContent).toBe('Signed in as me@example.com');
+
+    $(el, '.account button').click();
+    await flush();
+    expect(signOut).toHaveBeenCalledTimes(1);
+
+    setUser(null); // what Firebase reports after signing out
+    await flush();
+    expect($(el, 'app-sign-in')).not.toBeNull();
+    expect($(el, '.app')).toBeNull();
+  });
+
+  it('stops listening to the old account’s timetable after signing out', async () => {
+    const store = getStore();
+    const realSubscribe = store.subscribe;
+    const unsubscribe = jest.fn();
+    const subscribe = jest.spyOn(store, 'subscribe').mockImplementation((c, cb) => {
+      const stop = realSubscribe(c, cb);
+      return () => { unsubscribe(c); stop(); };
+    });
+    await mount();
+    expect(subscribe).toHaveBeenCalledWith('scheduleVersions', expect.any(Function));
+    expect(unsubscribe).not.toHaveBeenCalledWith('scheduleVersions');
+
+    setUser(null);
+    await flush();
+    expect(unsubscribe).toHaveBeenCalledWith('scheduleVersions');
+    subscribe.mockRestore();
   });
 });

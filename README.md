@@ -34,11 +34,9 @@ npm run dev
 
 Open http://localhost:3001. On your phone (same Wi-Fi), open `http://<laptop-ip>:3001`.
 
-4. Run it as an Android app. Pick your permanent app id first: reverse your domain, e.g. `com.yourdomain.routine`. It can't change after the Play Store listing exists.
+4. Run it as an Android app. The app id is `in.leanobs.routine` (leanobs.in reversed); it can't change once the app is on the Play Store. Google sign-in needs `android/app/google-services.json` from the Firebase console (Project settings, the Android app); it stays out of git.
 
 ```bash
-npx cap init "Routine" com.yourdomain.routine --web-dir dist
-npx cap add android
 npm run android
 ```
 
