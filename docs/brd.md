@@ -101,7 +101,7 @@ The owner is both product owner and first user; public users follow from phase 4
 
 ## Functional requirements
 
-Forty-five requirements cover the core app, the web app, calendars and focus mode; the AI assistant has its own requirements in the next section. Priorities use MoSCoW and can be changed in the table.
+Forty-six requirements cover the core app, the web app, calendars and focus mode; the AI assistant has its own requirements in the next section. Priorities use MoSCoW and can be changed in the table.
 
 | ID | Requirement | Priority | Acceptance criteria |
 | --- | --- | --- | --- |
@@ -140,6 +140,7 @@ Forty-five requirements cover the core app, the web app, calendars and focus mod
 | FR-37 | Tasks have a title, category, start and end or all day, an optional block they belong to, before and after lists, a reminder, an optional linked meeting, attachments and remarks (TaskEditor) | Should | A task with times shows on Today at that time; an all-day task shows at the top |
 | FR-38 | A side menu reaches every main screen, and a notification history lists reminders, held notifications, meetings and AI messages by day (NavDrawer, Notifications) | Should | Every reminder that fired appears in the history with its time |
 | FR-39 | Settings: profile, reminders, extra clocks in other time zones, the day the week starts, and the time a day starts (Settings, ClockZones) | Could | Extra clocks show the right local time and Yesterday or Tomorrow; a day that starts at 4 AM keeps a 1 AM block on the previous day |
+| FR-46 | Export the whole timetable (blocks, details, objectives, before and after lists, repeat rules and version history) to a file, and import such a file after a preview, as a new version from a chosen date. FR-21 covers all data | Should | Export then import into a new account gives the same timetable; re-importing into the same account keeps block keys, so streaks carry on; an invalid file saves nothing |
 
 ### Web app and calendars
 
