@@ -1,0 +1,30 @@
+<template>
+  <div class="page">
+    <button type="button" class="back" onclick={handleBack}>‹ Today</button>
+
+    <label class="filter">
+      <span>Category</span>
+      <select name="category" onchange={handleFilter}>
+        <template for:each={filterOptions} for:item="o">
+          <option key={o.value} value={o.value} selected={o.selected}>{o.label}</option>
+        </template>
+      </select>
+    </label>
+
+    <p lwc:if={isEmpty} class="empty">{emptyText}</p>
+    <ul class="list" aria-label="Today's blocks">
+      <template for:each={rows} for:item="r">
+        <li key={r.id} class="line">
+          <span class="time" aria-hidden="true">{r.time}</span>
+          <div class={r.cls} style={r.style}>
+            <span class="text">
+              <span class="title">{r.title}<span class="sr-only">{r.srStatus}</span></span>
+              <span class="meta">{r.meta}</span>
+            </span>
+            <span lwc:if={r.chip} class="chip" aria-hidden="true">{r.chip}</span>
+          </div>
+        </li>
+      </template>
+    </ul>
+  </div>
+</template>

@@ -1,0 +1,99 @@
+import { createElement } from 'lwc';
+import DayList from 'app/dayList';
+import { SEED } from 'data/seed';
+import { blocksForDate, ensureBlockIds } from 'data/model';
+import { getStore } from 'data/store';
+
+const schedule = ensureBlockIds(SEED);
+// Store calls and LWC re-renders all settle as microtasks.
+const flush = async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); };
+const monday930 = new Date(2026, 11, 14, 9, 30);
+
+async function mount(now = monday930) {
+  const el = createElement('app-day-list', { is: DayList });
+  el.schedule = schedule;
+  el.now = now;
+  document.body.appendChild(el);
+  await flush();
+  return el;
+}
+
+const $ = (el, sel) => el.shadowRoot.querySelector(sel);
+const all = (el, sel) => [...el.shadowRoot.querySelectorAll(sel)];
+const rowFor = (el, title) => all(el, '.line').find((l) => l.querySelector('.title').firstChild.textContent === title);
+
+beforeEach(() => localStorage.clear());
+afterEach(() => {
+  while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+});
+
+describe('app-day-list', () => {
+  it('lists every block of the day in time order, with time, length and category', async () => {
+    const el = await mount();
+    const titles = all(el, '.title').map((t) => t.firstChild.textContent);
+    expect(titles[0]).toBe('Wake up');
+    expect(titles).toContain('Learning block 1 (deep work)');
+    expect(titles).toEqual(blocksForDate(schedule, monday930).map((b) => b.title)); // every Monday block
+    const gym = rowFor(el, 'Gym');
+    expect(gym.querySelector('.time').textContent).toBe('8:30 AM');
+    expect(gym.querySelector('.meta').textContent).toBe('8:30 AM–10:30 AM · 2 h · Gym');
+    expect(rowFor(el, 'Temple time').querySelector('.meta').textContent).toContain('optional');
+  });
+
+  it('shows done, skipped, now and pending blocks differently, not by colour alone', async () => {
+    await getStore().setBlockStatus('2026-12-14', 'wake', 'done');
+    await getStore().setBlockStatus('2026-12-14', 'ready', 'skipped');
+    const el = await mount();
+
+    const chip = (title) => (rowFor(el, title).querySelector('.chip') || {}).textContent;
+    expect(chip('Wake up')).toBe('Done ✓');
+    expect(chip('Banana, washroom, get ready')).toBe('Skipped');
+    expect(chip('Gym')).toBe('Now');
+    expect(chip('Lunch')).toBeUndefined();
+
+    expect(rowFor(el, 'Banana, washroom, get ready').querySelector('.row').className).toContain('is-skipped');
+    expect(rowFor(el, 'Gym').querySelector('.row').className).toContain('is-now');
+    // Screen readers hear the status with the title.
+    expect(rowFor(el, 'Wake up').querySelector('.sr-only').textContent).toBe(', done');
+  });
+
+  it('updates when a block is marked from Today', async () => {
+    const el = await mount();
+    await getStore().setBlockStatus('2026-12-14', 'gym', 'done');
+    await flush();
+    expect(rowFor(el, 'Gym').querySelector('.chip').textContent).toBe('Done ✓');
+  });
+
+  it('filters by category, offering only the categories of the day', async () => {
+    const el = await mount();
+    const options = all(el, 'option').map((o) => o.textContent);
+    expect(options[0]).toBe('All categories');
+    expect(options).toContain('Meals');
+    expect(options).not.toContain('Gym, Running'); // one option per category
+
+    const select = $(el, 'select');
+    select.value = 'meal';
+    select.dispatchEvent(new CustomEvent('change'));
+    await flush();
+    const titles = all(el, '.title').map((t) => t.firstChild.textContent);
+    expect(titles).toEqual(['Breakfast', 'Lunch', 'Pre-run snack', 'Recover', 'Dinner']);
+  });
+
+  it('says so when a category has no blocks', async () => {
+    const el = await mount(new Date(2026, 11, 13, 9, 30)); // Sunday: no gym block
+    const select = $(el, 'select');
+    expect(all(el, 'option').map((o) => o.value)).not.toContain('gym');
+    select.value = 'run';
+    select.dispatchEvent(new CustomEvent('change'));
+    await flush();
+    expect(all(el, '.title').map((t) => t.firstChild.textContent)).toEqual(['Long easy run']);
+  });
+
+  it('goes back to Today', async () => {
+    const el = await mount();
+    const onClose = jest.fn();
+    el.addEventListener('close', onClose);
+    $(el, '.back').click();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});

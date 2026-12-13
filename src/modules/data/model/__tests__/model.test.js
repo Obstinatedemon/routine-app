@@ -185,11 +185,12 @@ describe('categoryInfo', () => {
       const info = categoryInfo(c);
       expect(info.label).toBeTruthy();
       expect(info.color).toMatch(/^#[0-9a-f]{6}$/);
+      expect(info.tint).toMatch(/^#[0-9a-f]{6}$/);
     }
     expect(categoryInfo('care').label).toBe('Skin care');
   });
   it('labels an unknown category by its own name in grey', () => {
-    expect(categoryInfo('temple')).toEqual({ label: 'Temple', color: '#80868b' });
+    expect(categoryInfo('temple')).toEqual({ label: 'Temple', color: '#80868b', tint: '#ececea' });
   });
 });
 

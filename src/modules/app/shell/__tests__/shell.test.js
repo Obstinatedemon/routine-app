@@ -124,4 +124,18 @@ describe('app-shell', () => {
     expect(unsubscribe).toHaveBeenCalledWith('scheduleVersions');
     subscribe.mockRestore();
   });
+
+  it('opens the full day from Today, titled by the date, and goes back', async () => {
+    const el = await mount();
+    $(el, '[aria-label="Full day"]').click();
+    await flush();
+    expect($(el, 'app-day-list')).not.toBeNull();
+    expect($(el, 'h1').textContent).toContain('14 December');
+    expect($(el, 'app-today')).toBeNull();
+
+    $(el, 'app-day-list').dispatchEvent(new CustomEvent('close'));
+    await flush();
+    expect($(el, 'h1').textContent).toBe('Today');
+    expect($(el, 'app-today')).not.toBeNull();
+  });
 });

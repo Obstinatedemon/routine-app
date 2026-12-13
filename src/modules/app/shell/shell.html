@@ -9,12 +9,24 @@
         <p lwc:if={showDate} class="date">{dateLabel}</p>
         <h1>{title}</h1>
       </div>
-      <button lwc:if={isToday} type="button" class="edit" onclick={handleEditTimetable}>Edit timetable</button>
+      <div lwc:if={isToday} class="actions">
+        <button type="button" class="icon" aria-label="Full day" title="Full day" onclick={handleFullDay}>
+          <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M8 14h3M8 17h6"></path>
+          </svg>
+        </button>
+        <button type="button" class="edit" onclick={handleEditTimetable}>Edit timetable</button>
+      </div>
     </header>
 
     <main class="view">
       <template lwc:if={isToday}>
         <app-today schedule={schedule} now={now}></app-today>
+      </template>
+
+      <template lwc:elseif={isFullDay}>
+        <app-day-list schedule={schedule} now={now} onclose={handleCloseFullDay}></app-day-list>
       </template>
 
       <template lwc:elseif={isTimetable}>
