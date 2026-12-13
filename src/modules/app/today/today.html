@@ -27,7 +27,21 @@
           <div class="fill" style={current.fillStyle}></div>
         </div>
         <p lwc:if={current.notes} class="notes">{current.notes}</p>
+        <template lwc:if={current.isPending}>
+          <div class="actions">
+            <button type="button" class="secondary" onclick={handleSkip}>Skip</button>
+            <button type="button" class="primary" onclick={handleDone}>Mark done</button>
+          </div>
+        </template>
+        <template lwc:else>
+          <div class="saved">
+            <span class="status">{current.statusLine}</span>
+            <button type="button" class="undo" onclick={handleUndo}>Undo</button>
+          </div>
+        </template>
+        <p lwc:if={error} class="error">{error}</p>
       </template>
+      <p class="sr-only" role="status">{announcement}</p>
     </section>
 
     <section lwc:if={hasUpcoming} class="upcoming" aria-label="Coming up">

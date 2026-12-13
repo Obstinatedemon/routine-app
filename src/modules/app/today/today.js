@@ -1,7 +1,10 @@
 import { LightningElement, api } from 'lwc';
+import { getStore } from 'data/store';
 import {
-  blocksForDate, blockNotes, categoryInfo, currentAndNext, fmtClock, fmtMinutes, upcomingBlocks
+  blocksForDate, blockNotes, categoryInfo, currentAndNext, dateKey, fmtClock, fmtMinutes, upcomingBlocks
 } from 'data/model';
+
+const STATUS_LINE = { done: 'Done ✓', skipped: 'Skipped' };
 
 /** Dot colour for "Free time" and "Sleep", which are not real blocks. */
 const IDLE_COLOR = '#c8c8c3';
@@ -10,14 +13,96 @@ const pad = (n) => String(n).padStart(2, '0');
 
 /**
  * Today, as on the ClockToday screen: a live clock, the block running now with
- * time left and progress, and the next two blocks. It only displays: the shell
- * loads the schedule and passes the time in every second.
+ * time left and progress, and the next two blocks. The shell loads the schedule
+ * and passes the time in every second; this component reads and writes today's
+ * done/skipped marks through the store.
  */
 export default class Today extends LightningElement {
   /** The timetable version in effect today. */
   @api schedule;
+
+  _now = new Date();
+  /** Today's marks: block key -> 'done' | 'skipped'. */
+  statusByKey = {};
+  /** dateKey() the marks were loaded for; a new day reloads them. */
+  loadedFor = '';
+  /** Spoken to screen readers after a tap. */
+  announcement = '';
+  error = '';
+  connected = false;
+  unsubscribe;
+
   /** The current time, updated by the shell every second. */
-  @api now = new Date();
+  @api
+  get now() {
+    return this._now;
+  }
+  set now(value) {
+    this._now = value;
+    if (this.connected && dateKey(value) !== this.loadedFor) this.loadMarks();
+  }
+
+  connectedCallback() {
+    this.connected = true;
+    this.unsubscribe = getStore().subscribe('blockLogs', () => this.loadMarks());
+    this.loadMarks();
+  }
+
+  disconnectedCallback() {
+    this.connected = false;
+    if (this.unsubscribe) this.unsubscribe();
+  }
+
+  async loadMarks() {
+    const date = dateKey(this._now);
+    this.loadedFor = date;
+    const logs = await getStore().listBlockLogs(date, date);
+    if (date !== this.loadedFor) return; // the day changed while loading
+    this.statusByKey = Object.fromEntries(logs.map((l) => [l.blockKey, l.status]));
+  }
+
+  /**
+   * Shows the new status at once, then saves it in the background. If the save
+   * fails, the stored marks are read back and an error is shown.
+   * @param {'done' | 'skipped' | null} status
+   * @param {string} spoken
+   */
+  async mark(status, spoken) {
+    const b = this.currentBlock;
+    if (!b) return;
+    const date = dateKey(this._now);
+    const next = { ...this.statusByKey };
+    if (status) next[b.key] = status;
+    else delete next[b.key];
+    this.statusByKey = next;
+    this.error = '';
+    this.announcement = `${b.title} ${spoken}`;
+    try {
+      await getStore().setBlockStatus(date, b.key, status);
+    } catch (e) {
+      this.error = 'Couldn’t save that. Try again.';
+      this.announcement = this.error;
+      await this.loadMarks();
+    }
+  }
+
+  handleDone() {
+    this.mark('done', 'marked done');
+  }
+
+  handleSkip() {
+    this.mark('skipped', 'skipped');
+  }
+
+  handleUndo() {
+    this.mark(null, 'back to not done');
+  }
+
+  /** The real block running now, or null for free time and sleep. */
+  get currentBlock() {
+    const b = currentAndNext(this.blocks, this.now).current;
+    return b && b.id ? b : null;
+  }
 
   get dateLine() {
     return this.now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -49,8 +134,11 @@ export default class Today extends LightningElement {
       const { label, color } = categoryInfo(b.category);
       const pct = Math.round(state.progress * 100);
       const notes = blockNotes(this.schedule, this.now, b);
+      const status = this.statusByKey[b.key];
       return {
         isBlock: true,
+        isPending: !status,
+        statusLine: STATUS_LINE[status] || '',
         title: b.title,
         time: `${b.range} · ${label}${b.optional ? ' · optional' : ''}`,
         left: `${fmtMinutes(Math.ceil(state.secondsLeft / 60))} left`,
