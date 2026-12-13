@@ -1,0 +1,52 @@
+/* The page-wide box-sizing rule in index.html does not reach into shadow DOM. */
+*, *::before, *::after { box-sizing: border-box; }
+
+/* Rows follow the DaySwap screen on the design canvas, without swiping. */
+.page { display: grid; gap: 12px; }
+.back {
+  justify-self: start; min-height: 44px; padding: 0 4px; border: 0; background: none;
+  color: var(--accent-ink); font: 600 16px var(--font);
+}
+.filter { display: grid; gap: 6px; }
+.filter span { font-size: 14px; color: var(--muted); }
+select {
+  min-height: 44px; width: 100%; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--bg); color: var(--ink); font: 16px var(--font);
+}
+.empty { margin: 0; color: var(--muted); }
+
+.list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.line { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 8px; }
+.time {
+  padding-top: 12px; text-align: right; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums;
+}
+.row {
+  display: flex; align-items: center; gap: 8px; min-height: 60px; padding: 8px 10px 8px 12px;
+  border: 2px solid transparent; border-radius: 14px; background: var(--tint); color: #121417;
+}
+.row.is-now { border-color: var(--accent); }
+.text { display: grid; gap: 2px; flex-grow: 1; min-width: 0; }
+.title { font-weight: 600; }
+.meta { font-size: 13px; color: #3c4043; }
+.row.is-skipped .text { opacity: 0.55; }
+.row.is-skipped .title { text-decoration: line-through; }
+.chip {
+  flex-shrink: 0; padding: 3px 8px; border-radius: 10px; background: #fff; color: #9a3412;
+  font-size: 12px; font-weight: 600;
+}
+.row.is-done .chip { color: #166534; }
+
+/* The design's pale tints glare on a dark page: use the card colour and a category edge. */
+@media (prefers-color-scheme: dark) {
+  .row { background: var(--card); color: var(--ink); border-left: 6px solid var(--dot); }
+  .row.is-now { border-color: var(--accent); border-left-color: var(--dot); }
+  .meta { color: var(--muted); }
+  .chip { background: var(--bg); color: var(--accent-ink); }
+  .row.is-done .chip { color: #4ade80; }
+}
+
+button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sr-only {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}

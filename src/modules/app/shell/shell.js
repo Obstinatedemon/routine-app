@@ -19,8 +19,8 @@ export default class Shell extends LightningElement {
   schedule = null;
   /** dateKey() the schedule was loaded for; a new day reloads it. */
   loadedFor = '';
-  /** True while the timetable editor is open. */
-  editingTimetable = false;
+  /** Which view of the Today tab is open: 'today', 'timetable' or 'fullDay'. */
+  todayView = 'today';
   /** undefined until Firebase says who is signed in, then a user or null. */
   user = undefined;
   timer;
@@ -61,7 +61,7 @@ export default class Shell extends LightningElement {
     this.schedule = null;
     this.loadedFor = '';
     this.tab = 'today';
-    this.editingTimetable = false;
+    this.todayView = 'today';
   }
 
   /** First run saves the starter timetable; after that it reads what is stored. */
@@ -79,15 +79,23 @@ export default class Shell extends LightningElement {
 
   handleTab(event) {
     this.tab = event.currentTarget.dataset.id;
-    this.editingTimetable = false;
+    this.todayView = 'today';
   }
 
   handleEditTimetable() {
-    this.editingTimetable = true;
+    this.todayView = 'timetable';
   }
 
   handleCloseTimetable() {
-    this.editingTimetable = false;
+    this.todayView = 'today';
+  }
+
+  handleFullDay() {
+    this.todayView = 'fullDay';
+  }
+
+  handleCloseFullDay() {
+    this.todayView = 'today';
   }
 
   async handleSignOut() {
@@ -115,15 +123,22 @@ export default class Shell extends LightningElement {
   }
 
   get isToday() {
-    return this.tab === 'today' && !this.editingTimetable;
+    return this.tab === 'today' && this.todayView === 'today';
   }
 
   get isTimetable() {
-    return this.tab === 'today' && this.editingTimetable;
+    return this.tab === 'today' && this.todayView === 'timetable';
   }
 
+  get isFullDay() {
+    return this.tab === 'today' && this.todayView === 'fullDay';
+  }
+
+  /** The full day is titled by its date, as on the design. */
   get title() {
-    return this.isTimetable ? 'Timetable' : TABS.find((t) => t.id === this.tab).label;
+    if (this.isTimetable) return 'Timetable';
+    if (this.isFullDay) return this.dateLabel;
+    return TABS.find((t) => t.id === this.tab).label;
   }
 
   get dateLabel() {
@@ -132,7 +147,7 @@ export default class Shell extends LightningElement {
 
   /** Today shows the date in its clock card; other views show it above the title. */
   get showDate() {
-    return !this.isToday;
+    return !this.isToday && !this.isFullDay;
   }
 
   // Templates can't evaluate expressions, so derived UI state lives in getters.

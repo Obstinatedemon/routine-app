@@ -242,29 +242,29 @@ export const CATEGORIES = /** @type {const} */ ([
   'routine', 'gym', 'run', 'care', 'meal', 'learning', 'work', 'sleep'
 ]);
 
-/** Display label and dot colour per category, from the UI design. */
+/** Display label, dot colour and row tint per category, from the UI design. */
 const CATEGORY_INFO = {
-  routine: { label: 'Routine', color: '#80868b' },
-  gym: { label: 'Gym', color: '#2563eb' },
-  run: { label: 'Running', color: '#0891b2' },
-  care: { label: 'Skin care', color: '#db2777' },
-  meal: { label: 'Meals', color: '#ca8a04' },
-  learning: { label: 'Learning', color: '#7c3aed' },
-  work: { label: 'Work', color: '#0f766e' },
-  sleep: { label: 'Sleep', color: '#475569' }
+  routine: { label: 'Routine', color: '#80868b', tint: '#ececea' },
+  gym: { label: 'Gym', color: '#2563eb', tint: '#dbe6fd' },
+  run: { label: 'Running', color: '#0891b2', tint: '#d3f0f6' },
+  care: { label: 'Skin care', color: '#db2777', tint: '#fbe0ee' },
+  meal: { label: 'Meals', color: '#ca8a04', tint: '#f8edc9' },
+  learning: { label: 'Learning', color: '#7c3aed', tint: '#ebe1fd' },
+  work: { label: 'Work', color: '#0f766e', tint: '#d5efea' },
+  sleep: { label: 'Sleep', color: '#475569', tint: '#e2e5ea' }
 };
 
 /**
  * Label and colour for a category. An unknown category (from older data)
  * gets its own name, capitalised, and a neutral grey.
  * @param {string} category
- * @returns {{ label: string, color: string }}
+ * @returns {{ label: string, color: string, tint: string }}
  */
 export function categoryInfo(category) {
   const known = CATEGORY_INFO[/** @type {keyof typeof CATEGORY_INFO} */ (category)];
   if (known) return known;
   const name = String(category || '');
-  return { label: name ? name[0].toUpperCase() + name.slice(1) : 'Other', color: '#80868b' };
+  return { label: name ? name[0].toUpperCase() + name.slice(1) : 'Other', color: '#80868b', tint: '#ececea' };
 }
 
 /** Weekdays in the order the editor shows them: Monday first. */
