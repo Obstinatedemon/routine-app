@@ -191,6 +191,23 @@ export async function loadOwnStreaks(store, now) {
 /** "4 in a row" from two times on; once isn't a streak yet. @param {number | undefined} n */
 export const inARowText = (n) => (n && n >= 2 ? `${n} in a row` : '');
 
+/**
+ * Every timetable version, and the marks from `from` up to today, read through
+ * the streak cache: past days once per session, today's every time.
+ * @param {import('data/store').Store} store
+ * @param {Date} now
+ * @param {string} from  a dateKey
+ */
+export async function loadMarks(store, now, from) {
+  const today = dateKey(now);
+  const [versions, todayLogs] = await Promise.all([store.listSchedules(), store.listBlockLogs(today, today)]);
+  const c = await pastMarks(store, now);
+  await readBack(store, c, from);
+  const marks = new Map(c.past);
+  for (const l of todayLogs) marks.set(l.id, l.status);
+  return { versions, marks };
+}
+
 /** Weeks shown in the history heatmap (FR-10). */
 export const HISTORY_WEEKS = 5;
 
@@ -210,11 +227,7 @@ export async function loadDayScores(store, now, threshold = DEFAULT_STREAK_THRES
   const today = dateKey(now);
   const sinceMonday = (now.getDay() + 6) % 7;
   const first = dayBefore(now, sinceMonday + 7 * (HISTORY_WEEKS - 1));
-  const [versions, todayLogs] = await Promise.all([store.listSchedules(), store.listBlockLogs(today, today)]);
-  const c = await pastMarks(store, now);
-  await readBack(store, c, dateKey(first));
-  const marks = new Map(c.past);
-  for (const l of todayLogs) marks.set(l.id, l.status);
+  const { versions, marks } = await loadMarks(store, now, dateKey(first));
   const sorted = [...versions].sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom));
 
   /** @type {DayScore[]} */

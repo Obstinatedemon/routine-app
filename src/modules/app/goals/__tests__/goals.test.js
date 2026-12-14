@@ -181,3 +181,74 @@ describe('app-goals: add, edit, delete (RT-17)', () => {
     expect(JSON.parse(localStorage.getItem(`${NS}:goals`))[g.id].deleted).toBe(true);
   });
 });
+
+describe('app-goals: filled in from blocks (RT-19)', () => {
+  const course = { id: 'c', key: 'course', title: 'Course', start: '18:00', end: '20:00', days: [1], category: 'learning' };
+  const v1 = { id: 'v1', updatedAt: 1, deleted: false, effectiveFrom: '2026-01-01', dayDetails: {}, blocks: [course] };
+
+  it('shows the source and the hours from done blocks, without counters, and follows marks', async () => {
+    await store.saveSchedule(v1);
+    await store.saveGoal({ ...newGoal({ horizon: 'daily', title: 'Learn', unit: 'hours', target: 4 }, dec14), auto: { category: 'learning', measure: 'hours', since: '2026-12-14' } });
+    const el = await mount();
+    const row = goalRow(el, 'Learn');
+    expect(row.querySelector('.source').textContent).toBe('From Learning blocks');
+    expect(row.querySelector('.step')).toBeNull();
+    expect(row.querySelector('.amount').textContent).toBe('0 / 4 hours');
+    await store.setBlockStatus('2026-12-14', 'course', 'done');
+    await flush();
+    expect(goalRow(el, 'Learn').querySelector('.amount').textContent).toBe('2 / 4 hours');
+    await store.setBlockStatus('2026-12-14', 'course', null);
+    await flush();
+    expect(goalRow(el, 'Learn').querySelector('.amount').textContent).toBe('0 / 4 hours');
+  });
+
+  it('the form links a goal to blocks, suggests hours as the unit, and can unlink it', async () => {
+    await store.saveSchedule(v1);
+    await store.setBlockStatus('2026-12-14', 'course', 'done');
+    const el = await mount();
+    $(el, '.add').click();
+    await flush();
+    await setField(el, 'title', 'Learn');
+    await setField(el, 'target', '10');
+    expect($(el, '[name="category"]')).toBeNull();
+    $(el, '.switch-row').click();
+    await flush();
+    expect($(el, '.switch-row').getAttribute('aria-checked')).toBe('true');
+    expect($(el, '[name="progress"]')).toBeNull();
+    expect($(el, '[name="unit"]').value).toBe('hours');
+    await setField(el, 'category', 'learning');
+    await setField(el, 'measure', 'hours');
+    $(el, 'form').dispatchEvent(new CustomEvent('submit'));
+    await flush();
+    const [saved] = await store.listGoals('daily');
+    expect(saved.auto).toEqual({ category: 'learning', measure: 'hours', since: '2026-12-14' });
+    expect(goalRow(el, 'Learn').querySelector('.amount').textContent).toBe('2 / 10 hours');
+
+    goalRow(el, 'Learn').querySelector('.edit').click();
+    await flush();
+    expect($(el, '.switch-row').getAttribute('aria-checked')).toBe('true');
+    $(el, '.switch-row').click();
+    await flush();
+    $(el, 'form').dispatchEvent(new CustomEvent('submit'));
+    await flush();
+    expect((await store.listGoals('daily'))[0].auto).toBeNull();
+    expect(goalRow(el, 'Learn').querySelector('.more')).not.toBeNull();
+  });
+
+  it('editing keeps the day a long-term goal was linked while its blocks stay the same', async () => {
+    await store.saveGoal({ ...newGoal({ horizon: 'long', title: 'Learn', unit: 'hours', target: 100 }, dec14), auto: { category: 'learning', measure: 'hours', since: '2026-11-01' } });
+    const el = await mount();
+    goalRow(el, 'Learn').querySelector('.edit').click();
+    await flush();
+    await setField(el, 'target', '200');
+    $(el, 'form').dispatchEvent(new CustomEvent('submit'));
+    await flush();
+    expect((await store.listGoals('long'))[0].auto.since).toBe('2026-11-01');
+    goalRow(el, 'Learn').querySelector('.edit').click();
+    await flush();
+    await setField(el, 'category', 'work');
+    $(el, 'form').dispatchEvent(new CustomEvent('submit'));
+    await flush();
+    expect((await store.listGoals('long'))[0].auto).toEqual({ category: 'work', measure: 'hours', since: '2026-12-14' });
+  });
+});

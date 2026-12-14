@@ -117,7 +117,7 @@ Forty-six requirements cover the core app, the web app, calendars and focus mode
 | FR-10 | History view with a 5-week heatmap | Should | Tapping a day opens that day's blocks |
 | FR-11 | Daily, monthly and long-term goals with target, unit and progress; daily and monthly goals start again at 0 each day or month | Must | Progress bar reflects current value against target |
 | FR-12 | Manual goal progress with +/− counters (steps of 1), checkboxes for yes/no goals (target 1, no unit) and a typed value | Must | Each change saves and survives restart |
-| FR-13 | Automatic goal progress from blocks, such as learning hours from completed learning blocks | Should | Marking a 2-hour learning block done adds 2 hours |
+| FR-13 | Automatic goal progress from blocks, such as learning hours from completed learning blocks: a goal linked to a category counts the planned hours, or number, of its blocks marked done in the period, worked out from the marks so an undo takes it back | Should | Marking a 2-hour learning block done adds 2 hours |
 | FR-14 | Tasks and notes at five levels: block, day, month, year and global, filterable by category (TaskLists) | Must | Each item appears only at its own level; the category filter hides other categories |
 | FR-15 | Move unfinished day tasks to the next day | Could | One action moves all open tasks |
 | FR-16 | Search across notes | Could | Results appear as the user types |
