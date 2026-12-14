@@ -38,6 +38,8 @@ export const COLLECTIONS = ['scheduleVersions', 'blockLogs', 'blockChecks', 'ite
  *   saveNotification(n: import('data/model').AppNotification): Promise<void>,
  *   remove(collection: Collection, id: string): Promise<void>,
  *   deleteAll(): Promise<void>,
+ *   listRecords(collection: Collection): Promise<Record<string, any>[]>,
+ *   putRecords(collection: Collection, records: Record<string, any>[]): Promise<void>,
  *   subscribe(collection: Collection, cb: () => void): () => void
  * }} Store
  */
@@ -176,6 +178,16 @@ export function createLocalStore(ns = 'routine') {
     },
     async saveSettings(settings) {
       upsert('settings', settings);
+    },
+    async listRecords(c) {
+      // Export (RT-27): every live record of a collection, as stored.
+      return live(c);
+    },
+    async putRecords(c, records) {
+      // Import (RT-27): each record as it is, under its own id.
+      const rows = read(c);
+      records.forEach((r) => { rows[r.id] = { ...r, updatedAt: Date.now() }; });
+      write(c, rows);
     },
     async deleteAll() {
       // Deleting the account (RT-28): every record goes, not a soft delete.

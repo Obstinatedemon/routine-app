@@ -2,11 +2,12 @@ import { LightningElement } from 'lwc';
 import { getStore } from 'data/store';
 import {
   CATEGORY_COLORS, DEFAULT_QUIET_HOURS, MAX_CATEGORY_DESCRIPTION, MAX_CATEGORY_LABEL, categoriesOf, categoryKey, fmtClock, newRecord,
-  setCategories, toMin
+  setCategories, toMin, todayKey
 } from 'data/model';
 import { MAX_CLOCKS, cityOf, clockInfo, homeZone, searchCities } from 'data/clocks';
 import { DEFAULT_STREAK_THRESHOLD, STREAK_THRESHOLDS } from 'data/streaks';
 import { deleteAccount } from 'data/auth';
+import { backupName, exportData, importData, readBackup, saveBackup } from 'data/backup';
 
 /**
  * Settings: quiet hours for reminders (RT-24) and when a day counts as complete
@@ -153,7 +154,7 @@ export default class Settings extends LightningElement {
       streaks: 'streaks day complete threshold percent goal',
       cat: `categories category colour color description ${this.categories.filter((c) => !c.deleted).map((c) => c.label).join(' ')}`,
       time: 'time extra clocks city time zone world clock',
-      account: 'account delete remove erase sign out data'
+      account: 'account delete remove erase sign out data export import backup restore file json'
     };
   }
 
@@ -194,6 +195,69 @@ export default class Settings extends LightningElement {
   handleSection(event) {
     const id = event.currentTarget.dataset.id;
     this.openSections = { ...this.openSections, [id]: !this.openSections[id] };
+  }
+
+  // ---- Export and import (RT-27) ----
+
+  exporting = false;
+  dataMessage = '';
+  dataError = '';
+  /** A read export waiting for Import: { data, counts, total }. */
+  importing = null;
+
+  async handleExport() {
+    this.exporting = true;
+    this.dataMessage = '';
+    this.dataError = '';
+    try {
+      const now = new Date();
+      const backup = await exportData(getStore(), now);
+      const where = await saveBackup(backupName(todayKey(now)), backup);
+      this.dataMessage = `Saved to ${where}.`;
+    } catch (e) {
+      console.error('Export', e);
+      this.dataError = 'Couldn’t export. Check your connection and try again.';
+    }
+    this.exporting = false;
+  }
+
+  async handleImportFile(event) {
+    const file = event.target.files && event.target.files[0];
+    event.target.value = '';
+    this.dataMessage = '';
+    this.dataError = '';
+    this.importing = null;
+    if (!file) return;
+    try {
+      this.importing = readBackup(await file.text());
+    } catch (e) {
+      this.dataError = e.message;
+    }
+  }
+
+  get importPreview() {
+    const c = this.importing.counts;
+    const n = (k) => c[k] || 0;
+    return `This file has ${n('scheduleVersions')} timetable versions, ${n('items')} tasks, ${n('goals')} goals, `
+      + `${n('blockLogs')} done or skipped marks and ${this.importing.total} records in all. `
+      + 'Importing adds them to this account and replaces any with the same id.';
+  }
+
+  handleImportCancel() {
+    this.importing = null;
+  }
+
+  async handleImportConfirm() {
+    const { data, total } = this.importing;
+    this.importing = null;
+    try {
+      await importData(getStore(), data);
+      this.dataMessage = `Imported ${total} records.`;
+      await this.load();
+    } catch (e) {
+      console.error('Import', e);
+      this.dataError = 'Couldn’t import. Nothing was changed; try again.';
+    }
   }
 
   // ---- Delete the account (RT-28) ----
