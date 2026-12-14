@@ -273,3 +273,24 @@ describe('syncReminders and permissions', () => {
     expect(remove).toHaveBeenCalled();
   });
 });
+
+describe('planReminders with a later day start (RT-75)', () => {
+  const { setDayStart } = require('data/model');
+  afterEach(() => setDayStart(null));
+  const late = { id: 's', key: 'study', title: 'Late study', start: '01:00', end: '02:00', days: [1], category: 'learning' };
+
+  it('reminds for yesterday’s 1 AM block after midnight, on yesterday’s date', () => {
+    setDayStart('04:00');
+    const now = new Date(2026, 11, 15, 0, 30); // Tuesday 12:30 AM, still Monday
+    const plan = planReminders([version('v', '2026-12-01', [late])], now, { days: 1 });
+    expect(plan.map((r) => [r.date, r.title, new Date(r.at).getHours(), new Date(r.at).getMinutes()])).toEqual([
+      ['2026-12-14', 'Late study in 5 minutes', 0, 55],
+      ['2026-12-14', 'Late study starts now', 1, 0]
+    ]);
+  });
+
+  it('at midnight, the same moment has no Monday block left', () => {
+    const now = new Date(2026, 11, 15, 0, 30);
+    expect(planReminders([version('v', '2026-12-01', [late])], now, { days: 1 })).toEqual([]);
+  });
+});

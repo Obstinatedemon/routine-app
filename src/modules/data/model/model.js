@@ -116,7 +116,7 @@
  * complete (FR-09); 80 when not set.
  * clocks: extra clocks on Today, as IANA time zones (RT-57).
  * weekStart: the first day of the week, 0 = Sunday ... 6 = Saturday; Monday when not set.
- * @typedef {Base & { quietHours?: QuietHours, streakThreshold?: number, clocks?: string[], weekStart?: number }} Settings
+ * @typedef {Base & { quietHours?: QuietHours, streakThreshold?: number, clocks?: string[], weekStart?: number, dayStart?: string }} Settings
  */
 
 const pad = (/** @type {number} */ n) => String(n).padStart(2, '0');
@@ -140,6 +140,46 @@ export const toMin = (/** @type {string} */ hhmm) => {
   const [h, m] = hhmm.split(':').map(Number);
   return h * 60 + m;
 };
+
+// ---------------------------------------------------------------------------
+// When a day starts (RT-75). Someone up past midnight can say their day runs
+// to, say, 4 AM: until then it is still yesterday, and a 1 AM block belongs at
+// the end of yesterday. The shell sets this from Settings; it is midnight
+// until then, which leaves everything as it was.
+
+/** The day starts at midnight unless the owner picks a later time. */
+export const DEFAULT_DAY_START = '00:00';
+/** Times the day may start: midnight to 6 AM. */
+export const DAY_STARTS = ['00:00', '01:00', '02:00', '03:00', '04:00', '05:00', '06:00'];
+
+let dayStartMin = 0;
+
+/** Sets when each day starts. @param {string | null | undefined} hhmm */
+export function setDayStart(hhmm) {
+  dayStartMin = hhmm && DAY_STARTS.includes(hhmm) ? toMin(hhmm) : 0;
+}
+
+/** Minutes after midnight that each day starts. */
+export const getDayStart = () => dayStartMin;
+
+/** Minutes since midnight, counting on past 24:00 for times before the day starts. @param {number} min */
+export const dayMin = (min) => (min < dayStartMin ? min + 24 * 60 : min);
+
+/**
+ * Noon on the day a moment belongs to: the day before, between midnight and
+ * the day start. Noon in, the same noon out.
+ * @param {Date} d
+ */
+export function dayOf(d) {
+  const back = d.getHours() * 60 + d.getMinutes() < dayStartMin ? 1 : 0;
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() - back, 12);
+}
+
+/** The dateKey() of the day a moment belongs to. @param {Date} d */
+export const todayKey = (d) => dateKey(dayOf(d));
+
+/** Seconds into the day a moment belongs to, from its midnight. @param {Date} d */
+export const daySeconds = (d) => dayMin(d.getHours() * 60 + d.getMinutes()) * 60 + d.getSeconds();
 
 /** minutes -> '8:30 AM' */
 export const fmtClock = (/** @type {number} */ min) => {
@@ -207,7 +247,8 @@ export function blocksForDate(version, d, plan) {
   return blocksForDay(blocks, d.getDay());
 }
 
-const hhmm = (/** @type {number} */ min) => `${pad(Math.floor(min / 60))}:${pad(min % 60)}`;
+// Past midnight (a late block, RT-75) wraps round: 25:00 is stored as 01:00.
+const hhmm = (/** @type {number} */ min) => `${pad(Math.floor((min % 1440) / 60))}:${pad(min % 60)}`;
 
 /**
  * The day's plan with blocks a and b trading times (as shown that day, so a
@@ -240,10 +281,16 @@ export const plansByDate = (plans) => new Map((plans || []).filter((p) => !p.del
 export function blocksForDay(blocks, day) {
   const list = blocks
     .filter((b) => b.days.includes(day))
-    .map((b) => ({ ...b, startMin: toMin(b.start), endMin: b.end ? toMin(b.end) : -1 }))
+    .map((b) => {
+      // Times before the day starts come after midnight, at the end of the day (RT-75).
+      const startMin = dayMin(toMin(b.start));
+      let endMin = b.end ? dayMin(toMin(b.end)) : -1;
+      if (b.end && endMin < startMin) endMin += 24 * 60; // runs past midnight
+      return { ...b, startMin, endMin };
+    })
     .sort((a, b) => a.startMin - b.startMin);
   list.forEach((b, i) => {
-    if (b.endMin < 0) b.endMin = i + 1 < list.length ? list[i + 1].startMin : 24 * 60;
+    if (b.endMin < 0) b.endMin = i + 1 < list.length ? list[i + 1].startMin : dayStartMin + 24 * 60;
     // A block with no length (Sleep at 24:00) is a moment, not a range.
     b.range = b.endMin > b.startMin ? `${fmtClock(b.startMin)}–${fmtClock(b.endMin)}` : fmtClock(b.startMin);
   });
@@ -257,13 +304,13 @@ export function blocksForDay(blocks, day) {
  * @param {Date} d
  */
 export function currentAndNext(blocks, d) {
-  const sec = d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds();
+  const sec = daySeconds(d);
   const min = sec / 60;
   let current = blocks.find((b) => b.startMin <= min && min < b.endMin) || null;
   const next = blocks.find((b) => b.startMin > min) || null;
   if (!current && next && blocks.length && min < blocks[0].startMin) {
-    current = { key: 'sleep', title: 'Sleep', category: 'sleep', days: [], start: '00:00',
-      startMin: 0, endMin: blocks[0].startMin, range: `12:00 AM–${fmtClock(blocks[0].startMin)}` };
+    current = { key: 'sleep', title: 'Sleep', category: 'sleep', days: [], start: hhmm(dayStartMin),
+      startMin: dayStartMin, endMin: blocks[0].startMin, range: `${fmtClock(dayStartMin)}–${fmtClock(blocks[0].startMin)}` };
   }
   return {
     current,
@@ -282,13 +329,14 @@ export function currentAndNext(blocks, d) {
  * @param {Map<string, DayPlan>} [plans]  day plans by date (RT-54)
  * @returns {Array<ReturnType<typeof blocksForDay>[number] & { tomorrow: boolean, secondsUntil: number }>}
  */
-export function upcomingBlocks(version, d, count = 2, plans = new Map()) {
-  const sec = d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds();
+export function upcomingBlocks(version, now, count = 2, plans = new Map()) {
+  const sec = daySeconds(now);
+  const d = dayOf(now);
   const today = blocksForDate(version, d, plans.get(dateKey(d)))
     .filter((b) => b.startMin * 60 > sec)
     .map((b) => ({ ...b, tomorrow: false, secondsUntil: b.startMin * 60 - sec }));
   if (today.length >= count) return today.slice(0, count);
-  const next = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1);
+  const next = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 12);
   const tomorrow = blocksForDate(version, next, plans.get(dateKey(next)))
     .map((b) => ({ ...b, tomorrow: true, secondsUntil: 24 * 3600 - sec + b.startMin * 60 }));
   return today.concat(tomorrow).slice(0, count);

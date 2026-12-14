@@ -169,3 +169,16 @@ describe('app-settings: time (RT-57)', () => {
     expect($(el, '.limit').textContent).toBe('Up to 4 clocks. Remove one to add another.');
   });
 });
+
+describe('app-settings: day start (RT-75)', () => {
+  it('starts the day at midnight and saves a later start', async () => {
+    const el = await mount();
+    const select = el.shadowRoot.querySelector('select[name="dayStart"]');
+    expect([...select.options].map((o) => o.textContent)).toEqual(['Midnight', '1:00 AM', '2:00 AM', '3:00 AM', '4:00 AM', '5:00 AM', '6:00 AM']);
+    expect(select.value).toBe('00:00');
+    select.value = '04:00';
+    select.dispatchEvent(new CustomEvent('change'));
+    await flush();
+    expect((await store.getSettings()).dayStart).toBe('04:00');
+  });
+});
