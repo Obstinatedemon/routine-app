@@ -151,6 +151,18 @@ describe('app-shell', () => {
     expect($(el, 'h1').textContent).toBe('Today');
   });
 
+  it('names the screen in the browser tab (RT-29)', async () => {
+    const el = await mount();
+    expect(document.title).toBe('Today · Routine');
+    await openMenu(el);
+    inDrawer(el, '[data-id="tasks"]').click();
+    await flush();
+    expect(document.title).toBe('Tasks · Routine');
+    setUser(null);
+    await flush();
+    expect(document.title).toBe('Routine');
+  });
+
   it('asks for the profile once after signing in, then opens it from Settings (RT-93)', async () => {
     localStorage.clear(); // a new account: never asked
     const el = await mount();

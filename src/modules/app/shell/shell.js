@@ -122,6 +122,9 @@ export default class Shell extends LightningElement {
   }
 
   renderedCallback() {
+    // The browser tab names the screen, as on the web app (RT-29).
+    const tab = this.user ? `${this.title} · Routine` : 'Routine';
+    if (document.title !== tab) document.title = tab;
     if (!this.refocusMenuButton) return;
     this.refocusMenuButton = false;
     const button = this.template.querySelector('.menu');
