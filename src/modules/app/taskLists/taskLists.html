@@ -97,6 +97,11 @@
           <button type="submit">Add</button>
         </form>
         <button type="button" class="add-open more-options" onclick={handleNewDetailed}>+ More options</button>
+        <button lwc:if={canCarry} type="button" class="add-open carry" onclick={handleCarry}>{carryLabel}</button>
+        <div lwc:if={moved} class="moved" role="status">
+          <span>{moved.text}</span>
+          <button type="button" class="undo" onclick={handleUndoCarry}>Undo</button>
+        </div>
       </section>
     </template>
     </template>

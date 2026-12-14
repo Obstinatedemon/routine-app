@@ -911,3 +911,30 @@ export function todaysTasks(items) {
       return ta - tb || (a.text || '').localeCompare(b.text || '');
     });
 }
+
+// ---- Carry over (RT-21) ----
+
+/** dateKey days after a dateKey. @param {string} key @param {number} days */
+export function addDays(key, days) {
+  const [y, m, d] = key.split('-').map(Number);
+  return dateKey(new Date(y, m - 1, d + days, 12));
+}
+
+/**
+ * A day task moved to another day: its list, its dates and its times move
+ * with it, keeping the same length.
+ * @param {Item} task  a task on a day's list
+ * @param {string} to  the day it moves to (dateKey)
+ * @returns {Item}
+ */
+export function carryTask(task, to) {
+  const from = task.scopeKey;
+  const [fy, fm, fd] = from.split('-').map(Number);
+  const [ty, tm, td] = to.split('-').map(Number);
+  const shift = Math.round((new Date(ty, tm - 1, td, 12).getTime() - new Date(fy, fm - 1, fd, 12).getTime()) / 86400000);
+  const moved = { ...task, scopeKey: to };
+  if (task.date) moved.date = addDays(task.date, shift);
+  if (task.startDate) moved.startDate = addDays(task.startDate, shift);
+  if (task.endDate) moved.endDate = addDays(task.endDate, shift);
+  return moved;
+}
