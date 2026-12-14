@@ -306,3 +306,110 @@ describe('app-day-list: swap or skip for today only (RT-54)', () => {
     expect(rowFor(el, 'Gym').querySelector('.chip').textContent).toBe('Swapped');
   });
 });
+
+describe('app-day-list: calendar and today-only changes (RT-79)', () => {
+  beforeEach(() => { localStorage.clear(); forgetStreakCache(getStore()); });
+  const cal = (el) => $(el, 'app-day-calendar');
+  const form = (el) => $(el, 'app-day-block-form');
+  const plan = async () => (await getStore().listDayPlans('2026-12-14', '2026-12-14'))[0];
+  const toCalendar = async (el) => { $(el, '.tab[data-view="calendar"]').click(); await flush(); };
+  const send = async (node, type, detail) => { node.dispatchEvent(new CustomEvent(type, { detail })); await flush(); };
+  const gymKey = schedule.blocks.find((b) => b.title === 'Gym').key;
+
+  it('switches between list and calendar, for today only', async () => {
+    const el = await mount();
+    expect($(el, '.tab[data-view="list"]').getAttribute('aria-pressed')).toBe('true');
+    expect(cal(el)).toBeNull();
+    await toCalendar(el);
+    expect(cal(el)).not.toBeNull();
+    expect($(el, '.list')).toBeNull();
+    expect(cal(el).nowMin).toBe(9 * 60 + 30);
+    expect(cal(el).blocks.map((b) => b.title)).toContain('Gym');
+    const past = createElement('app-day-list', { is: DayList });
+    past.date = '2026-12-10';
+    past.now = monday930;
+    document.body.appendChild(past);
+    await flush();
+    expect($(past, '.tabs')).toBeNull();
+  });
+
+  it('a dragged block saves its new time for today, with Undo', async () => {
+    const el = await mount();
+    await toCalendar(el);
+    await send(cal(el), 'move', { key: gymKey, startMin: 9 * 60 + 30, endMin: 11 * 60 + 30 });
+    expect($(el, '.banner').textContent).toContain('Gym moved to 9:30 AM for Mon 14 Dec only.');
+    expect((await plan()).times[gymKey]).toEqual({ start: '09:30', end: '11:30' });
+    expect(cal(el).blocks.find((b) => b.key === gymKey).range).toBe('9:30 AM–11:30 AM');
+    $(el, '.banner .bar-btn').click();
+    await flush();
+    expect(await plan()).toBeUndefined(); // a deleted plan is no longer listed
+  });
+
+  it('adds a block for today from the calendar, and removes it again', async () => {
+    const el = await mount();
+    await toCalendar(el);
+    await send(cal(el), 'add');
+    expect(form(el).block).toBeNull();
+    await send(form(el), 'save', { title: 'Dentist', category: 'personal', start: '16:00', end: '17:00' });
+    expect(form(el)).toBeNull();
+    const added = (await plan()).added;
+    expect(added).toMatchObject([{ title: 'Dentist', start: '16:00', end: '17:00' }]);
+    const key = added[0].key;
+    expect(cal(el).blocks.find((b) => b.key === key).title).toBe('Dentist');
+    await send(cal(el), 'open', { key });
+    expect(form(el).removable).toBe(true);
+    await send(form(el), 'remove');
+    expect((await plan()).added).toEqual([]);
+  });
+
+  it('changes a timetable block for today and keeps its tasks for today in the form', async () => {
+    const lunchKey = schedule.blocks.find((b) => b.title === 'Lunch').key;
+    await getStore().saveItem({ id: 'other', updatedAt: 1, deleted: false, kind: 'task', done: false, scope: 'block',
+      scopeKey: `2026-12-14|${lunchKey}`, date: '2026-12-14', blockKey: lunchKey, category: 'meal', text: 'Pack salad' });
+    const el = await mount();
+    await toCalendar(el);
+    await send(cal(el), 'open', { key: gymKey });
+    expect(form(el).block.title).toBe('Gym');
+    expect(form(el).removable).toBe(false);
+    await send(form(el), 'addtask', { text: 'Foam roll' });
+    expect(form(el).tasks.map((t) => t.text)).toEqual(['Foam roll']);
+    const saved = await getStore().listBlockItems('2026-12-14');
+    const mine = saved.filter((i) => i.blockKey === gymKey);
+    expect(mine).toMatchObject([{ text: 'Foam roll', date: '2026-12-14' }]);
+    await send(form(el), 'removetask', { id: mine[0].id });
+    expect(form(el).tasks).toEqual([]);
+    expect((await getStore().listBlockItems('2026-12-14')).map((i) => i.text)).toEqual(['Pack salad']);
+    await send(form(el), 'save', { title: 'Swim', category: 'run', start: '07:00', end: '08:00' });
+    const p = await plan();
+    expect(p.edits[gymKey]).toEqual({ title: 'Swim', category: 'run' });
+    expect(p.times[gymKey]).toEqual({ start: '07:00', end: '08:00' });
+    expect($(el, '.banner').textContent).toContain('Swim changed for Mon 14 Dec only.');
+  });
+
+  it('Cancel and Back close the form', async () => {
+    const el = await mount();
+    await toCalendar(el);
+    await send(cal(el), 'open', { key: gymKey });
+    await send(form(el), 'cancel');
+    expect(form(el)).toBeNull();
+    await send(cal(el), 'add');
+    expect(el.back()).toBe(true);
+    await flush();
+    expect(form(el)).toBeNull();
+  });
+
+  it('resets today to the weekly timetable, with Undo', async () => {
+    const el = await mount();
+    expect($(el, '.reset')).toBeNull();
+    await toCalendar(el);
+    await send(cal(el), 'move', { key: gymKey, startMin: 600, endMin: 720 });
+    $(el, '.reset').click();
+    await flush();
+    expect(await plan()).toBeUndefined(); // a deleted plan is no longer listed
+    expect($(el, '.reset')).toBeNull();
+    expect(cal(el).blocks.find((b) => b.key === gymKey).range).toBe('8:30 AM–10:30 AM');
+    $(el, '.banner .bar-btn').click();
+    await flush();
+    expect((await plan()).times[gymKey]).toEqual({ start: '10:00', end: '12:00' });
+  });
+});
