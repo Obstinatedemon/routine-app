@@ -4,6 +4,7 @@ import { getStore } from 'data/store';
 import { signOut, watchUser } from 'data/auth';
 import { dateKey, dayOf, getDayStart, setDayStart, todayKey as dayKeyOf } from 'data/model';
 import { onReminderTap, syncReminders } from 'data/reminders';
+import { leaveApp, onBackButton } from 'data/device';
 
 export default class Shell extends LightningElement {
   // In LWC OSS every class field is reactive: reassigning it re-renders the template.
@@ -33,6 +34,7 @@ export default class Shell extends LightningElement {
   historyDate = '';
   syncTimer;
   stopReminderTap;
+  stopBackButton;
   stopWatchingUser;
   // Back in front (from Android settings or after a while away): plan again.
   onVisible = () => {
@@ -49,6 +51,8 @@ export default class Shell extends LightningElement {
       if (user) this.startData();
     });
     // Tapping a reminder opens Today.
+    // Android's Back button steps back through the app instead of closing it (RT-76).
+    this.stopBackButton = onBackButton(() => this.handleBackButton());
     this.stopReminderTap = onReminderTap(() => {
       this.screen = 'today';
       this.menuOpen = false;
@@ -65,6 +69,7 @@ export default class Shell extends LightningElement {
     document.removeEventListener('visibilitychange', this.onVisible);
     clearTimeout(this.syncTimer);
     if (this.stopReminderTap) this.stopReminderTap();
+    if (this.stopBackButton) this.stopBackButton();
     this.stopData();
     if (this.stopWatchingUser) this.stopWatchingUser();
   }
@@ -177,6 +182,25 @@ export default class Shell extends LightningElement {
 
   handleBackToToday() {
     this.screen = 'today';
+  }
+
+  /**
+   * Back: closes the menu, then whatever the screen has open (an editor, a
+   * form), then the screen itself. On Today, or the sign-in screen, it leaves the app.
+   */
+  handleBackButton() {
+    if (this.menuOpen) {
+      this.closeMenu();
+      return;
+    }
+    if (this.user && this.screen !== 'today') {
+      const screen = this.template.querySelector('app-timetable, app-task-lists, app-goals, app-day-list');
+      if (screen && typeof screen.back === 'function' && screen.back()) return;
+      if (this.screen === 'historyDay') this.handleBackToHistory();
+      else this.handleBackToToday();
+      return;
+    }
+    leaveApp();
   }
 
   handleFullDay() {

@@ -82,6 +82,19 @@ export default class Timetable extends LightningElement {
   /** The block open in the form, or null for the list. */
   editing = null;
   saving = false;
+
+  /** Back (RT-76): closes the block editor, or the next version's view. Returns whether it did. */
+  @api back() {
+    if (this.editing) {
+      this.editing = null;
+      return true;
+    }
+    if (this.viewingNext) {
+      this.viewingNext = false;
+      return true;
+    }
+    return false;
+  }
   message = '';
 
   get days() {

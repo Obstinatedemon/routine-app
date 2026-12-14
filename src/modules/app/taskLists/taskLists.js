@@ -46,6 +46,20 @@ export default class TaskLists extends LightningElement {
   /** After moving open tasks (RT-21): what was said, and how to undo it. */
   moved = null;
   error = '';
+
+  /** Back (RT-76): closes the task editor or the add field. Returns whether it did. */
+  @api back() {
+    if (this.editing) {
+      this.editing = null;
+      this.editingNew = false;
+      return true;
+    }
+    if (this.addingTo) {
+      this.addingTo = '';
+      return true;
+    }
+    return false;
+  }
   unsubscribe;
   /** Counts loads, so a slow answer for an old view never replaces a newer one. */
   loads = 0;
