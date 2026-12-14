@@ -153,3 +153,29 @@ describe('app-day-list: streaks (RT-15)', () => {
     expect(el.shadowRoot.querySelector('.meta').textContent).toBe('8:30 AM–10:30 AM · 2 h · Gym · 2 in a row');
   });
 });
+
+describe('app-day-list: a past day from History (RT-16)', () => {
+  it('shows that day’s timetable and marks, with no Now, no streaks, and a way back to History', async () => {
+    forgetStreakCache(getStore());
+    const gym = { id: 'g1', key: 'gym', title: 'Gym', start: '08:30', end: '10:30', days: [1, 2, 3, 4, 5, 6], category: 'gym' };
+    const v1 = { id: 'v1', updatedAt: 1, deleted: false, effectiveFrom: '2026-12-01', dayDetails: {}, blocks: [gym] };
+    // A later version renamed the block: the past day still shows the old name.
+    const v2 = { ...v1, id: 'v2', effectiveFrom: '2026-12-12', blocks: [{ ...gym, id: 'g2', title: 'Gym (new plan)' }] };
+    await getStore().saveSchedule(v1);
+    await getStore().saveSchedule(v2);
+    await getStore().setBlockStatus('2026-12-10', 'gym', 'done');
+    await getStore().setBlockStatus('2026-12-11', 'gym', 'done');
+    const el = createElement('app-day-list', { is: DayList });
+    el.schedule = v2;
+    el.date = '2026-12-11';
+    el.now = new Date(2026, 11, 14, 9, 30); // today, during gym
+    document.body.appendChild(el);
+    await new Promise((r) => setTimeout(r, 0));
+    const $ = (sel) => el.shadowRoot.querySelector(sel);
+    expect($('.title').textContent).toBe('Gym, done');
+    expect($('.chip').textContent).toBe('Done ✓');
+    expect($('.meta').textContent).toBe('8:30 AM–10:30 AM · 2 h · Gym'); // no "2 in a row"
+    expect($('.back').textContent).toBe('‹ History');
+    expect($('.is-now')).toBeNull();
+  });
+});

@@ -1,0 +1,30 @@
+<template>
+  <div class="page">
+    <button type="button" class="back" onclick={handleBack}>‹ Today</button>
+    <p lwc:if={error} class="error" role="alert">{error}</p>
+
+    <section class="card summary" aria-label="Summary">
+      <p class="streak">{streakText}</p>
+      <p class="sub">{completeText}</p>
+    </section>
+
+    <section class="card" aria-labelledby="grid-heading">
+      <h2 id="grid-heading">Last 5 weeks</h2>
+      <div class="weekdays" aria-hidden="true">
+        <span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span>
+      </div>
+      <div class="cells">
+        <template for:each={cells} for:item="c">
+          <button key={c.date} type="button" class={c.cls} data-date={c.date} aria-label={c.label}
+            disabled={c.future} onclick={handleDay}>{c.day}</button>
+        </template>
+      </div>
+      <div class="legend" aria-hidden="true">
+        <span>Less</span>
+        <span class="cell l0"></span><span class="cell l1"></span><span class="cell l2"></span><span class="cell l3"></span>
+        <span>More</span>
+      </div>
+      <p class="hint">Solid orange days are complete. Optional blocks don’t count. Tap a day to see its blocks.</p>
+    </section>
+  </div>
+</template>

@@ -9,10 +9,24 @@ const CHIP = { done: 'Done ✓', skipped: 'Skipped' };
  * Every block of today with its status (FR-06), as on the DaySwap screen
  * without swiping: time on the left, a row tinted by category, and a chip for
  * Done, Skipped or Now. A category filter narrows the list. Fires `close`.
+ * With `date` it shows that past day instead, read-only, from History (RT-16).
  */
 export default class DayList extends LightningElement {
   /** The timetable version in effect today. */
   @api schedule;
+
+  /** A past day to show (dateKey), from History; empty for today. */
+  @api
+  get date() {
+    return this._date;
+  }
+  set date(value) {
+    this._date = value || '';
+    if (this.connected) this.loadDay();
+  }
+  _date = '';
+  /** The timetable version in effect on `date`. */
+  pastSchedule = null;
 
   _now = new Date();
   /** Today's marks: block key -> 'done' | 'skipped'. */
@@ -34,7 +48,7 @@ export default class DayList extends LightningElement {
   }
   set now(value) {
     this._now = value;
-    if (this.connected && dateKey(value) !== this.loadedFor) this.loadMarks();
+    if (this.connected && !this._date && dateKey(value) !== this.loadedFor) this.loadMarks();
   }
 
   connectedCallback() {
@@ -46,7 +60,19 @@ export default class DayList extends LightningElement {
       store.subscribe('settings', () => this.refreshStreaks())
     ];
     this.unsubscribe = () => offs.forEach((off) => off());
+    this.loadDay();
+  }
+
+  async loadDay() {
+    if (this._date) this.pastSchedule = await getStore().getSchedule(this._date);
     this.loadMarks();
+  }
+
+  /** Noon on the day shown. */
+  get day() {
+    if (!this._date) return this._now;
+    const [y, m, d] = this._date.split('-').map(Number);
+    return new Date(y, m - 1, d, 12);
   }
 
   disconnectedCallback() {
@@ -55,7 +81,7 @@ export default class DayList extends LightningElement {
   }
 
   async loadMarks() {
-    const date = dateKey(this._now);
+    const date = dateKey(this.day);
     this.loadedFor = date;
     const [logs, checks] = await Promise.all([getStore().listBlockLogs(date, date), getStore().listBlockChecks(date)]);
     if (date !== this.loadedFor) return;
@@ -67,6 +93,7 @@ export default class DayList extends LightningElement {
 
   /** Block streaks (RT-15) are extra: if counting fails, the list carries on without them. */
   async refreshStreaks() {
+    if (this._date) return; // streaks are as of today, not that day
     try {
       this.streakByKey = (await loadOwnStreaks(getStore(), this._now)).blocks;
     } catch (e) {
@@ -75,7 +102,8 @@ export default class DayList extends LightningElement {
   }
 
   get blocks() {
-    return this.schedule ? blocksForDate(this.schedule, this._now) : [];
+    const version = this._date ? this.pastSchedule : this.schedule;
+    return version ? blocksForDate(version, this.day) : [];
   }
 
   /** Only the categories that appear today, in the order they first appear. */
@@ -87,7 +115,8 @@ export default class DayList extends LightningElement {
   }
 
   get rows() {
-    const min = this._now.getHours() * 60 + this._now.getMinutes();
+    // Only today has a block running now.
+    const min = this._date ? -1 : this._now.getHours() * 60 + this._now.getMinutes();
     return this.blocks
       .filter((b) => this.filter === 'all' || b.category === this.filter)
       .map((b) => {
@@ -120,12 +149,16 @@ export default class DayList extends LightningElement {
 
   get emptyText() {
     return this.filter === 'all'
-      ? 'No blocks today.'
+      ? (this._date ? 'No blocks on this day.' : 'No blocks today.')
       : `No ${categoryInfo(this.filter).label.toLowerCase()} blocks today.`;
   }
 
   handleFilter(event) {
     this.filter = event.target.value;
+  }
+
+  get backLabel() {
+    return this._date ? '‹ History' : '‹ Today';
   }
 
   handleBack() {

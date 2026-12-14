@@ -26,7 +26,7 @@ describe('app-nav-drawer', () => {
     const dialog = $(el, '[role="dialog"]');
     expect(dialog.getAttribute('aria-modal')).toBe('true');
     expect(dialog.getAttribute('aria-label')).toBe('Menu');
-    expect($$(el, 'nav .item').map((b) => b.textContent.trim())).toEqual(['Today', 'Week timetable', 'Tasks', 'Settings']);
+    expect($$(el, 'nav .item').map((b) => b.textContent.trim())).toEqual(['Today', 'Week timetable', 'Tasks', 'History', 'Settings']);
   });
 
   it('shows the account: initial, name and email', async () => {
