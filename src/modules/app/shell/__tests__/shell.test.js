@@ -126,6 +126,19 @@ describe('app-shell', () => {
     expect($(el, 'h1').textContent).toBe('Today');
   });
 
+  it('opens Search from the menu with today’s timetable, and goes back (RT-22)', async () => {
+    const el = await mount();
+    await openMenu(el);
+    inDrawer(el, '[data-id="search"]').click();
+    await flush();
+    expect($(el, 'h1').textContent).toBe('Search');
+    const search = $(el, 'app-search');
+    expect(search.schedule).toEqual(await getStore().getSchedule('2026-12-14'));
+    search.dispatchEvent(new CustomEvent('close'));
+    await flush();
+    expect($(el, 'h1').textContent).toBe('Today');
+  });
+
   it('closes the menu and puts focus back on the menu button', async () => {
     const el = await mount();
     await openMenu(el);

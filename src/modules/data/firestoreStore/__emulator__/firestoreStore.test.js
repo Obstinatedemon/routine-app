@@ -108,6 +108,17 @@ describe('Firestore store', () => {
     expect((await store.listBlockItems('2026-12-14')).map((i) => i.text)).toEqual(['Stretch']);
   });
 
+  it('lists every task for search, without deleted ones (RT-22)', async () => {
+    const { db, store } = storeFor('alice');
+    const base = { updatedAt: 0, deleted: false, kind: 'task', done: false, category: 'personal' };
+    await store.saveItem({ ...base, id: 'a1', scope: 'day', scopeKey: '2026-12-14', text: 'Call home' });
+    await store.saveItem({ ...base, id: 'a2', scope: 'global', scopeKey: 'global', text: 'Learn guitar' });
+    await store.saveItem({ ...base, id: 'a3', scope: 'global', scopeKey: 'global', text: 'Gone' });
+    await store.remove('items', 'a3');
+    await waitForPendingWrites(db);
+    expect((await store.listAllItems()).map((i) => i.text).sort()).toEqual(['Call home', 'Learn guitar']);
+  });
+
   it('lists every version, oldest first', async () => {
     const { db, store } = storeFor('alice');
     const v = (id, effectiveFrom) => ({ id, updatedAt: 1, deleted: false, effectiveFrom, blocks: [], dayDetails: {} });

@@ -1,0 +1,21 @@
+<template>
+  <div class="page">
+    <button type="button" class="back" onclick={handleBack}>‹ Today</button>
+    <label class="field">
+      <span class="sr-only">Search notes</span>
+      <input type="search" class="query" value={query} placeholder="Search tasks and notes" autocomplete="off" oninput={handleInput} />
+    </label>
+    <p lwc:if={error} class="error" role="alert">{error}</p>
+    <p class="summary" role="status" aria-live="polite">{summary}</p>
+
+    <ul class="results">
+      <template for:each={results} for:item="r">
+        <li key={r.id} class="result">
+          <span class="meta"><span class="kind">{r.kindLabel}</span> · {r.place}</span>
+          <strong lwc:if={r.showTitle} class="title">{r.title}</strong>
+          <span class="text">{r.parts.before}<mark>{r.parts.match}</mark>{r.parts.after}</span>
+        </li>
+      </template>
+    </ul>
+  </div>
+</template>

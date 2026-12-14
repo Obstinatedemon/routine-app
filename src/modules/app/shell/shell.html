@@ -49,6 +49,10 @@
         <app-notifications now={now} onclose={handleBackToToday}></app-notifications>
       </template>
 
+      <template lwc:elseif={isSearch}>
+        <app-search schedule={schedule} now={now} onclose={handleBackToToday}></app-search>
+      </template>
+
       <template lwc:elseif={isGoals}>
         <app-goals now={now} onclose={handleBackToToday}></app-goals>
       </template>

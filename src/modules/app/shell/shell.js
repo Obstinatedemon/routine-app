@@ -267,6 +267,10 @@ export default class Shell extends LightningElement {
     return this.screen === 'historyDay';
   }
 
+  get isSearch() {
+    return this.screen === 'search';
+  }
+
   get isSettings() {
     return this.screen === 'settings';
   }
@@ -284,6 +288,7 @@ export default class Shell extends LightningElement {
     if (this.isGoals) return 'Goals';
     if (this.isNotifications) return 'Notifications';
     if (this.isSettings) return 'Settings';
+    if (this.isSearch) return 'Search';
     if (this.isHistory) return 'History';
     if (this.isHistoryDay) return this.historyDateLabel;
     if (this.isFullDay) return this.dateLabel;
