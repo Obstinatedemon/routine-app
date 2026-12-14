@@ -24,6 +24,8 @@ const nowTitle = (el) => $(el, 'app-today').shadowRoot.querySelector('.now .titl
 
 beforeEach(() => {
   localStorage.clear();
+  // Past the one-time profile step (RT-93), unless a test asks for it.
+  getStore().saveSettings({ id: 'asked', updatedAt: 0, deleted: false, profileAsked: true });
   watchUser.mockReset().mockImplementation((cb) => {
     setUser = cb;
     cb(ME);
@@ -149,12 +151,34 @@ describe('app-shell', () => {
     expect($(el, 'h1').textContent).toBe('Today');
   });
 
+  it('asks for the profile once after signing in, then opens it from Settings (RT-93)', async () => {
+    localStorage.clear(); // a new account: never asked
+    const el = await mount();
+    expect($(el, 'h1').textContent).toBe('Profile');
+    const first = $(el, 'app-profile');
+    expect(first.first).toBe(true);
+    expect(first.user).toEqual(ME);
+    first.dispatchEvent(new CustomEvent('close'));
+    await flush();
+    expect($(el, 'h1').textContent).toBe('Today');
+
+    await openMenu(el);
+    inDrawer(el, '[data-id="settings"]').click();
+    await flush();
+    $(el, 'app-settings').dispatchEvent(new CustomEvent('profile'));
+    await flush();
+    expect($(el, 'app-profile').first).toBe(false);
+    $(el, 'app-profile').dispatchEvent(new CustomEvent('close'));
+    await flush();
+    expect($(el, 'h1').textContent).toBe('Settings');
+  });
+
   it('uses the owner’s categories from Settings, and their changes (RT-90)', async () => {
     const { CATEGORIES, categoryInfo, setCategories } = require('data/model');
-    await getStore().saveSettings({ id: 'st', updatedAt: 1, deleted: false, categories: [{ key: 'reading', label: 'Reading', color: '#dc2626' }] });
+    await getStore().saveSettings({ id: 'asked', updatedAt: 1, deleted: false, profileAsked: true, categories: [{ key: 'reading', label: 'Reading', color: '#dc2626' }] });
     await mount();
     expect(CATEGORIES).toEqual(['reading']);
-    await getStore().saveSettings({ id: 'st', updatedAt: 2, deleted: false, categories: [{ key: 'work', label: 'Office', color: '#0f766e' }] });
+    await getStore().saveSettings({ id: 'asked', updatedAt: 2, deleted: false, profileAsked: true, categories: [{ key: 'work', label: 'Office', color: '#0f766e' }] });
     await flush();
     expect(CATEGORIES).toEqual(['work']);
     expect(categoryInfo('work').label).toBe('Office');
@@ -164,7 +188,7 @@ describe('app-shell', () => {
   it('starts the day at midnight, whatever an old setting says: at 1 AM it is already the new day (RT-88)', async () => {
     const { getDayStart } = require('data/model');
     jest.setSystemTime(new Date(2026, 11, 15, 1, 0));
-    await getStore().saveSettings({ id: 'st', updatedAt: 1, deleted: false, dayStart: '04:00' });
+    await getStore().saveSettings({ id: 'asked', updatedAt: 1, deleted: false, profileAsked: true, dayStart: '04:00' });
     const el = await mount();
     expect(getDayStart()).toBe(0);
     await openMenu(el);
@@ -192,11 +216,13 @@ describe('app-shell', () => {
 
   it('shows the sign-in screen when nobody is signed in, and the app once someone is', async () => {
     watchUser.mockImplementation((cb) => { setUser = cb; cb(null); return () => {}; });
+    localStorage.clear();
     const el = await mount();
     expect($(el, 'app-sign-in')).not.toBeNull();
     expect($(el, 'app-today')).toBeNull();
     expect(localStorage.length).toBe(0); // no data loaded or seeded while signed out
 
+    getStore().saveSettings({ id: 'asked', updatedAt: 0, deleted: false, profileAsked: true });
     setUser(ME);
     await flush();
     expect($(el, 'app-sign-in')).toBeNull();
@@ -264,6 +290,22 @@ describe('Android Back button (RT-76)', () => {
     await mount();
     await back();
     expect(leaveApp).toHaveBeenCalledTimes(1);
+  });
+
+  it('goes from the profile back to Settings, or to Today the first time (RT-93)', async () => {
+    const el = await mount();
+    await go(el, 'settings');
+    $(el, 'app-settings').dispatchEvent(new CustomEvent('profile'));
+    await flush();
+    await back();
+    expect($(el, 'h1').textContent).toBe('Settings');
+    document.body.replaceChildren();
+    localStorage.clear();
+    const fresh = await mount();
+    expect($(fresh, 'h1').textContent).toBe('Profile');
+    await back();
+    expect($(fresh, 'h1').textContent).toBe('Today');
+    expect(leaveApp).not.toHaveBeenCalled();
   });
 
   it('closes the menu first, and stays in the app', async () => {

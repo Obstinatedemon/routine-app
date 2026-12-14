@@ -118,7 +118,7 @@
  * complete (FR-09); 80 when not set.
  * clocks: extra clocks on Today, as IANA time zones (RT-57).
  * weekStart: the first day of the week, 0 = Sunday ... 6 = Saturday; Monday when not set.
- * @typedef {Base & { quietHours?: QuietHours, streakThreshold?: number, clocks?: string[], weekStart?: number, dayStart?: string, categories?: Category[] }} Settings
+ * @typedef {Base & { quietHours?: QuietHours, streakThreshold?: number, clocks?: string[], weekStart?: number, dayStart?: string, categories?: Category[], profile?: Profile, profileAsked?: boolean }} Settings
  */
 
 const pad = (/** @type {number} */ n) => String(n).padStart(2, '0');
@@ -1148,4 +1148,58 @@ export function carryTask(task, to) {
   if (task.startDate) moved.startDate = addDays(task.startDate, shift);
   if (task.endDate) moved.endDate = addDays(task.endDate, shift);
   return moved;
+}
+
+// ---- Profile (RT-93) ----
+
+/**
+ * What the owner tells about themselves, kept in Settings. Every field is
+ * optional; the phone is saved as typed (not verified) until RT-92.
+ * @typedef {{ name?: string, email?: string, phone?: string, birthDate?: string, gender?: string,
+ *   city?: string, tz?: string, weightKg?: number, heightCm?: number, photo?: string }} Profile
+ */
+
+export const GENDERS = /** @type {const} */ (['Female', 'Male', 'Non-binary', 'Prefer not to say']);
+
+/**
+ * The profile as typed, cleaned up, with an error per field that is wrong.
+ * A phone without a country code gets +91.
+ * @param {Record<string, string>} draft  field values as typed
+ * @param {string} today  dateKey() of today
+ * @returns {{ profile: Profile, errors: Record<string, string> }}
+ */
+export function checkProfile(draft, today) {
+  const t = (k) => String(draft[k] || '').trim();
+  /** @type {Profile} */
+  const profile = {};
+  const errors = {};
+  if (t('name')) profile.name = t('name').slice(0, 60);
+  else errors.name = 'Enter your name.';
+  if (t('email')) {
+    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(t('email'))) profile.email = t('email');
+    else errors.email = 'Enter an email like name@example.com.';
+  }
+  if (t('phone')) {
+    const digits = t('phone').replace(/[\s-]/g, '');
+    const phone = digits.startsWith('+') ? digits : `+91${digits.replace(/^0+/, '')}`;
+    if (/^\+\d{8,15}$/.test(phone)) profile.phone = phone;
+    else errors.phone = 'Enter a phone number with 10 digits, or with its country code.';
+  }
+  if (t('birthDate')) {
+    if (t('birthDate') >= '1900-01-01' && t('birthDate') <= today) profile.birthDate = t('birthDate');
+    else errors.birthDate = 'Pick a date of birth in the past.';
+  }
+  if (GENDERS.includes(/** @type {any} */ (t('gender')))) profile.gender = t('gender');
+  if (t('city')) profile.city = t('city').slice(0, 60);
+  if (t('tz')) profile.tz = t('tz');
+  const num = (k, min, max, field, unit) => {
+    if (!t(k)) return;
+    const n = Number(t(k));
+    if (Number.isFinite(n) && n >= min && n <= max) profile[field] = Math.round(n * 10) / 10;
+    else errors[k] = `Enter a ${unit} between ${min} and ${max}.`;
+  };
+  num('weightKg', 20, 300, 'weightKg', 'weight in kg');
+  num('heightCm', 50, 250, 'heightCm', 'height in cm');
+  if (draft.photo) profile.photo = draft.photo;
+  return { profile, errors };
 }

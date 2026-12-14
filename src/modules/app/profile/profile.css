@@ -1,0 +1,40 @@
+*, *::before, *::after { box-sizing: border-box; }
+
+.page { display: grid; gap: 14px; min-width: 0; }
+.back {
+  justify-self: start; min-height: 44px; padding: 0 4px; border: 0; background: none;
+  color: var(--accent-ink); font: 600 16px var(--font);
+}
+.card { display: grid; gap: 14px; padding: 14px; border-radius: var(--radius); background: var(--card); min-width: 0; }
+h2 { margin: 0; font-size: 20px; color: var(--ink); }
+.hint { margin: -6px 0 0; font-size: 13px; line-height: 1.4; color: var(--muted); }
+.error { margin: 0; font-size: 13px; color: var(--danger); }
+
+.field { display: grid; gap: 6px; min-width: 0; }
+.field > span { font-size: 14px; color: var(--muted); }
+input, select {
+  width: 100%; min-width: 0; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--bg); color: var(--ink); font: 16px var(--font);
+}
+.pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+
+.photo-row { display: flex; align-items: center; gap: 16px; }
+.avatar { flex-shrink: 0; width: 72px; height: 72px; border-radius: 50%; object-fit: cover; }
+.avatar.letter {
+  display: grid; place-items: center; background: var(--bg); color: var(--muted); font: 600 28px var(--font);
+}
+.photo-actions { display: grid; gap: 4px; justify-items: start; }
+.pick {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border: 1px solid var(--line);
+  border-radius: 12px; color: var(--ink); font: 600 15px var(--font); cursor: pointer;
+}
+.pick:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.link { min-height: 36px; padding: 0; border: 0; background: none; font: 600 14px var(--font); }
+.danger { color: var(--danger); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.primary {
+  min-height: 48px; border: 0; border-radius: 12px; background: var(--accent); color: #fff; font: 600 16px var(--font);
+}
+.primary:disabled { opacity: 0.6; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

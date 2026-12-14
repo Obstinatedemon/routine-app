@@ -21,6 +21,8 @@ const $ = (el, sel) => el.shadowRoot.querySelector(sel);
 
 beforeEach(() => {
   localStorage.clear();
+  // Past the one-time profile step (RT-93), unless a test asks for it.
+  getStore().saveSettings({ id: 'asked', updatedAt: 0, deleted: false, profileAsked: true });
   jest.clearAllMocks();
   watchUser.mockImplementation((cb) => {
     cb({ uid: 'u1', name: 'Me', email: 'me@example.com' });

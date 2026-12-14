@@ -1,0 +1,85 @@
+<template>
+  <div class="page">
+    <button lwc:if={first} type="button" class="back skip" onclick={handleSkip}>Skip for now</button>
+    <button lwc:else type="button" class="back" onclick={handleBack}>‹ Settings</button>
+
+    <form class="card" onsubmit={handleSave} novalidate>
+      <h2>{heading}</h2>
+      <p class="hint">Everything here is optional except your name. You can change it later in Settings.</p>
+
+      <div class="photo-row">
+        <img lwc:if={hasPhoto} class="avatar" src={draft.photo} alt="Your profile photo" />
+        <span lwc:else class="avatar letter" aria-hidden="true">{initial}</span>
+        <div class="photo-actions">
+          <label class="pick">
+            <span>{photoLabel}</span>
+            <input class="sr-only" type="file" accept="image/*" onchange={handlePhoto} />
+          </label>
+          <button lwc:if={hasPhoto} type="button" class="link danger" onclick={handlePhotoRemove}>Remove photo</button>
+        </div>
+      </div>
+      <p lwc:if={photoError} class="error" role="alert">{photoError}</p>
+
+      <label class="field">
+        <span>Name</span>
+        <input name="name" type="text" value={draft.name} oninput={handleInput} autocomplete="name" maxlength="60" />
+        <small lwc:if={errors.name} class="error">{errors.name}</small>
+      </label>
+      <label class="field">
+        <span>Email</span>
+        <input name="email" type="email" value={draft.email} oninput={handleInput} autocomplete="email" />
+        <small lwc:if={errors.email} class="error">{errors.email}</small>
+      </label>
+      <label class="field">
+        <span>Phone</span>
+        <input name="phone" type="tel" value={draft.phone} oninput={handleInput} autocomplete="tel" placeholder="+91 98765 43210" />
+        <small lwc:if={errors.phone} class="error">{errors.phone}</small>
+      </label>
+
+      <div class="pair">
+        <label class="field">
+          <span>Date of birth</span>
+          <input name="birthDate" type="date" value={draft.birthDate} min="1900-01-01" max={today} onchange={handleInput} />
+          <small lwc:if={errors.birthDate} class="error">{errors.birthDate}</small>
+        </label>
+        <label class="field">
+          <span>Gender</span>
+          <select name="gender" onchange={handleInput}>
+            <template for:each={genderOptions} for:item="o">
+              <option key={o.value} value={o.value} selected={o.selected}>{o.label}</option>
+            </template>
+          </select>
+        </label>
+      </div>
+
+      <label class="field">
+        <span>City</span>
+        <input name="city" type="text" value={draft.city} oninput={handleInput} autocomplete="address-level2" maxlength="60" placeholder="e.g. Lucknow" />
+      </label>
+      <label class="field">
+        <span>Time zone</span>
+        <select name="tz" onchange={handleInput}>
+          <template for:each={tzOptions} for:item="o">
+            <option key={o.value} value={o.value} selected={o.selected}>{o.label}</option>
+          </template>
+        </select>
+      </label>
+
+      <div class="pair">
+        <label class="field">
+          <span>Weight (kg)</span>
+          <input name="weightKg" type="number" inputmode="decimal" min="20" max="300" step="0.1" value={draft.weightKg} oninput={handleInput} />
+          <small lwc:if={errors.weightKg} class="error">{errors.weightKg}</small>
+        </label>
+        <label class="field">
+          <span>Height (cm)</span>
+          <input name="heightCm" type="number" inputmode="decimal" min="50" max="250" step="0.1" value={draft.heightCm} oninput={handleInput} />
+          <small lwc:if={errors.heightCm} class="error">{errors.heightCm}</small>
+        </label>
+      </div>
+
+      <p lwc:if={errors.form} class="error" role="alert">{errors.form}</p>
+      <button type="submit" class="primary" disabled={saving}>Save</button>
+    </form>
+  </div>
+</template>

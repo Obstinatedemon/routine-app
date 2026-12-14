@@ -89,6 +89,7 @@ export default class Shell extends LightningElement {
     // Quiet hours may have changed: plan reminders again.
     this.unsubscribeSettings = store.subscribe('settings', () => { this.applyCategories(); this.queueReminderSync(); });
     this.applyCategories();
+    this.askProfile();
     this.queueReminderSync();
     // A block swapped for one day (RT-54) reminds at its new time.
     this.unsubscribePlans = store.subscribe('dayPlans', () => this.queueReminderSync());
@@ -232,6 +233,7 @@ export default class Shell extends LightningElement {
       const screen = this.template.querySelector('app-timetable, app-task-lists, app-goals, app-day-list');
       if (screen && typeof screen.back === 'function' && screen.back()) return;
       if (this.screen === 'historyDay') this.handleBackToHistory();
+      else if (this.screen === 'profile') this.handleProfileClose();
       else this.handleBackToToday();
       return;
     }
@@ -318,6 +320,35 @@ export default class Shell extends LightningElement {
     }
   }
 
+  /** Shown once after signing in, until saved or skipped (RT-93). */
+  profileFirst = false;
+
+  async askProfile() {
+    try {
+      const settings = await getStore().getSettings();
+      if (settings && (settings.profile || settings.profileAsked)) return;
+      this.profileFirst = true;
+      this.screen = 'profile';
+    } catch (e) {
+      console.error('Profile', e);
+    }
+  }
+
+  handleProfile() {
+    this.profileFirst = false;
+    this.screen = 'profile';
+  }
+
+  /** Saved, skipped or left: the first time goes on to Today, otherwise back to Settings. */
+  handleProfileClose() {
+    this.screen = this.profileFirst ? 'today' : 'settings';
+    this.profileFirst = false;
+  }
+
+  get isProfile() {
+    return this.screen === 'profile';
+  }
+
   /** Search opens from its icon on Today (RT-89). */
   handleSearch() {
     this.screen = 'search';
@@ -354,6 +385,7 @@ export default class Shell extends LightningElement {
   /** The menu item to highlight: the full day belongs to Today. */
   get menuCurrent() {
     if (this.screen === 'fullDay') return 'today';
+    if (this.screen === 'profile') return 'settings';
     return this.screen === 'historyDay' ? 'history' : this.screen;
   }
 
@@ -364,6 +396,7 @@ export default class Shell extends LightningElement {
     if (this.isGoals) return 'Goals';
     if (this.isNotifications) return 'Notifications';
     if (this.isSettings) return 'Settings';
+    if (this.isProfile) return 'Profile';
     if (this.isSearch) return 'Search';
     if (this.isHistory) return 'History';
     if (this.isHistoryDay) return this.historyDateLabel;
