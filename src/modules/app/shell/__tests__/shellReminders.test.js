@@ -8,7 +8,11 @@ import { watchUser } from 'data/auth';
 import { checkLaptopReminders, onReminderTap, syncReminders } from 'data/reminders';
 import { syncPhoneMeetings } from 'data/meetings';
 
-jest.mock('data/meetings', () => ({ syncPhoneMeetings: jest.fn(() => Promise.resolve(0)) }));
+jest.mock('data/meetings', () => ({
+  syncPhoneMeetings: jest.fn(() => Promise.resolve(0)),
+  meetingRows: jest.fn(() => []),
+  setPlacement: jest.fn(() => Promise.resolve())
+}));
 
 jest.mock('data/auth', () => ({ watchUser: jest.fn(), signOut: jest.fn(), signIn: jest.fn(), canSignIn: () => true }));
 jest.mock('data/reminders', () => ({

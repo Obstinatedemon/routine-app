@@ -26,6 +26,7 @@
  *   objectives?: Objective[],
  *   before?: ListItem[], after?: ListItem[],
  *   askRemark?: boolean,
+ *   takesMeetings?: boolean,
  *   startDate?: string, endDate?: string | null, repeatCount?: number,
  *   remindBefore?: number, remind?: boolean, alarm?: boolean
  * }} Block
@@ -472,7 +473,7 @@ export function dayDetails(version, d) {
 
 /** The fields a block row stores. Anything else (startMin, range...) is derived. */
 const BLOCK_FIELDS = /** @type {const} */ ([
-  'id', 'key', 'title', 'detail', 'start', 'end', 'days', 'optional', 'category', 'objectives', 'before', 'after', 'askRemark', 'startDate', 'endDate', 'repeatCount', 'remindBefore', 'remind', 'alarm'
+  'id', 'key', 'title', 'detail', 'start', 'end', 'days', 'optional', 'category', 'objectives', 'before', 'after', 'askRemark', 'startDate', 'endDate', 'repeatCount', 'remindBefore', 'remind', 'alarm', 'takesMeetings'
 ]);
 
 /** The categories a new account starts with. */

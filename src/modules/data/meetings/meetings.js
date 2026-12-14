@@ -12,7 +12,7 @@ export const MEETING_DAYS = 14;
 /**
  * @typedef {{ id: string, updatedAt: number, deleted: boolean, source: 'phone' | 'google' | 'microsoft',
  *   account?: string, calendarId: string, eventId: string, date: string, start: string, end: string,
- *   allDay: boolean, title: string, joinUrl: string }} Meeting
+ *   allDay: boolean, title: string, joinUrl: string, placement?: string }} Meeting
  */
 
 const JOIN = /https:\/\/(?:teams\.microsoft\.com\/l\/meetup-join|teams\.live\.com\/meet|meet\.google\.com|[\w.-]*zoom\.us\/[jw]|[\w.-]*webex\.com\/(?:meet|join))[^\s"'<>)\]]*/i;
@@ -117,7 +117,8 @@ export async function replaceMeetings(store, source, fresh, from, to, mine = () 
     const was = byId.get(m.id);
     byId.delete(m.id);
     if (was && SAME.every((f) => was[f] === m[f])) continue;
-    await store.saveMeeting(m);
+    // Where the owner put it (RT-58) survives reading the calendar again.
+    await store.saveMeeting(was && was.placement ? { ...m, placement: was.placement } : m);
     changed++;
   }
   for (const id of byId.keys()) {
@@ -154,25 +155,78 @@ export async function syncPhoneMeetings(store, now = new Date()) {
   return changed;
 }
 
+/** Where a meeting can go (RT-58). */
+export const PLACEMENTS = { AUTO: 'auto', OWN: 'own', HIDDEN: 'hidden' };
+
 /**
- * A day's meetings for Today: sorted, with a time label and the routine blocks
- * they overlap (clashes are flagged, never moved).
+ * Where each of a day's meetings shows: under a block that takes meetings
+ * (automatic, by time), under a block the owner chose, as its own item, or
+ * hidden. A chosen block that isn't on that day falls back to its own item.
+ * @param {Meeting} m
+ * @param {Array<{ key: string, title: string, startMin: number, endMin: number, takesMeetings?: boolean }>} blocks
+ * @returns {{ where: 'block' | 'own' | 'hidden', block?: { key: string, title: string } }}
+ */
+export function placeMeeting(m, blocks) {
+  const p = m.placement || PLACEMENTS.AUTO;
+  if (p === PLACEMENTS.HIDDEN) return { where: 'hidden' };
+  if (p.startsWith('block:')) {
+    const b = blocks.find((x) => x.key === p.slice(6));
+    return b ? { where: 'block', block: b } : { where: 'own' };
+  }
+  if (p === PLACEMENTS.AUTO && !m.allDay) {
+    const s = toMin(m.start);
+    const b = blocks.find((x) => x.takesMeetings && x.startMin <= s && s < x.endMin);
+    if (b) return { where: 'block', block: b };
+  }
+  return { where: 'own' };
+}
+
+/**
+ * Save where the owner put one meeting; the others keep theirs.
+ * @param {import('data/store').Store} store
+ * @param {Meeting} m
+ * @param {string} placement  'auto', 'own', 'hidden' or 'block:<key>'
+ */
+export function setPlacement(store, m, placement) {
+  return store.saveMeeting({ ...m, placement, updatedAt: Date.now() });
+}
+
+/**
+ * A day's meetings for Today: sorted, with a time label, the routine blocks
+ * they overlap (clashes are flagged, never moved), where each one shows, and
+ * the places it can be moved to.
  * @param {Meeting[]} meetings
- * @param {Array<{ title: string, startMin: number, endMin: number, optional?: boolean }>} blocks  that day's blocks
+ * @param {Array<{ key: string, title: string, startMin: number, endMin: number, optional?: boolean, takesMeetings?: boolean }>} blocks  that day's blocks
  */
 export function meetingRows(meetings, blocks) {
+  const real = blocks.filter((b) => b.endMin > b.startMin);
   return [...meetings]
     .sort((a, b) => Number(b.allDay) - Number(a.allDay) || a.start.localeCompare(b.start) || a.title.localeCompare(b.title))
     .map((m) => {
       const s = toMin(m.start);
       const e = toMin(m.end);
-      const clashes = m.allDay ? [] : blocks.filter((b) => b.endMin > b.startMin && b.startMin < e && s < b.endMin).map((b) => b.title);
+      const place = placeMeeting(m, real);
+      const clashes = m.allDay || place.where === 'block' ? []
+        : real.filter((b) => b.startMin < e && s < b.endMin).map((b) => b.title);
+      const current = m.placement || PLACEMENTS.AUTO;
+      const options = [
+        [PLACEMENTS.AUTO, 'Place automatically'],
+        ...real.map((b) => [`block:${b.key}`, `Under ${b.title}`]),
+        [PLACEMENTS.OWN, 'As its own item'],
+        [PLACEMENTS.HIDDEN, 'Hide']
+      ].map(([value, label]) => ({ value, label, selected: value === current }));
       return {
         id: m.id,
         title: m.title,
         time: m.allDay ? 'All day' : `${fmtClock(s)}–${fmtClock(e)}`,
         joinUrl: m.joinUrl,
-        clash: clashes.length ? `Clashes with ${clashes.join(', ')}` : ''
+        clash: clashes.length ? `Clashes with ${clashes.join(', ')}` : '',
+        where: place.where,
+        blockKey: place.block ? place.block.key : '',
+        placeLabel: place.block ? `In ${place.block.title}` : '',
+        hidden: place.where === 'hidden',
+        options,
+        placeAria: `Where “${m.title}” shows`
       };
     });
 }
