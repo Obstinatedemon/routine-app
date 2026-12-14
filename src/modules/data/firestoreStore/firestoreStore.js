@@ -92,6 +92,10 @@ export function createFirestoreStore(db, uid, { onError = defaultOnError } = {})
     async getSettings() {
       return live(await getDocs(col('settings'))).sort((a, b) => b.updatedAt - a.updatedAt)[0] || null;
     },
+    async listDatedItems(from, to) {
+      const q = query(col('items'), where('date', '>=', from), where('date', '<=', to));
+      return live(await getDocs(q));
+    },
     async listDayPlans(from, to) {
       const q = query(col('dayPlans'), where('date', '>=', from), where('date', '<=', to));
       return live(await getDocs(q));

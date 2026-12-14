@@ -86,5 +86,34 @@
         </div>
       </template>
     </section>
+
+    <section lwc:if={hasTasks} class="tasks" aria-labelledby="tasks-h">
+      <h2 id="tasks-h">Tasks today</h2>
+      <ul class="task-list">
+        <template for:each={taskRows} for:item="t">
+          <li key={t.id} class={t.cls}>
+            <label class="task-row">
+              <input type="checkbox" data-id={t.id} checked={t.done} onchange={handleTaskToggle} />
+              <span class="stack">
+                <span class="task-title">{t.text}</span>
+                <span class="task-meta">{t.meta}</span>
+                <span lwc:if={t.beforeLine} class="task-meta"><strong>Before:</strong> {t.beforeLine}</span>
+                <span lwc:if={t.afterLine} class="task-meta"><strong>After:</strong> {t.afterLine}</span>
+              </span>
+            </label>
+            <template lwc:if={t.asking}>
+              <form class="task-remark" data-id={t.id} onsubmit={handleTaskRemark}>
+                <label class="task-meta" for="task-remark">How did it go?</label>
+                <textarea id="task-remark" name="remark" rows="2" placeholder="A remark for this task"></textarea>
+                <div class="task-remark-actions">
+                  <button type="button" class="later" onclick={handleTaskRemarkSkip}>Skip</button>
+                  <button type="submit" class="save">Save remark</button>
+                </div>
+              </form>
+            </template>
+          </li>
+        </template>
+      </ul>
+    </section>
   </div>
 </template>

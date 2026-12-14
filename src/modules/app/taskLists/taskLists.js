@@ -1,7 +1,7 @@
 import { LightningElement, api } from 'lwc';
 import { getStore } from 'data/store';
 import {
-  CATEGORIES, blocksForDate, categoryInfo, dateKey, itemScopeKey, newTask, periodTitle, shiftPeriod
+  CATEGORIES, blocksForDate, categoryInfo, dateKey, itemScopeKey, newTask, periodTitle, shiftPeriod, taskWhen
 } from 'data/model';
 
 // The five levels (FR-14). The design has Blocks, Day, Month and Year;
@@ -40,6 +40,9 @@ export default class TaskLists extends LightningElement {
   items = [];
   /** The key of the block whose add field is open on the Blocks level. */
   addingTo = '';
+  /** The task open in the editor (RT-55), or null. */
+  editing = null;
+  editingNew = false;
   error = '';
   unsubscribe;
   /** Counts loads, so a slow answer for an old view never replaces a newer one. */
@@ -159,7 +162,9 @@ export default class TaskLists extends LightningElement {
       id: t.id, text: t.text, done: t.done,
       cls: t.done ? 'task done' : 'task',
       dot: `background:${categoryInfo(t.category).color}`,
-      deleteLabel: `Delete ${t.text}`
+      deleteLabel: `Delete ${t.text}`,
+      editLabel: `Edit ${t.text}`,
+      when: taskWhen(t)
     };
   }
 
@@ -266,6 +271,30 @@ export default class TaskLists extends LightningElement {
     input.value = '';
     this.items = [...this.items, task];
     this.save(() => getStore().saveItem(task));
+  }
+
+  handleEdit(event) {
+    const item = this.items.find((t) => t.id === event.currentTarget.dataset.id);
+    if (!item) return;
+    this.editing = item;
+    this.editingNew = false;
+  }
+
+  /** A new task with all its details, for the period on show. */
+  handleNewDetailed() {
+    this.editing = newTask({
+      scope: /** @type {any} */ (this.level),
+      d: this.periodDate,
+      text: '',
+      category: this.category === 'all' ? 'personal' : this.category
+    });
+    this.editingNew = true;
+  }
+
+  handleEditorClose() {
+    this.editing = null;
+    this.editingNew = false;
+    this.load();
   }
 
   handleOpenBlockAdd(event) {

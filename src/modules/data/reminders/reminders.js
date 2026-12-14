@@ -7,7 +7,7 @@
 // app's own BlockAlarms plugin (android/.../alarms).
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
-import { blocksForDate, blockLogId, categoryInfo, dateKey, inQuietHours, plansByDate } from 'data/model';
+import { blocksForDate, blockLogId, categoryInfo, dateKey, inQuietHours, isTimedTask, plansByDate, taskWhen } from 'data/model';
 
 /**
  * How long before a block its first reminder comes, in minutes. 0 = only when it
@@ -171,8 +171,9 @@ export async function syncReminders(store, now = new Date()) {
   }
   const today = dateKey(now);
   const last = dateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + PLAN_DAYS - 1, 12));
-  const [versions, logs, settings, dayPlans] = await Promise.all([
-    store.listSchedules(), store.listBlockLogs(today, last), store.getSettings(), store.listDayPlans(today, last)
+  const [versions, logs, settings, dayPlans, dated] = await Promise.all([
+    store.listSchedules(), store.listBlockLogs(today, last), store.getSettings(), store.listDayPlans(today, last),
+    store.listDatedItems(today, last)
   ]);
   const plan = planReminders(versions, now, {
     marked: new Set(logs.map((l) => l.id)),
@@ -180,7 +181,8 @@ export async function syncReminders(store, now = new Date()) {
     plans: plansByDate(dayPlans)
   });
 
-  const notes = plan.filter((r) => !r.alarm);
+  const notes = plan.filter((r) => !r.alarm)
+    .concat(planTaskReminders(dated, now, { quiet: settings && settings.quietHours }));
   // Always sent, even empty: it also takes back alarms no longer planned.
   await BlockAlarms.schedule({
     alarms: plan.filter((r) => r.alarm).map((r) => ({ id: r.id, at: r.at, title: r.title, body: r.body }))
@@ -200,7 +202,35 @@ export async function syncReminders(store, now = new Date()) {
       }))
     });
   }
-  return plan.length;
+  return plan.filter((r) => r.alarm).length + notes.length;
+}
+
+/**
+ * Reminders for tasks with times (RT-55): 5 minutes before and at the start,
+ * at the start only, or none. Done tasks and quiet hours get none.
+ * @param {import('data/model').Item[]} tasks
+ * @param {Date} now
+ * @param {{ quiet?: import('data/model').QuietHours | null }} [options]
+ * @returns {Reminder[]}
+ */
+export function planTaskReminders(tasks, now, { quiet = null } = {}) {
+  /** @type {Reminder[]} */
+  const out = [];
+  for (const t of tasks) {
+    if (t.kind !== 'task' || t.done || t.deleted || !isTimedTask(t) || t.remind === 'none') continue;
+    const [y, m, d] = /** @type {string} */ (t.startDate).split('-').map(Number);
+    const [h, mi] = /** @type {string} */ (t.startTime).split(':').map(Number);
+    const start = new Date(y, m - 1, d, h, mi).getTime();
+    const body = `${taskWhen(t)} · ${categoryInfo(t.category).label} · Task`;
+    const add = (/** @type {string} */ kind, /** @type {number} */ at, /** @type {string} */ title) => {
+      const when = new Date(at);
+      if (at <= now.getTime() || inQuietHours(when.getHours() * 60 + when.getMinutes(), quiet)) return;
+      out.push({ id: reminderId(`task|${t.id}|${kind}`), at, title, body, date: /** @type {string} */ (t.startDate), blockKey: '' });
+    };
+    if (t.remind !== 'start') add('before', start - DEFAULT_REMIND_BEFORE * 60000, `${t.text} in 5 minutes`);
+    add('start', start, `${t.text} starts now`);
+  }
+  return out.sort((a, b) => a.at - b.at);
 }
 
 /**

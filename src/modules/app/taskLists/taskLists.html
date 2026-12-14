@@ -2,6 +2,11 @@
   <div class="page">
     <button type="button" class="back" onclick={handleBack}>‹ Today</button>
 
+    <template lwc:if={editing}>
+      <app-task-editor task={editing} is-new={editingNew} schedule={schedule} now={now} onclose={handleEditorClose}></app-task-editor>
+    </template>
+    <template lwc:else>
+
     <div class="levels" role="group" aria-label="Task level">
       <template for:each={levels} for:item="l">
         <button key={l.id} type="button" class={l.cls} data-id={l.id} aria-pressed={l.pressed}
@@ -37,8 +42,9 @@
               <li key={t.id} class={t.cls}>
                 <label>
                   <input type="checkbox" data-id={t.id} checked={t.done} onchange={handleToggle}>
-                  <span class="text">{t.text}</span>
+                  <span class="text">{t.text}<span lwc:if={t.when} class="when">{t.when}</span></span>
                 </label>
+                <button type="button" class="edit" data-id={t.id} aria-label={t.editLabel} onclick={handleEdit}>Edit</button>
                 <button type="button" class="delete" data-id={t.id} aria-label={t.deleteLabel} onclick={handleDelete}>×</button>
               </li>
             </template>
@@ -79,8 +85,9 @@
               <label>
                 <input type="checkbox" data-id={t.id} checked={t.done} onchange={handleToggle}>
                 <span class="dot" style={t.dot} aria-hidden="true"></span>
-                <span class="text">{t.text}</span>
+                <span class="text">{t.text}<span lwc:if={t.when} class="when">{t.when}</span></span>
               </label>
+              <button type="button" class="edit" data-id={t.id} aria-label={t.editLabel} onclick={handleEdit}>Edit</button>
               <button type="button" class="delete" data-id={t.id} aria-label={t.deleteLabel} onclick={handleDelete}>×</button>
             </li>
           </template>
@@ -89,7 +96,9 @@
           <input type="text" name="text" aria-label={addLabel} placeholder={addLabel} autocomplete="off">
           <button type="submit">Add</button>
         </form>
+        <button type="button" class="add-open more-options" onclick={handleNewDetailed}>+ More options</button>
       </section>
+    </template>
     </template>
   </div>
 </template>
