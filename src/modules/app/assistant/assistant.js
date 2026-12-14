@@ -28,6 +28,27 @@ const nextId = () => `m${Date.now()}-${seq++}`;
 export default class Assistant extends LightningElement {
   @api now;
 
+  /** A question to start from (from a check-in's "Open chat"); put in the box, never sent by itself. */
+  @api
+  get draft() {
+    return this._draft;
+  }
+  set draft(value) {
+    this._draft = value || '';
+    this.draftPending = !!value;
+  }
+  _draft = '';
+  draftPending = false;
+
+  renderedCallback() {
+    if (!this.draftPending) return;
+    const input = this.template.querySelector('.ask-input');
+    if (input) {
+      input.value = this._draft;
+      this.draftPending = false;
+    }
+  }
+
   tab = 'chat';
   messages = [];
   provider = 'gemini';
@@ -218,6 +239,24 @@ export default class Assistant extends LightningElement {
     return String(this.tab === 'chat');
   }
 
+  get isLog() {
+    return this.tab === 'log';
+  }
+
+  get insightsTabClass() {
+    return this.tab === 'insights' ? 'tab on' : 'tab';
+  }
+
+  get insightsSelected() {
+    return String(this.tab === 'insights');
+  }
+
+  /** "Ask about …" or a suggested question from Insights goes to the chat. */
+  handleInsightAsk(event) {
+    this.tab = 'chat';
+    this.send(event.detail.text);
+  }
+
   get logSelected() {
     return String(this.tab === 'log');
   }
@@ -392,6 +431,10 @@ export default class Assistant extends LightningElement {
     this.messages = this.messages.map((x) => (x.id === m.id ? { ...x, reported: true } : x));
     this.reportFor = '';
     this.keep();
+  }
+
+  handleInsightNavigate(event) {
+    this.dispatchEvent(new CustomEvent('navigate', { detail: event.detail }));
   }
 
   handleOpenSettings() {

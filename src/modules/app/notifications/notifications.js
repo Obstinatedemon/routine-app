@@ -6,7 +6,8 @@ import { dateKey, fmtClock } from 'data/model';
 const KINDS = [
   { id: 'reminder', label: 'Reminders', bg: '#3c4043', icon: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4' },
   { id: 'alarm', label: 'Alarms', bg: '#b91c1c', icon: 'M12 8v5l3 2M5 3L2 6M19 3l3 3M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16z' },
-  { id: 'task', label: 'Tasks', bg: '#7c3aed', icon: 'M5 4h14v16H5zM9 12l2 2 4-4' }
+  { id: 'task', label: 'Tasks', bg: '#7c3aed', icon: 'M5 4h14v16H5zM9 12l2 2 4-4' },
+  { id: 'checkin', label: 'Check-ins', bg: '#0f766e', icon: 'M4 5h16v11H9l-5 4zM8 10h.01M12 10h.01M16 10h.01' }
 ];
 /** Days shown at first, and added by "Show earlier days". */
 export const DAYS_STEP = 7;
@@ -99,7 +100,9 @@ export default class Notifications extends LightningElement {
         cls: n.read ? 'item' : 'item unread',
         iconStyle: `background: ${kind.bg}`,
         icon: kind.icon,
-        label: `${n.title}, ${n.read ? 'read' : 'unread'}`
+        label: `${n.title}, ${n.read ? 'read' : 'unread'}`,
+        isCheckin: n.kind === 'checkin',
+        chatKey: `${n.id}-chat`
       });
     }
     return [...byDay.entries()].map(([date, items]) => ({ date, label: this.dayLabel(date), items }));
@@ -132,6 +135,14 @@ export default class Notifications extends LightningElement {
   handleItem(event) {
     const n = this.list.find((x) => x.id === event.currentTarget.dataset.id);
     if (n && !n.read) this.markRead([n]);
+  }
+
+  /** A check-in's "Open chat" (RT-69): opens the assistant with its question ready, nothing sent. */
+  handleOpenChat(event) {
+    const n = this.list.find((x) => x.id === event.currentTarget.dataset.id);
+    if (!n) return;
+    if (!n.read) this.markRead([n]);
+    this.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'assistant', draft: n.ask || '' } }));
   }
 
   handleMarkAll() {

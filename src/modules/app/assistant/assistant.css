@@ -1,6 +1,6 @@
 *, *::before, *::after { box-sizing: border-box; }
 .assistant { display: grid; gap: 12px; }
-.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.tabs { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
 .tab {
   min-height: 44px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg);
   color: var(--ink); font: 600 15px var(--font);

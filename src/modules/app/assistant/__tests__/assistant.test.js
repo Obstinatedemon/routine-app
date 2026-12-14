@@ -91,7 +91,7 @@ describe('Assistant screen (RT-40 to RT-43)', () => {
     expect($(el, '.p-state').textContent).toBe('Approved');
     expect(JSON.parse(sessionStorage.getItem(CHAT_CACHE))).toHaveLength(2);
 
-    $$(el, '.tab')[1].click();
+    $(el, '[data-tab="log"]').click();
     await flush();
     expect($$(el, '.entry').length).toBeGreaterThan(0);
   });
@@ -127,7 +127,7 @@ describe('Assistant screen (RT-40 to RT-43)', () => {
     await send(el, 'add water');
     expect($(el, '.applied')).not.toBeNull();
     expect((await store.listItems('day', '2026-12-14')).filter((i) => !i.deleted)).toHaveLength(1);
-    $$(el, '.tab')[1].click();
+    $(el, '[data-tab="log"]').click();
     await flush();
     $(el, '.undo').click();
     await flush();
@@ -217,5 +217,30 @@ describe('voice and uploads (RT-65, RT-66)', () => {
     await settle();
     expect(sendToProvider).not.toHaveBeenCalled();
     expect($(el, '.file-state').textContent).toBe('Not sent');
+  });
+});
+
+describe('insights and check-ins in the chat (RT-67, RT-69)', () => {
+  it('puts a check-in question in the box without sending it', async () => {
+    await setAi('read');
+    const el = createElement('app-assistant', { is: Assistant });
+    el.now = now;
+    el.draft = 'I missed Run today. What could help?';
+    document.body.appendChild(el);
+    await flush();
+    expect($(el, '.ask-input').value).toBe('I missed Run today. What could help?');
+    expect(sendToProvider).not.toHaveBeenCalled();
+  });
+
+  it('sends an Insights question to the chat', async () => {
+    await setAi('read');
+    sendToProvider.mockResolvedValue('Mornings work best for you.');
+    const el = await mount();
+    $(el, '[data-tab="insights"]').click();
+    await flush();
+    $(el, 'app-insights').dispatchEvent(new CustomEvent('ask', { detail: { text: 'Give me insights on my Gym blocks' } }));
+    await flush();
+    expect($(el, '.ask')).not.toBeNull();
+    expect($$(el, '.msg .text').map((m) => m.textContent)).toEqual(['Give me insights on my Gym blocks', 'Mornings work best for you.']);
   });
 });

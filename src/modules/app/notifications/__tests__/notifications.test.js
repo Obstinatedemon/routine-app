@@ -49,7 +49,7 @@ describe('app-notifications (RT-71)', () => {
 
   it('filters by kind', async () => {
     const el = await mount();
-    expect($$(el, '.chip').map((c) => c.textContent)).toEqual(['All', 'Reminders', 'Alarms', 'Tasks']);
+    expect($$(el, '.chip').map((c) => c.textContent)).toEqual(['All', 'Reminders', 'Alarms', 'Tasks', 'Check-ins']);
     $$(el, '.chip').find((c) => c.textContent === 'Alarms').click();
     await flush();
     expect($$(el, '.title').map((t) => t.textContent)).toEqual(['Wake up']);
@@ -82,5 +82,20 @@ describe('app-notifications (RT-71)', () => {
     setStore(createLocalStore('empty'));
     const el = await mount();
     expect($(el, '.empty').textContent).toBe('No notifications in the last 7 days.');
+  });
+});
+
+describe('check-ins in the history (RT-69)', () => {
+  it('lists a check-in with Open chat, which marks it read and opens the assistant', async () => {
+    await store.saveNotification({ ...note('k', '2026-12-14', 19, 30, 'checkin', 'How did today go?'), ask: 'I missed Run today. What could help?' });
+    const el = await mount();
+    const go = jest.fn();
+    el.addEventListener('navigate', go);
+    const open = $$(el, '.open-chat');
+    expect(open).toHaveLength(1);
+    open[0].click();
+    await flush();
+    expect(go.mock.calls[0][0].detail).toEqual({ screen: 'assistant', draft: 'I missed Run today. What could help?' });
+    expect((await store.listNotifications('2026-12-14', '2026-12-14')).find((n) => n.id === 'k').read).toBe(true);
   });
 });

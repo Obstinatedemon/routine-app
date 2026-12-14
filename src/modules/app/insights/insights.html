@@ -1,0 +1,83 @@
+<template>
+  <div class="insights">
+    <label class="field">
+      <span>Period</span>
+      <select class="period" onchange={handlePeriod}>
+        <template for:each={periodOptions} for:item="p">
+          <option key={p.id} value={p.id} selected={p.selected}>{p.label}</option>
+        </template>
+      </select>
+    </label>
+    <p lwc:if={error} class="error" role="alert">{error}</p>
+    <p lwc:if={noStats} class="hint empty">No blocks in this period yet.</p>
+
+    <ul lwc:if={hasStats} class="cards">
+      <template for:each={cards} for:item="c">
+        <li key={c.category} class="insight" data-cat={c.category}>
+          <button type="button" class="cat open-category" onclick={handleOpenCategory}>
+            <span class="dot" style={c.dotStyle} aria-hidden="true"></span>{c.label}
+          </button>
+          <p class="line">{c.line}</p>
+          <p class="hint">{c.extra}</p>
+          <div class="actions">
+            <button type="button" class="primary ask-about" data-cat={c.category} onclick={handleAskAbout}>{c.askLabel}</button>
+            <button type="button" class="ghost more" data-cat={c.category} aria-expanded={c.moreExpanded} onclick={handleMore}>{c.moreLabel}</button>
+          </div>
+          <div lwc:if={c.suggestions.length} class="suggestions">
+            <template for:each={c.suggestions} for:item="s">
+              <button key={s.id} type="button" class="chip suggested" data-q={s.q} onclick={handleSuggested}>{s.q}</button>
+            </template>
+          </div>
+        </li>
+      </template>
+    </ul>
+    <p class="hint">Insights use your ticked blocks, remarks and uploads. They never give medical or diet advice.</p>
+
+    <section class="gym" aria-labelledby="gym-h">
+      <h2 id="gym-h">Gym progress photos</h2>
+      <button type="button" class="switch-row keep-local" role="switch" aria-checked="true" aria-disabled="true" disabled>
+        <span class="switch-text">
+          <span>Keep body photos on this phone</span>
+          <small>Never backed up or synced.</small>
+        </span>
+        <span class="track" aria-hidden="true"><span class="knob"></span></span>
+      </button>
+      <button type="button" class="switch-row gym-ai" role="switch" aria-checked={gymAiChecked} onclick={handleGymAi}>
+        <span class="switch-text">
+          <span>Analyse with AI</span>
+          <small>Off: no photo leaves this phone.</small>
+        </span>
+        <span class="track" aria-hidden="true"><span class="knob"></span></span>
+      </button>
+
+      <div class="poses" role="group" aria-label="Take today's photos">
+        <template for:each={poses} for:item="p">
+          <button key={p.id} type="button" class="ghost pose" data-pose={p.id} onclick={handlePose}>{p.label}</button>
+        </template>
+      </div>
+      <input type="file" class="gym-file" data-pose="front" accept="image/*" capture="environment" hidden onchange={handleGymFile} />
+      <input type="file" class="gym-file" data-pose="side" accept="image/*" capture="environment" hidden onchange={handleGymFile} />
+      <input type="file" class="gym-file" data-pose="back" accept="image/*" capture="environment" hidden onchange={handleGymFile} />
+
+      <template lwc:if={hasSets}>
+        <template for:each={sets} for:item="s">
+          <div key={s.date} class="set">
+            <h3>{s.date}</h3>
+            <ul class="thumbs">
+              <template for:each={s.photos} for:item="p">
+                <li key={p.id} class="thumb">
+                  <img lwc:if={p.url} src={p.url} alt={p.label} />
+                  <span class="pose-label">{p.label}</span>
+                  <button type="button" class="link remove-photo" data-id={p.id} aria-label={p.removeLabel} onclick={handleRemovePhoto}>Remove</button>
+                </li>
+              </template>
+            </ul>
+          </div>
+        </template>
+      </template>
+      <p class="hint compare-hint">{compareHint}</p>
+      <button lwc:if={canCompare} type="button" class="primary compare" onclick={handleCompare}>Compare with AI</button>
+      <p lwc:if={result} class="gym-result">{result}</p>
+    </section>
+  </div>
+</template>

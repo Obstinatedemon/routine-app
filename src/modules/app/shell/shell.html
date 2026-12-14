@@ -51,7 +51,7 @@
       </template>
 
       <template lwc:elseif={isNotifications}>
-        <app-notifications now={now} onclose={handleBackToToday}></app-notifications>
+        <app-notifications now={now} onclose={handleBackToToday} onnavigate={handleNavigate}></app-notifications>
       </template>
 
       <template lwc:elseif={isSearch}>
@@ -71,7 +71,7 @@
       </template>
 
       <template lwc:elseif={isAssistant}>
-        <app-assistant now={now} onnavigate={handleNavigate}></app-assistant>
+        <app-assistant now={now} draft={assistantDraft} onnavigate={handleNavigate}></app-assistant>
       </template>
 
       <template lwc:elseif={isSettings}>

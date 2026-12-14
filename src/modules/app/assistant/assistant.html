@@ -2,6 +2,7 @@
   <div class="assistant">
     <div class="tabs" role="tablist" aria-label="Assistant">
       <button type="button" role="tab" class={chatTabClass} data-tab="chat" aria-selected={chatSelected} onclick={handleTab}>Chat</button>
+      <button type="button" role="tab" class={insightsTabClass} data-tab="insights" aria-selected={insightsSelected} onclick={handleTab}>Insights</button>
       <button type="button" role="tab" class={logTabClass} data-tab="log" aria-selected={logSelected} onclick={handleTab}>Activity</button>
     </div>
 
@@ -119,7 +120,7 @@
       </form>
     </template>
 
-    <template lwc:else>
+    <template lwc:elseif={isLog}>
       <p class="hint">Every time an AI read your data or changed something, newest first. The AI can’t edit or delete this list.</p>
       <p lwc:if={hasLog} class="sr-only">Activity</p>
       <p lwc:else class="hint empty-log">Nothing yet.</p>
@@ -133,6 +134,10 @@
           </li>
         </template>
       </ul>
+    </template>
+
+    <template lwc:else>
+      <app-insights now={now} onask={handleInsightAsk} onnavigate={handleInsightNavigate}></app-insights>
     </template>
   </div>
 </template>

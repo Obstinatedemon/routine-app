@@ -30,6 +30,7 @@
                 <span class="body">{n.body}</span>
               </span>
             </button>
+            <button lwc:if={n.isCheckin} key={n.chatKey} type="button" class="open-chat" data-id={n.id} onclick={handleOpenChat}>Open chat</button>
           </template>
         </div>
       </section>
