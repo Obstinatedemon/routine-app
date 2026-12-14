@@ -166,3 +166,87 @@ describe('app-settings: time (RT-57)', () => {
   });
 });
 
+describe('app-settings: categories (RT-90)', () => {
+  const { CATEGORIES, categoryInfo, setCategories } = require('data/model');
+  const $$ = (el, sel) => [...el.shadowRoot.querySelectorAll(sel)];
+  const names = (el) => $$(el, '.cat-row .cat-text > span').map((n) => n.textContent);
+  const type = async (el, name, value) => {
+    const input = $(el, `.cat-form [name="${name}"]`);
+    input.value = value;
+    input.dispatchEvent(new CustomEvent('input'));
+    await flush();
+  };
+  const submit = async (el) => {
+    $(el, '.cat-form').dispatchEvent(new CustomEvent('submit', { cancelable: true }));
+    await flush();
+  };
+  afterEach(() => setCategories(undefined));
+
+  it('lists the starting categories with their colour and a note', async () => {
+    const el = await mount();
+    expect(names(el)).toEqual(['Routine', 'Gym', 'Running', 'Skin care', 'Meals', 'Learning', 'Work', 'Personal', 'Sleep']);
+    expect($(el, '.cat-dot').style.background).toBeTruthy();
+    expect($(el, '.cat-note').textContent).toBe('No description yet');
+  });
+
+  it('adds a category with a name, colour and description, and every screen gets it', async () => {
+    const el = await mount();
+    $(el, '.cat-add').click();
+    await flush();
+    await submit(el);
+    expect($(el, '.cat-form .error').textContent).toBe('Give the category a name.');
+    await type(el, 'label', ' gym ');
+    await submit(el);
+    expect($(el, '.cat-form .error').textContent).toBe('You already have a category with that name.');
+    await type(el, 'label', ' Reading ');
+    $$(el, '.swatch')[9].click();
+    await flush();
+    expect($$(el, '.swatch')[9].getAttribute('aria-pressed')).toBe('true');
+    await type(el, 'description', '  Novels and non-fiction, 30 minutes a day  ');
+    await submit(el);
+    const saved = (await store.getSettings()).categories;
+    expect(saved[saved.length - 1]).toEqual({ key: 'reading', label: 'Reading', color: '#dc2626', description: 'Novels and non-fiction, 30 minutes a day' });
+    expect(CATEGORIES).toContain('reading');
+    expect(names(el)).toContain('Reading');
+    expect($(el, '.cat-form')).toBeNull();
+    expect($(el, '.cat-message').textContent).toBe('Added Reading.');
+  });
+
+  it('edits a category, and Cancel keeps it as it was', async () => {
+    const el = await mount();
+    $(el, '[aria-label="Edit Gym"]').click();
+    await flush();
+    expect($(el, '.cat-form [name="label"]').value).toBe('Gym');
+    await type(el, 'label', 'Weights');
+    $(el, '.cat-actions .later').click();
+    await flush();
+    expect(names(el)).toContain('Gym');
+    $(el, '[aria-label="Edit Gym"]').click();
+    await flush();
+    await type(el, 'label', 'Weights');
+    await type(el, 'description', 'Strength training');
+    await submit(el);
+    expect(categoryInfo('gym')).toMatchObject({ label: 'Weights', description: 'Strength training' });
+    expect($$(el, '.cat-note')[1].textContent).toBe('Strength training');
+  });
+
+  it('removes a category but keeps it for what already uses it, and never the last one', async () => {
+    await store.saveSettings({ id: 's', updatedAt: 1, deleted: false, categories: [
+      { key: 'gym', label: 'Gym', color: '#2563eb' }, { key: 'work', label: 'Work', color: '#0f766e' }
+    ] });
+    const el = await mount();
+    $(el, '[aria-label="Edit Gym"]').click();
+    await flush();
+    $(el, '.cat-actions .remove').click();
+    await flush();
+    expect(names(el)).toEqual(['Work']);
+    expect((await store.getSettings()).categories[0]).toMatchObject({ key: 'gym', deleted: true });
+    expect(CATEGORIES).toEqual(['work']);
+    expect(categoryInfo('gym').label).toBe('Gym');
+    expect($(el, '.cat-message').textContent).toBe('Removed Gym. Blocks and tasks that use it keep it.');
+    $(el, '[aria-label="Edit Work"]').click();
+    await flush();
+    expect($(el, '.cat-actions .remove')).toBeNull();
+  });
+});
+

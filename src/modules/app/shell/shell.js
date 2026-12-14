@@ -2,7 +2,7 @@ import { LightningElement } from 'lwc';
 import { SEED } from 'data/seed';
 import { getStore } from 'data/store';
 import { signOut, watchUser } from 'data/auth';
-import { dateKey, todayKey as dayKeyOf } from 'data/model';
+import { dateKey, setCategories, todayKey as dayKeyOf } from 'data/model';
 import { onReminderTap, syncReminders } from 'data/reminders';
 import { leaveApp, onBackButton } from 'data/device';
 
@@ -87,7 +87,8 @@ export default class Shell extends LightningElement {
     this.unsubscribeLogs = store.subscribe('blockLogs', () => this.queueReminderSync());
     // New quiet hours apply at once.
     // Quiet hours may have changed: plan reminders again.
-    this.unsubscribeSettings = store.subscribe('settings', () => this.queueReminderSync());
+    this.unsubscribeSettings = store.subscribe('settings', () => { this.applyCategories(); this.queueReminderSync(); });
+    this.applyCategories();
     this.queueReminderSync();
     // A block swapped for one day (RT-54) reminds at its new time.
     this.unsubscribePlans = store.subscribe('dayPlans', () => this.queueReminderSync());
@@ -305,6 +306,16 @@ export default class Shell extends LightningElement {
 
   get bellLabel() {
     return this.unreadCount ? `Notifications, ${this.unreadCount} unread` : 'Notifications';
+  }
+
+  /** The owner's categories from Settings, for every screen (RT-90). */
+  async applyCategories() {
+    try {
+      const settings = await getStore().getSettings();
+      setCategories(settings && settings.categories);
+    } catch (e) {
+      console.error('Categories', e);
+    }
   }
 
   /** Search opens from its icon on Today (RT-89). */

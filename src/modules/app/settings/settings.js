@@ -1,6 +1,9 @@
 import { LightningElement } from 'lwc';
 import { getStore } from 'data/store';
-import { DEFAULT_QUIET_HOURS, fmtClock, newRecord, toMin } from 'data/model';
+import {
+  CATEGORY_COLORS, DEFAULT_QUIET_HOURS, MAX_CATEGORY_DESCRIPTION, MAX_CATEGORY_LABEL, categoriesOf, categoryKey, fmtClock, newRecord,
+  setCategories, toMin
+} from 'data/model';
 import { MAX_CLOCKS, cityOf, clockInfo, homeZone, searchCities } from 'data/clocks';
 import { DEFAULT_STREAK_THRESHOLD, STREAK_THRESHOLDS } from 'data/streaks';
 
@@ -31,6 +34,7 @@ export default class Settings extends LightningElement {
   async load() {
     try {
       this.settings = await getStore().getSettings();
+      setCategories(this.settings && this.settings.categories);
       this.error = '';
     } catch (e) {
       console.error('Settings', e);
@@ -134,5 +138,114 @@ export default class Settings extends LightningElement {
 
   handleBack() {
     this.dispatchEvent(new CustomEvent('close'));
+  }
+
+  // ---- Categories (RT-90) ----
+
+  /** The category open in the editor: { key, label, color, description, isNew }, or null. */
+  catDraft = null;
+  catError = '';
+  catMessage = '';
+
+  get categories() {
+    return categoriesOf(this.settings && this.settings.categories);
+  }
+
+  get categoryRows() {
+    return this.categories.filter((c) => !c.deleted).map((c) => ({
+      ...c,
+      dot: `background:${c.color}`,
+      note: c.description || 'No description yet',
+      noteCls: c.description ? 'cat-note' : 'cat-note empty',
+      editLabel: `Edit ${c.label}`,
+      editing: Boolean(this.catDraft && this.catDraft.key === c.key)
+    }));
+  }
+
+  get addingCategory() {
+    return Boolean(this.catDraft && this.catDraft.isNew);
+  }
+
+  get catColors() {
+    const current = this.catDraft && this.catDraft.color;
+    return CATEGORY_COLORS.map((color, i) => ({
+      color, style: `background:${color}`, label: `Colour ${i + 1}`,
+      checked: color === current, cls: color === current ? 'swatch on' : 'swatch'
+    }));
+  }
+
+  get canRemoveCategory() {
+    return Boolean(this.catDraft && !this.catDraft.isNew) && this.categoryRows.length > 1;
+  }
+
+  get maxCatLabel() {
+    return MAX_CATEGORY_LABEL;
+  }
+
+  get maxCatDescription() {
+    return MAX_CATEGORY_DESCRIPTION;
+  }
+
+  handleCatOpen(event) {
+    const c = this.categories.find((x) => x.key === event.currentTarget.dataset.key);
+    this.catDraft = { key: c.key, label: c.label, color: c.color, description: c.description || '', isNew: false };
+    this.catError = '';
+    this.catMessage = '';
+  }
+
+  handleCatAdd() {
+    this.catDraft = { key: '', label: '', color: CATEGORY_COLORS[1], description: '', isNew: true };
+    this.catError = '';
+    this.catMessage = '';
+  }
+
+  handleCatInput(event) {
+    this.catDraft = { ...this.catDraft, [event.target.name]: event.target.value };
+  }
+
+  handleCatColor(event) {
+    this.catDraft = { ...this.catDraft, color: event.currentTarget.dataset.color };
+  }
+
+  handleCatCancel() {
+    this.catDraft = null;
+    this.catError = '';
+  }
+
+  /** Saves the open category, with a unique name. */
+  handleCatSave(event) {
+    event.preventDefault();
+    const d = this.catDraft;
+    const label = d.label.trim().slice(0, MAX_CATEGORY_LABEL);
+    if (!label) {
+      this.catError = 'Give the category a name.';
+      return;
+    }
+    const list = this.categories;
+    if (list.some((c) => !c.deleted && c.key !== d.key && c.label.toLowerCase() === label.toLowerCase())) {
+      this.catError = 'You already have a category with that name.';
+      return;
+    }
+    const description = d.description.trim().slice(0, MAX_CATEGORY_DESCRIPTION);
+    const next = d.isNew
+      ? [...list, { key: categoryKey(label, list.map((c) => c.key)), label, color: d.color, description }]
+      : list.map((c) => (c.key === d.key ? { ...c, label, color: d.color, description } : c));
+    this.saveCategories(next);
+    this.catMessage = d.isNew ? `Added ${label}.` : `Saved ${label}.`;
+  }
+
+  /** A removed category leaves the editors; what already uses it keeps its name and colour. */
+  handleCatRemove() {
+    const d = this.catDraft;
+    const c = this.categories.find((x) => x.key === d.key);
+    this.saveCategories(this.categories.map((x) => (x.key === d.key ? { ...x, deleted: true } : x)));
+    this.catMessage = `Removed ${c.label}. Blocks and tasks that use it keep it.`;
+  }
+
+  saveCategories(list) {
+    this.save({ categories: list });
+    setCategories(list);
+    this.catDraft = null;
+    this.catError = '';
   }
 }
