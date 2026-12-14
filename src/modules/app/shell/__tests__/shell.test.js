@@ -203,6 +203,15 @@ describe('app-shell', () => {
     expect($(el, 'h1').textContent).toBe('Settings');
   });
 
+  it('opens the Assistant from the menu (RT-40)', async () => {
+    const el = await mount();
+    await openMenu(el);
+    inDrawer(el, '[data-id="assistant"]').click();
+    await flush();
+    expect($(el, 'h1').textContent).toBe('Assistant');
+    expect($(el, 'app-assistant')).not.toBeNull();
+  });
+
   it('uses the owner’s categories from Settings, and their changes (RT-90)', async () => {
     const { CATEGORIES, categoryInfo, setCategories } = require('data/model');
     await getStore().saveSettings({ id: 'asked', updatedAt: 1, deleted: false, profileAsked: true, categories: [{ key: 'reading', label: 'Reading', color: '#dc2626' }] });

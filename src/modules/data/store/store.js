@@ -5,10 +5,10 @@
 // and later a FastAPI/Postgres one. Components never change.
 import { blockLogId, ensureBlockIds, newRecord } from 'data/model';
 
-/** @typedef {'scheduleVersions' | 'blockLogs' | 'blockChecks' | 'items' | 'goals' | 'settings' | 'dayPlans' | 'notifications' | 'meetings'} Collection */
+/** @typedef {'scheduleVersions' | 'blockLogs' | 'blockChecks' | 'items' | 'goals' | 'settings' | 'dayPlans' | 'notifications' | 'meetings' | 'aiLog' | 'aiReports'} Collection */
 
 /** @type {Collection[]} Every collection, for deleting the account (RT-28). */
-export const COLLECTIONS = ['scheduleVersions', 'blockLogs', 'blockChecks', 'items', 'goals', 'settings', 'dayPlans', 'notifications', 'meetings'];
+export const COLLECTIONS = ['scheduleVersions', 'blockLogs', 'blockChecks', 'items', 'goals', 'settings', 'dayPlans', 'notifications', 'meetings', 'aiLog', 'aiReports'];
 
 /**
  * The contract every adapter must implement. All methods are async,

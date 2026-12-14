@@ -70,6 +70,10 @@
         <app-day-list date={historyDate} now={now} onclose={handleBackToHistory}></app-day-list>
       </template>
 
+      <template lwc:elseif={isAssistant}>
+        <app-assistant now={now} onnavigate={handleNavigate}></app-assistant>
+      </template>
+
       <template lwc:elseif={isSettings}>
         <app-settings onclose={handleBackToToday} onprofile={handleProfile}></app-settings>
       </template>
