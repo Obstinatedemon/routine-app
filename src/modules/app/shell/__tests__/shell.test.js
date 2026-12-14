@@ -1,6 +1,8 @@
 import { createElement } from 'lwc';
 import Shell from 'app/shell';
 import { getStore } from 'data/store';
+import { SEED } from 'data/seed';
+import { ensureBlockIds } from 'data/model';
 import { editedVersion, upsertBlock } from 'data/model';
 import { signOut, watchUser } from 'data/auth';
 
@@ -26,6 +28,8 @@ beforeEach(() => {
   localStorage.clear();
   // Past the one-time profile step (RT-93), unless a test asks for it.
   getStore().saveSettings({ id: 'asked', updatedAt: 0, deleted: false, profileAsked: true });
+  // An account that already has a timetable; new ones start empty (RT-47).
+  getStore().saveSchedule(ensureBlockIds({ ...SEED }));
   watchUser.mockReset().mockImplementation((cb) => {
     setUser = cb;
     cb(ME);
@@ -57,10 +61,22 @@ async function mount() {
 }
 
 describe('app-shell', () => {
-  it('shows the stored timetable in Today, seeding it on first run', async () => {
+  it('shows the stored timetable in Today', async () => {
     const el = await mount();
     expect(nowTitle(el)).toBe('Gym');
-    expect(await getStore().getSchedule('2026-12-14')).not.toBeNull();
+  });
+
+  it('starts a new account with an empty timetable and a way to add blocks (RT-47)', async () => {
+    localStorage.clear();
+    getStore().saveSettings({ id: 'asked', updatedAt: 0, deleted: false, profileAsked: true });
+    const el = await mount();
+    const v = await getStore().getSchedule('2026-12-14');
+    expect(v.blocks).toEqual([]);
+    expect(v.effectiveFrom).toBe('2026-12-14');
+    const today = $(el, 'app-today');
+    today.shadowRoot.querySelector('.add-first').click();
+    await flush();
+    expect($(el, 'app-timetable')).not.toBeNull();
   });
 
   it('shows a saved timetable change in Today straight away', async () => {
@@ -238,7 +254,7 @@ describe('app-shell', () => {
     setUser(ME);
     await flush();
     expect($(el, 'app-sign-in')).toBeNull();
-    expect(nowTitle(el)).toBe('Gym');
+    expect($(el, 'app-today').shadowRoot.querySelector('.first-block')).not.toBeNull(); // a new account starts empty (RT-47)
   });
 
   it('signs out from the menu and goes back to the sign-in screen', async () => {

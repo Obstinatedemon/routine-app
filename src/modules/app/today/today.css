@@ -31,6 +31,16 @@
 .zone-time { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .zone-day { font-size: 11px; color: #f6b48f; }
 
+/* Empty timetable (RT-47) */
+.first-block {
+  display: grid; gap: 10px; padding: 14px 16px; border-radius: 20px; border: 2px dashed var(--accent);
+}
+.first-block p { margin: 0; font-size: 15px; }
+.add-first {
+  min-height: 44px; padding: 0 16px; border: 0; border-radius: 12px;
+  background: var(--accent); color: #fff; font: 600 15px var(--font); justify-self: start;
+}
+
 /* Now */
 .now {
   display: grid; gap: 10px; padding: 14px 16px; border-radius: 20px; border: 2px solid var(--accent);

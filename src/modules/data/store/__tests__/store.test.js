@@ -23,6 +23,14 @@ describe('local store: schedule', () => {
     expect(v.effectiveFrom).toBe('2026-12-01');
   });
 
+  it('saves an empty timetable from today when there is no starter (RT-47)', async () => {
+    const v = await store.ensureSchedule('2026-12-20');
+    expect(v.id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(v.effectiveFrom).toBe('2026-12-20');
+    expect(v.blocks).toEqual([]);
+    expect((await store.ensureSchedule('2026-12-21')).id).toBe(v.id);
+  });
+
   it('returns the saved version on later runs instead of re-seeding', async () => {
     const first = await store.ensureSchedule('2026-12-20', SEED);
     const again = await store.ensureSchedule('2026-12-21', SEED);
