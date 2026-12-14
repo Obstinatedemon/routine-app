@@ -1,0 +1,91 @@
+import { createElement } from 'lwc';
+import Settings from 'app/settings';
+import { createLocalStore, setStore } from 'data/store';
+
+const flush = async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); };
+const $ = (el, sel) => el.shadowRoot.querySelector(sel);
+
+let store;
+beforeEach(() => {
+  localStorage.clear();
+  store = createLocalStore('settings-test');
+  setStore(store);
+});
+afterEach(() => {
+  document.body.replaceChildren();
+  setStore(null);
+});
+
+async function mount() {
+  const el = createElement('app-settings', { is: Settings });
+  document.body.appendChild(el);
+  await flush();
+  return el;
+}
+
+async function setTime(el, name, value) {
+  const input = $(el, `input[name="${name}"]`);
+  input.value = value;
+  input.dispatchEvent(new CustomEvent('change'));
+  await flush();
+}
+
+describe('app-settings: quiet hours', () => {
+  it('starts off, with no times shown and nothing saved', async () => {
+    const el = await mount();
+    expect($(el, '.switch-row').getAttribute('aria-checked')).toBe('false');
+    expect($(el, 'input[type="time"]')).toBeNull();
+    expect(await store.getSettings()).toBeNull();
+  });
+
+  it('switching on saves 10 PM to 7 AM as a new record and shows it', async () => {
+    const el = await mount();
+    $(el, '.switch-row').click();
+    await flush();
+    const saved = await store.getSettings();
+    expect(saved.quietHours).toEqual({ on: true, from: '22:00', to: '07:00' });
+    expect(saved.id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(saved.deleted).toBe(false);
+    expect($(el, 'input[name="from"]').value).toBe('22:00');
+    expect($(el, '.summary').textContent).toBe('No reminders from 10:00 PM to 7:00 AM.');
+  });
+
+  it('saves changed times on the same record, and ignores a cleared field', async () => {
+    const el = await mount();
+    $(el, '.switch-row').click();
+    await flush();
+    const { id } = await store.getSettings();
+    await setTime(el, 'from', '23:30');
+    await setTime(el, 'to', '');
+    const saved = await store.getSettings();
+    expect(saved).toMatchObject({ id, quietHours: { on: true, from: '23:30', to: '07:00' } });
+    expect($(el, '.summary').textContent).toBe('No reminders from 11:30 PM to 7:00 AM.');
+  });
+
+  it('says when both times are the same', async () => {
+    const el = await mount();
+    $(el, '.switch-row').click();
+    await flush();
+    await setTime(el, 'to', '22:00');
+    expect($(el, '.summary').textContent).toBe('Pick two different times, or no hours are quiet.');
+  });
+
+  it('shows settings saved elsewhere, and keeps the times when switched off', async () => {
+    const el = await mount();
+    await store.saveSettings({ id: 's', deleted: false, updatedAt: 0, quietHours: { on: true, from: '21:00', to: '06:00' } });
+    await flush();
+    expect($(el, 'input[name="to"]').value).toBe('06:00');
+    $(el, '.switch-row').click();
+    await flush();
+    expect((await store.getSettings()).quietHours).toEqual({ on: false, from: '21:00', to: '06:00' });
+    expect($(el, 'input[type="time"]')).toBeNull();
+  });
+
+  it('goes back with close', async () => {
+    const el = await mount();
+    const onClose = jest.fn();
+    el.addEventListener('close', onClose);
+    $(el, '.back').click();
+    expect(onClose).toHaveBeenCalled();
+  });
+});

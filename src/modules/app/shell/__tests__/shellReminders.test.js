@@ -91,4 +91,18 @@ describe('app-shell: reminders', () => {
     jest.advanceTimersByTime(1500);
     expect(syncReminders).toHaveBeenCalledTimes(2);
   });
+
+  it('opens Settings from the menu, and plans again when quiet hours change', async () => {
+    const el = await mount();
+    jest.advanceTimersByTime(1500);
+    $(el, '.menu').click();
+    await flush();
+    $(el, 'app-nav-drawer').dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'settings' } }));
+    await flush();
+    expect($(el, 'h1').textContent).toBe('Settings');
+    expect($(el, 'app-settings')).not.toBeNull();
+    await getStore().saveSettings({ id: 's', deleted: false, updatedAt: 0, quietHours: { on: true, from: '22:00', to: '07:00' } });
+    jest.advanceTimersByTime(1500);
+    expect(syncReminders).toHaveBeenCalledTimes(2);
+  });
 });

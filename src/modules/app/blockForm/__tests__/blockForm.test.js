@@ -442,6 +442,28 @@ describe('reminder', () => {
     await choose(el, 5);
     expect(save(el)).not.toHaveProperty('remindBefore');
   });
+
+  it('is on by default; switching it off hides the lead time and saves remind: false', async () => {
+    const el = mount({ ...gym, remindBefore: 60 });
+    const sw = $(el, '.switch-row.remind');
+    expect(sw.getAttribute('aria-checked')).toBe('true');
+    sw.click();
+    await flush();
+    expect(sw.getAttribute('aria-checked')).toBe('false');
+    expect(select(el)).toBeNull();
+    const saved = save(el);
+    expect(saved.remind).toBe(false);
+    expect(saved.remindBefore).toBe(60); // kept for when it is switched back on
+  });
+
+  it('switching back on stores nothing extra', async () => {
+    const el = mount({ ...gym, remind: false });
+    expect(select(el)).toBeNull();
+    $(el, '.switch-row.remind').click();
+    await flush();
+    expect(select(el)).not.toBeNull();
+    expect(save(el)).not.toHaveProperty('remind');
+  });
 });
 
 describe('optional fields left empty (RT-74)', () => {

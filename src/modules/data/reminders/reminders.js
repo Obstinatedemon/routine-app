@@ -5,7 +5,7 @@
 // whenever it opens, the timetable changes, a block is marked, or the day turns.
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
-import { blocksForDate, blockLogId, categoryInfo, dateKey } from 'data/model';
+import { blocksForDate, blockLogId, categoryInfo, dateKey, inQuietHours } from 'data/model';
 
 /** How long before a block its first reminder comes, in minutes. 0 = only when it starts. */
 export const REMIND_OPTIONS = /** @type {const} */ ([
@@ -42,13 +42,15 @@ const leadText = (/** @type {number} */ min) =>
 /**
  * Every reminder from `now` for the next `days` days, oldest first. Each day
  * uses the timetable version in effect on it, so planned changes and repeat
- * dates are followed. Blocks already done or skipped that day get none.
+ * dates are followed. Blocks switched off, or already done or skipped that day,
+ * get none, and none fall inside quiet hours.
  * @param {import('data/model').ScheduleVersion[]} versions
  * @param {Date} now
- * @param {{ days?: number, marked?: Set<string> }} [options]  marked: blockLogId()s with a status
+ * @param {{ days?: number, marked?: Set<string>, quiet?: import('data/model').QuietHours | null }} [options]
+ *   marked: blockLogId()s with a status; quiet: no reminder falls inside these hours
  * @returns {Reminder[]}
  */
-export function planReminders(versions, now, { days = PLAN_DAYS, marked = new Set() } = {}) {
+export function planReminders(versions, now, { days = PLAN_DAYS, marked = new Set(), quiet = null } = {}) {
   const sorted = [...versions].sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom));
   /** @type {Reminder[]} */
   const out = [];
@@ -58,11 +60,13 @@ export function planReminders(versions, now, { days = PLAN_DAYS, marked = new Se
     const version = sorted.filter((v) => v.effectiveFrom <= date).pop();
     if (!version) continue;
     for (const b of blocksForDate(version, day)) {
-      if (marked.has(blockLogId(date, b.key))) continue;
+      if (b.remind === false || marked.has(blockLogId(date, b.key))) continue;
       const start = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, b.startMin).getTime();
       const body = `${b.range} · ${categoryInfo(b.category).label}`;
       const lead = typeof b.remindBefore === 'number' ? b.remindBefore : DEFAULT_REMIND_BEFORE;
       const add = (/** @type {string} */ kind, /** @type {number} */ at, /** @type {string} */ title) => {
+        const t = new Date(at);
+        if (inQuietHours(t.getHours() * 60 + t.getMinutes(), quiet)) return;
         if (at > now.getTime()) out.push({ id: reminderId(`${date}|${b.key}|${b.id}|${kind}`), at, title, body, date, blockKey: b.key });
       };
       if (lead > 0) add('before', start - lead * 60000, `${b.title} in ${leadText(lead)}`);
@@ -120,8 +124,13 @@ export async function syncReminders(store, now = new Date()) {
   }
   const today = dateKey(now);
   const last = dateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + PLAN_DAYS - 1, 12));
-  const [versions, logs] = await Promise.all([store.listSchedules(), store.listBlockLogs(today, last)]);
-  const plan = planReminders(versions, now, { marked: new Set(logs.map((l) => l.id)) });
+  const [versions, logs, settings] = await Promise.all([
+    store.listSchedules(), store.listBlockLogs(today, last), store.getSettings()
+  ]);
+  const plan = planReminders(versions, now, {
+    marked: new Set(logs.map((l) => l.id)),
+    quiet: settings && settings.quietHours
+  });
 
   const { notifications: pending } = await LocalNotifications.getPending();
   if (pending.length) await LocalNotifications.cancel({ notifications: pending.map((n) => ({ id: n.id })) });

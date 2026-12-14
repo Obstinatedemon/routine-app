@@ -5,7 +5,7 @@
 // and later a FastAPI/Postgres one. Components never change.
 import { blockLogId, ensureBlockIds, newRecord } from 'data/model';
 
-/** @typedef {'scheduleVersions' | 'blockLogs' | 'blockChecks' | 'items' | 'goals'} Collection */
+/** @typedef {'scheduleVersions' | 'blockLogs' | 'blockChecks' | 'items' | 'goals' | 'settings'} Collection */
 
 /**
  * The contract every adapter must implement. All methods are async,
@@ -24,6 +24,8 @@ import { blockLogId, ensureBlockIds, newRecord } from 'data/model';
  *   saveItem(item: import('data/model').Item): Promise<void>,
  *   listGoals(horizon: string): Promise<import('data/model').Goal[]>,
  *   saveGoal(goal: import('data/model').Goal): Promise<void>,
+ *   getSettings(): Promise<import('data/model').Settings | null>,
+ *   saveSettings(settings: import('data/model').Settings): Promise<void>,
  *   remove(collection: Collection, id: string): Promise<void>,
  *   subscribe(collection: Collection, cb: () => void): () => void
  * }} Store
@@ -137,6 +139,12 @@ export function createLocalStore(ns = 'routine') {
     async saveGoal(goal) {
       upsert('goals', goal);
     },
+    async getSettings() {
+      return live('settings').sort((a, b) => b.updatedAt - a.updatedAt)[0] || null;
+    },
+    async saveSettings(settings) {
+      upsert('settings', settings);
+    },
     async remove(collection, id) {
       // Soft delete, like IsDeleted: other devices need to learn about the delete.
       const rows = read(collection);
@@ -178,6 +186,7 @@ export async function moveLocalInto(target, ns = 'routine') {
   for (const c of live('blockChecks')) await target.setBlockChecks(c.date, c.blockKey, c.checked);
   for (const i of live('items')) await target.saveItem(i);
   for (const g of live('goals')) await target.saveGoal(g);
+  for (const s of live('settings')) await target.saveSettings(/** @type {any} */ (s));
   return true;
 }
 

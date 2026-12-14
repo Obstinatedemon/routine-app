@@ -27,7 +27,7 @@
  *   before?: ListItem[], after?: ListItem[],
  *   askRemark?: boolean,
  *   startDate?: string, endDate?: string | null, repeatCount?: number,
- *   remindBefore?: number
+ *   remindBefore?: number, remind?: boolean
  * }} Block
  */
 
@@ -88,6 +88,18 @@
  *   period: string | null,
  *   auto?: { category: string, measure: 'hours' | 'count' } | null
  * }} Goal
+ */
+
+/**
+ * Quiet hours: no reminders from `from` up to `to` (HH:MM, local time). When
+ * from is later than to, they run across midnight.
+ * @typedef {{ on: boolean, from: string, to: string }} QuietHours
+ */
+
+/**
+ * The owner's settings: one record per account; if two devices each made one
+ * before syncing, the newest wins.
+ * @typedef {Base & { quietHours?: QuietHours }} Settings
  */
 
 const pad = (/** @type {number} */ n) => String(n).padStart(2, '0');
@@ -270,7 +282,7 @@ export function dayDetails(version, d) {
 
 /** The fields a block row stores. Anything else (startMin, range...) is derived. */
 const BLOCK_FIELDS = /** @type {const} */ ([
-  'id', 'key', 'title', 'detail', 'start', 'end', 'days', 'optional', 'category', 'objectives', 'before', 'after', 'askRemark', 'startDate', 'endDate', 'repeatCount', 'remindBefore'
+  'id', 'key', 'title', 'detail', 'start', 'end', 'days', 'optional', 'category', 'objectives', 'before', 'after', 'askRemark', 'startDate', 'endDate', 'repeatCount', 'remindBefore', 'remind'
 ]);
 
 /** Categories offered in the editor. Existing blocks may use others. */
@@ -730,3 +742,20 @@ export const fmtDayDate = (/** @type {string} */ key) => {
   const [y, m, d] = key.split('-').map(Number);
   return new Date(y, m - 1, d, 12).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
 };
+
+/** Off until the owner sets them; 22:00 to 07:00 when first switched on. */
+export const DEFAULT_QUIET_HOURS = Object.freeze({ on: false, from: '22:00', to: '07:00' });
+
+/**
+ * Is a minute of the day (0–1439) inside quiet hours? The start is inside, the
+ * end is not. The same from and to means no quiet hours at all.
+ * @param {number} min
+ * @param {QuietHours | null | undefined} quiet
+ */
+export function inQuietHours(min, quiet) {
+  if (!quiet || !quiet.on) return false;
+  const from = toMin(quiet.from);
+  const to = toMin(quiet.to);
+  if (from === to) return false;
+  return from < to ? min >= from && min < to : min >= from || min < to;
+}

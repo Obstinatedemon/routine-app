@@ -39,6 +39,10 @@
       <template lwc:elseif={isTasks}>
         <app-task-lists schedule={schedule} now={now} onclose={handleBackToToday}></app-task-lists>
       </template>
+
+      <template lwc:elseif={isSettings}>
+        <app-settings onclose={handleBackToToday}></app-settings>
+      </template>
     </main>
 
     <template lwc:if={menuOpen}>
