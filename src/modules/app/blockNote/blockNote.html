@@ -1,0 +1,37 @@
+<template>
+  <div class="note">
+    <form lwc:if={editable} class="remark" onsubmit={handleRemarkSave}>
+      <label class="field">
+        <span>Remark</span>
+        <textarea name="remark" rows="2" maxlength={maxRemark} placeholder="How did it go?" aria-label={remarkLabel}
+          oninput={handleRemarkInput}>{remarkDraft}</textarea>
+      </label>
+      <button lwc:if={remarkDirty} type="submit" class="save">Save remark</button>
+    </form>
+    <p lwc:elseif={savedRemark} class="remark-text"><strong>Remark:</strong> {savedRemark}</p>
+
+    <ul lwc:if={hasFiles} class="files" aria-label="Photos and documents">
+      <template for:each={files} for:item="f">
+        <li key={f.id} class={f.cls}>
+          <button type="button" class="open" data-id={f.id} aria-label={f.openLabel} onclick={handleOpen}>
+            <img lwc:if={f.thumb} class="thumb" src={f.thumb} alt="">
+            <span lwc:else class="icon" aria-hidden="true">{f.icon}</span>
+            <span class="file-text">
+              <span class="file-name">{f.name}</span>
+              <span class="file-meta">{f.meta}</span>
+            </span>
+          </button>
+          <button lwc:if={editable} type="button" class="remove" data-id={f.id} aria-label={f.removeLabel} onclick={handleRemove}>×</button>
+        </li>
+      </template>
+    </ul>
+
+    <label lwc:if={editable} class="attach">
+      <span aria-hidden="true">📎</span>
+      <span>{attachLabel}</span>
+      <input type="file" class="sr-only" accept={accept} multiple disabled={busy} onchange={handleFiles}>
+    </label>
+    <p lwc:if={editable} class="hint">Photos and documents stay on this phone.</p>
+    <p lwc:if={error} class="error" role="alert">{error}</p>
+  </div>
+</template>

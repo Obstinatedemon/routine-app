@@ -64,7 +64,9 @@
 
 /**
  * A block marked done or skipped on a date, with an optional remark (FR-34).
- * @typedef {Base & { date: string, blockKey: string, status: 'done' | 'skipped', at: number, remark?: string }} BlockLog
+ * A done block may carry a remark and references to photos and documents kept on the phone (RT-82, data/files).
+ * @typedef {{ id: string, name: string, type: string, size: number, addedAt: number }} AttachmentRef
+ * @typedef {Base & { date: string, blockKey: string, status: 'done' | 'skipped', at: number, remark?: string, attachments?: AttachmentRef[] }} BlockLog
  */
 
 /** @typedef {'block' | 'day' | 'month' | 'year' | 'global'} ItemScope */

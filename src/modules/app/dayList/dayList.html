@@ -52,7 +52,7 @@
             <button type="button" class="act edit" tabindex={r.actTab} data-key={r.key} onclick={handleEdit}>Edit</button>
           </div>
           <div class={r.cls} style={r.style} data-key={r.key}
-            onpointerdown={handleDown} onpointermove={handleMove} onpointerup={handleUp} onpointercancel={handleUp}>
+            onpointerdown={handleDown} onpointermove={handleMove} onpointerup={handleUp} onpointercancel={handleCancel}>
             <span class="text">
               <span class="title">{r.title}<span class="sr-only">{r.srStatus}</span></span>
               <span class="meta">{r.meta}</span>
@@ -60,17 +60,17 @@
             </span>
             <span lwc:if={r.chip} class="chip" aria-hidden="true">{r.chip}</span>
             <button lwc:if={r.canPick} type="button" class="swap-here" aria-label={r.swapHereLabel} data-key={r.key} onclick={handleSwapHere}>Swap here</button>
+            <button lwc:if={r.canExpand} type="button" class="expand" aria-expanded={r.tasksOpen} aria-label={r.expandLabel}
+              data-key={r.key} onclick={handleTasksToggle}>
+              <span class={r.chevronCls} aria-hidden="true">⌄</span>
+            </button>
             <button lwc:if={r.editable} type="button" class="more" aria-label={r.moreLabel} aria-expanded={r.open} data-key={r.key} onclick={handleMore}>
               <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg>
             </button>
           </div>
           </div>
-          <div lwc:if={r.hasTasks} class="block-tasks">
-            <button type="button" class="tasks-toggle" aria-expanded={r.tasksOpen} data-key={r.key} onclick={handleTasksToggle}>
-              <span>{r.tasksLabel}</span>
-              <span class={r.chevronCls} aria-hidden="true">⌄</span>
-            </button>
-            <div lwc:if={r.showTasks} class="tasks-panel">
+          <div lwc:if={r.showTasks} class="block-tasks">
+            <div class="tasks-panel">
               <ul class="block-task-list" aria-label={r.tasksListLabel}>
                 <template for:each={r.tasks} for:item="t">
                   <li key={t.id} class={t.cls}>
@@ -89,6 +89,9 @@
                 <input type="text" name="text" placeholder="Add a task for today" aria-label={r.addTaskLabel} autocomplete="off">
                 <button type="submit">Add</button>
               </form>
+              <button lwc:if={r.canMarkDone} type="button" class="mark-done" data-key={r.key} onclick={handleMarkDone}>Mark done</button>
+              <app-block-note lwc:if={r.showNote} log={r.log} editable={r.editable} label={r.title} data-key={r.key}
+                onsave={handleNoteSave}></app-block-note>
             </div>
           </div>
         </li>

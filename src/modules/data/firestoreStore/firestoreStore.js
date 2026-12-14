@@ -61,6 +61,9 @@ export function createFirestoreStore(db, uid, { onError = defaultOnError } = {})
       if (status === null) return this.remove('blockLogs', id);
       upsert('blockLogs', { id, deleted: false, date, blockKey, status, at: Date.now(), ...(remark ? { remark } : {}) });
     },
+    async saveBlockLog(log) {
+      upsert('blockLogs', log);
+    },
     async listBlockLogs(from, to) {
       const q = query(col('blockLogs'), where('date', '>=', from), where('date', '<=', to));
       return live(await getDocs(q));

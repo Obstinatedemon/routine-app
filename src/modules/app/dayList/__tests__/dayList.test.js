@@ -424,7 +424,7 @@ describe('app-day-list: edit blocks and their tasks in the list (RT-81)', () => 
     return el;
   }
   const tasksOf = (el, title) => rowFor(el, title).querySelector('.block-tasks');
-  const openTasks = async (el, title) => click(tasksOf(el, title).querySelector('.tasks-toggle'));
+  const openTasks = async (el, title) => click(rowFor(el, title).querySelector('.expand'));
   const taskTexts = (el, title) => [...tasksOf(el, title).querySelectorAll('.task-text')].map((t) => t.textContent);
 
   it('Edit in a row opens the block form for today; Add opens an empty one', async () => {
@@ -445,18 +445,69 @@ describe('app-day-list: edit blocks and their tasks in the list (RT-81)', () => 
     await getStore().saveItem(item('i1', gymKey, 'Foam roll', true));
     await getStore().saveItem(item('i2', lunchKey, 'Pack salad'));
     const el = await mountWith();
-    const toggle = tasksOf(el, 'Gym').querySelector('.tasks-toggle');
-    expect(toggle.getAttribute('aria-expanded')).toBe('false');
-    expect(toggle.textContent).toContain('Tasks · 1 of 3 done');
-    expect(tasksOf(el, 'Gym').querySelector('.tasks-panel')).toBeNull();
+    const expand = () => rowFor(el, 'Gym').querySelector('.expand');
+    expect(expand().getAttribute('aria-expanded')).toBe('false');
+    expect(expand().getAttribute('aria-label')).toBe('Tasks and notes for Gym');
+    expect(rowFor(el, 'Gym').querySelector('.meta').textContent).toContain('· 1 of 3 tasks');
+    expect(tasksOf(el, 'Gym')).toBeNull();
     await openTasks(el, 'Gym');
-    expect(tasksOf(el, 'Gym').querySelector('.tasks-toggle').getAttribute('aria-expanded')).toBe('true');
+    expect(expand().getAttribute('aria-expanded')).toBe('true');
     expect(taskTexts(el, 'Gym')).toEqual(['Warm-up', 'Stretching', 'Foam roll']);
     const removes = [...tasksOf(el, 'Gym').querySelectorAll('.task-remove')];
     expect(removes.map((r) => r.getAttribute('aria-label'))).toEqual(['Remove Foam roll']); // only today's can go
     expect(tasksOf(el, 'Gym').querySelector('input.round').checked).toBe(false);
     await openTasks(el, 'Gym');
-    expect(tasksOf(el, 'Gym').querySelector('.tasks-panel')).toBeNull();
+    expect(tasksOf(el, 'Gym')).toBeNull();
+  });
+
+  it('a tap on the row opens its tasks; a tap on its buttons or after a swipe does not', async () => {
+    const el = await mountWith();
+    const row = () => rowFor(el, 'Gym').querySelector('.row');
+    const tap = async (target, x2 = 100) => {
+      const down = new CustomEvent('pointerdown', { bubbles: true });
+      down.clientX = 100;
+      target.dispatchEvent(down);
+      const move = new CustomEvent('pointermove', { bubbles: true });
+      move.clientX = x2;
+      row().dispatchEvent(move);
+      row().dispatchEvent(new CustomEvent('pointerup'));
+      await flush();
+    };
+    await tap(rowFor(el, 'Gym').querySelector('.title'));
+    expect(tasksOf(el, 'Gym')).not.toBeNull();
+    await tap(row());
+    expect(tasksOf(el, 'Gym')).toBeNull();
+    await tap(rowFor(el, 'Gym').querySelector('.more'));
+    expect(tasksOf(el, 'Gym')).toBeNull();
+    await tap(row(), -100); // a swipe opens the actions instead
+    expect(tasksOf(el, 'Gym')).toBeNull();
+    expect(rowFor(el, 'Gym').querySelector('.actions').classList.contains('hidden')).toBe(false);
+    await tap(row()); // a tap on an open row leaves it open
+    expect(tasksOf(el, 'Gym')).toBeNull();
+    expect(rowFor(el, 'Gym').querySelector('.actions').classList.contains('hidden')).toBe(false);
+    await tap(rowFor(el, 'Lunch').querySelector('.row')); // a tap on another row closes them
+    expect(rowFor(el, 'Gym').querySelector('.actions').classList.contains('hidden')).toBe(true);
+    expect(tasksOf(el, 'Lunch')).toBeNull();
+  });
+
+  it('scrolling over a row does not open it, nor does the browser taking the gesture over', async () => {
+    const el = await mountWith();
+    const row = () => rowFor(el, 'Gym').querySelector('.row');
+    const send = (type, x, y) => { const e = new CustomEvent(type); e.clientX = x; e.clientY = y; row().dispatchEvent(e); };
+    send('pointerdown', 100, 300);
+    send('pointermove', 104, 200); // up the screen, a little sideways
+    send('pointermove', 60, 150);
+    await flush();
+    expect(row().style.transform).toBe('translateX(0px)'); // the row doesn't slide while scrolling
+    send('pointerup', 60, 150);
+    await flush();
+    expect(tasksOf(el, 'Gym')).toBeNull();
+    expect(row().style.transform).toBe('translateX(0px)');
+    send('pointerdown', 100, 300);
+    send('pointercancel', 100, 300);
+    send('pointerup', 100, 300); // nothing is in progress any more
+    await flush();
+    expect(tasksOf(el, 'Gym')).toBeNull();
   });
 
   it('ticks a timetable task for today, and a today-only task on itself', async () => {
@@ -469,7 +520,7 @@ describe('app-day-list: edit blocks and their tasks in the list (RT-81)', () => 
     await click(boxes()[2]);
     expect((await getStore().listBlockItems('2026-12-14'))[0].done).toBe(true);
     expect((await getStore().listBlockChecks('2026-12-14'))[0].checked).toEqual(['o2']);
-    expect(tasksOf(el, 'Gym').querySelector('.tasks-toggle').textContent).toContain('2 of 3 done');
+    expect(rowFor(el, 'Gym').querySelector('.meta').textContent).toContain('· 2 of 3 tasks');
   });
 
   it('adds and removes a task for today only; the timetable stays the same', async () => {
@@ -505,11 +556,106 @@ describe('app-day-list: edit blocks and their tasks in the list (RT-81)', () => 
     document.body.appendChild(el);
     await flush();
     await flush();
-    expect(tasksOf(el, 'Lunch')).toBeNull(); // nothing to show
+    expect(rowFor(el, 'Lunch').querySelector('.expand')).toBeNull(); // nothing to show
     await openTasks(el, 'Gym');
     expect(taskTexts(el, 'Gym')).toEqual(['Warm-up', 'Stretching', 'Foam roll']);
     expect([...tasksOf(el, 'Gym').querySelectorAll('input')].every((i) => i.disabled)).toBe(true);
     expect(tasksOf(el, 'Gym').querySelector('.task-add')).toBeNull();
     expect(tasksOf(el, 'Gym').querySelector('.task-remove')).toBeNull();
+  });
+});
+
+describe('app-day-list: remarks and files on done blocks (RT-82)', () => {
+  beforeEach(() => { localStorage.clear(); forgetStreakCache(getStore()); });
+  const click = async (node) => { node.click(); await flush(); };
+  const panel = (el, title) => rowFor(el, title).querySelector('.block-tasks');
+  const open = async (el, title) => click(rowFor(el, title).querySelector('.expand'));
+  const note = (el, title) => panel(el, title).querySelector('app-block-note');
+  const lunchKey = schedule.blocks.find((b) => b.title === 'Lunch').key;
+  const gymKey = schedule.blocks.find((b) => b.title === 'Gym').key;
+  const file = { id: 'f1', name: 'form.png', type: 'image/png', size: 2048, addedAt: 1 };
+
+  it('marks a pending block done from its details, with Undo, then offers a remark and files', async () => {
+    const el = await mount();
+    await open(el, 'Lunch');
+    expect(note(el, 'Lunch')).toBeNull();
+    await click(panel(el, 'Lunch').querySelector('.mark-done'));
+    expect($(el, '.banner').textContent).toContain('Lunch marked done.');
+    expect((await getStore().listBlockLogs('2026-12-14', '2026-12-14'))[0]).toMatchObject({ blockKey: lunchKey, status: 'done' });
+    await flush();
+    expect(panel(el, 'Lunch').querySelector('.mark-done')).toBeNull();
+    expect(note(el, 'Lunch').editable).toBe(true);
+    expect(note(el, 'Lunch').label).toBe('Lunch');
+    await click($(el, '.banner .bar-btn'));
+    expect(await getStore().listBlockLogs('2026-12-14', '2026-12-14')).toEqual([]);
+  });
+
+  it('saves the remark and file references on the mark, keeping its status', async () => {
+    await getStore().setBlockStatus('2026-12-14', gymKey, 'done');
+    const el = await mount();
+    await open(el, 'Gym');
+    expect(panel(el, 'Gym').querySelector('.mark-done')).toBeNull();
+    note(el, 'Gym').dispatchEvent(new CustomEvent('save', { detail: { remark: 'New PR', attachments: [file] } }));
+    await flush();
+    const [saved] = await getStore().listBlockLogs('2026-12-14', '2026-12-14');
+    expect(saved).toMatchObject({ blockKey: gymKey, status: 'done', remark: 'New PR', attachments: [file] });
+    expect(note(el, 'Gym').log.attachments).toEqual([file]);
+    expect(rowFor(el, 'Gym').querySelector('.meta').textContent).toContain('· 1 file');
+    expect(rowFor(el, 'Gym').querySelector('.remark').textContent).toBe('Remark: New PR');
+    note(el, 'Gym').dispatchEvent(new CustomEvent('save', { detail: { remark: '', attachments: [] } }));
+    await flush();
+    const [cleared] = await getStore().listBlockLogs('2026-12-14', '2026-12-14');
+    expect(cleared.remark).toBeUndefined();
+    expect(cleared.attachments).toEqual([]);
+    expect(rowFor(el, 'Gym').querySelector('.remark')).toBeNull();
+  });
+
+  it('a skipped block has no Mark done and no remark', async () => {
+    await getStore().setBlockStatus('2026-12-14', lunchKey, 'skipped');
+    const el = await mount();
+    await open(el, 'Lunch');
+    expect(panel(el, 'Lunch').querySelector('.mark-done')).toBeNull();
+    expect(note(el, 'Lunch')).toBeNull();
+  });
+
+  it('a past day shows a done block’s remark and files read-only', async () => {
+    await getStore().saveSchedule(schedule);
+    await getStore().setBlockStatus('2026-12-14', gymKey, 'done');
+    await getStore().setBlockStatus('2026-12-14', lunchKey, 'done');
+    const [gymLog] = (await getStore().listBlockLogs('2026-12-14', '2026-12-14')).filter((l) => l.blockKey === gymKey);
+    await getStore().saveBlockLog({ ...gymLog, remark: 'Great', attachments: [file] });
+    const el = createElement('app-day-list', { is: DayList });
+    el.date = '2026-12-14';
+    el.now = new Date(2026, 11, 15, 9, 0);
+    document.body.appendChild(el);
+    await flush();
+    await flush();
+    expect(rowFor(el, 'Lunch').querySelector('.expand')).toBeNull(); // done, but nothing to show
+    await open(el, 'Gym');
+    expect(note(el, 'Gym').editable).toBe(false);
+    expect(note(el, 'Gym').log.remark).toBe('Great');
+    expect(panel(el, 'Gym').querySelector('.mark-done')).toBeNull();
+  });
+});
+
+describe('app-day-list: no empty note on a past day (RT-82)', () => {
+  it('a done block with tasks but no remark or files shows its tasks only', async () => {
+    localStorage.clear();
+    const gymKey = schedule.blocks.find((b) => b.title === 'Gym').key;
+    await getStore().saveSchedule(schedule);
+    await getStore().setBlockStatus('2026-12-14', gymKey, 'done');
+    await getStore().saveItem({ id: 'i1', updatedAt: 1, deleted: false, kind: 'task', done: true, scope: 'block',
+      scopeKey: `2026-12-14|${gymKey}`, date: '2026-12-14', blockKey: gymKey, category: 'gym', text: 'Foam roll' });
+    const el = createElement('app-day-list', { is: DayList });
+    el.date = '2026-12-14';
+    el.now = new Date(2026, 11, 15, 9, 0);
+    document.body.appendChild(el);
+    await flush();
+    await flush();
+    rowFor(el, 'Gym').querySelector('.expand').click();
+    await flush();
+    const panel = rowFor(el, 'Gym').querySelector('.block-tasks');
+    expect(panel.querySelector('.task-text').textContent).toBe('Foam roll');
+    expect(panel.querySelector('app-block-note')).toBeNull();
   });
 });

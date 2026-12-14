@@ -10,6 +10,8 @@ android {
 dependencies {
     implementation project(':capacitor-firebase-authentication')
     implementation project(':capacitor-app')
+    implementation project(':capacitor-file-viewer')
+    implementation project(':capacitor-filesystem')
     implementation project(':capacitor-local-notifications')
 
 }

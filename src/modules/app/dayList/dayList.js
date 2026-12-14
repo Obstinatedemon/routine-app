@@ -2,7 +2,7 @@ import { LightningElement, api } from 'lwc';
 import { getStore } from 'data/store';
 import {
   addToPlan, blocksForDate, categoryInfo, dateKey, dayOf, daySeconds, editInPlan, isAddedInPlan, moveInPlan, newTask,
-  removeFromPlan, todayKey, fmtClock, fmtMinutes, objectiveSummary, swapInPlan
+  removeFromPlan, todayKey, fmtClock, fmtMinutes, swapInPlan
 } from 'data/model';
 
 /** The form is adding a block rather than changing one (RT-79). */
@@ -45,6 +45,8 @@ export default class DayList extends LightningElement {
   statusByKey = {};
   checksByKey = {};
   remarkByKey = {};
+  /** Today's marks in full, with remarks and files (RT-82). */
+  logByKey = {};
   /** Block key -> times done in a row (RT-15). */
   streakByKey = {};
   loadedFor = '';
@@ -136,6 +138,7 @@ export default class DayList extends LightningElement {
     this.plan = plans[0] || null;
     this.statusByKey = Object.fromEntries(logs.map((l) => [l.blockKey, l.status]));
     this.remarkByKey = Object.fromEntries(logs.filter((l) => l.remark).map((l) => [l.blockKey, l.remark]));
+    this.logByKey = Object.fromEntries(logs.map((l) => [l.blockKey, l]));
     this.checksByKey = Object.fromEntries(checks.map((c) => [c.blockKey, c.checked]));
     this.refreshStreaks();
     this.loadItems();
@@ -300,6 +303,31 @@ export default class DayList extends LightningElement {
     await this.run(() => getStore().remove('items', id));
   }
 
+  // ---- Remarks, photos and documents on a done block (RT-82) ----
+
+  /** Marks a block done from its details, with Undo; then a remark and files can be added. */
+  async handleMarkDone(event) {
+    const key = event.currentTarget.dataset.key;
+    const date = dateKey(this.day);
+    this.statusByKey = { ...this.statusByKey, [key]: 'done' };
+    this.announce(`${this.titleOf(key)} marked done.`, () => getStore().setBlockStatus(date, key, null));
+    await this.run(() => getStore().setBlockStatus(date, key, 'done'));
+  }
+
+  /** Saves the remark and file references on the block's mark. */
+  async handleNoteSave(event) {
+    const key = event.currentTarget.dataset.key;
+    const log = this.logByKey[key];
+    if (!log) return;
+    const { remark, attachments } = event.detail;
+    const next = { ...log, remark, attachments, updatedAt: Date.now() };
+    if (!remark) delete next.remark;
+    this.logByKey = { ...this.logByKey, [key]: next };
+    const { [key]: _old, ...rest } = this.remarkByKey;
+    this.remarkByKey = remark ? { ...rest, [key]: remark } : rest;
+    await this.run(() => getStore().saveBlockLog(next));
+  }
+
   /** Edit from a row's actions opens the same form as the calendar. */
   handleEdit(event) {
     this.formKey = event.currentTarget.dataset.key;
@@ -370,12 +398,16 @@ export default class DayList extends LightningElement {
         const tasks = this.tasksOf(b);
         const tasksOpen = Boolean(this.tasksOpen[b.key]);
         const doneCount = tasks.filter((t) => t.done).length;
+        const log = status === 'done' ? this.logByKey[b.key] || null : null;
+        const files = (log && log.attachments) || [];
+        const hasNote = Boolean(log && (log.remark || files.length));
+        const fileText = files.length ? `${files.length} ${files.length === 1 ? 'file' : 'files'}` : '';
         return {
           id: b.id || b.key,
           time: fmtClock(b.startMin),
           title: b.title,
           meta: [b.range, length > 0 ? fmtMinutes(length) : '', label, b.optional ? 'optional' : '',
-            objectiveSummary(b.objectives, this.checksByKey[b.key] || []), inARowText(this.streakByKey[b.key])]
+            tasks.length ? `${doneCount} of ${tasks.length} tasks` : '', fileText, inARowText(this.streakByKey[b.key])]
             .filter(Boolean).join(' · '),
           remark: this.remarkByKey[b.key] ? `Remark: ${this.remarkByKey[b.key]}` : '',
           chip,
@@ -392,10 +424,13 @@ export default class DayList extends LightningElement {
           canPick: Boolean(this.pickKey) && this.pickKey !== b.key && status !== 'skipped',
           swapHereLabel: `Swap here: ${b.title}`,
           tasks,
-          hasTasks: tasks.length > 0 || this.editable,
+          canExpand: tasks.length > 0 || this.editable || hasNote,
+          expandLabel: `Tasks and notes for ${b.title}`,
+          log,
+          showNote: Boolean(log) && (this.editable || hasNote),
+          canMarkDone: this.editable && !status,
           showTasks: tasksOpen,
           tasksOpen: String(tasksOpen),
-          tasksLabel: tasks.length ? `Tasks · ${doneCount} of ${tasks.length} done` : 'Tasks',
           tasksListLabel: `Tasks for ${b.title}`,
           chevronCls: tasksOpen ? 'chevron open' : 'chevron',
           readOnly: !this.editable,
@@ -501,17 +536,27 @@ export default class DayList extends LightningElement {
   handleDown(event) {
     if (!this.editable || this.pickKey) return;
     const key = event.currentTarget.dataset.key;
-    this.drag = { key, x0: event.clientX, base: this.openKey === key ? -OPEN_PX : 0, moved: false };
+    const onButton = Boolean(event.target && event.target.closest && event.target.closest('button'));
+    this.drag = { key, x0: event.clientX, y0: event.clientY, base: this.openKey === key ? -OPEN_PX : 0, moved: false, scrolled: false, onButton };
   }
 
   handleMove(event) {
     const d = this.drag;
     if (!d) return;
     const dx = event.clientX - d.x0;
-    if (Math.abs(dx) > 6) d.moved = true;
+    // A finger that travels up or down is scrolling the list, not tapping the row.
+    if (Math.abs((event.clientY || 0) - (d.y0 || 0)) > 6 && !d.moved) d.scrolled = true;
+    if (Math.abs(dx) > 6 && !d.scrolled) d.moved = true;
     if (!d.moved) return;
     this.dragKey = d.key;
     this.dragOff = Math.max(-OPEN_PX, Math.min(0, d.base + dx));
+  }
+
+  /** The browser took the gesture over (a scroll): the row springs back and nothing opens. */
+  handleCancel() {
+    this.drag = null;
+    this.dragKey = '';
+    this.dragOff = 0;
   }
 
   handleUp() {
@@ -519,7 +564,8 @@ export default class DayList extends LightningElement {
     this.drag = null;
     if (!d) return;
     if (d.moved) this.openKey = this.dragOff < -OPEN_PX / 2 ? d.key : '';
-    else if (this.openKey && this.openKey !== d.key) this.openKey = '';
+    else if (this.openKey) this.openKey = this.openKey === d.key ? d.key : '';
+    else if (!d.onButton && !d.scrolled) this.tasksOpen = { ...this.tasksOpen, [d.key]: !this.tasksOpen[d.key] };
     this.dragKey = '';
     this.dragOff = 0;
   }
