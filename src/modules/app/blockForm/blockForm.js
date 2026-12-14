@@ -1,6 +1,7 @@
 import { LightningElement, api } from 'lwc';
 import {
-  CATEGORIES, WEEK, categoryInfo, findOverlaps, validateBlock, toTimeInput, fromTimeInput
+  CATEGORIES, WEEK, categoryInfo, findOverlaps, validateBlock, toTimeInput, fromTimeInput,
+  resolveRepeat, repeatMode
 } from 'data/model';
 
 /**
@@ -25,7 +26,8 @@ export default class BlockForm extends LightningElement {
   set block(value) {
     this._block = value || {};
     this.draft = { ...this._block, days: [...(this._block.days || [])], objectives: [...(this._block.objectives || [])],
-      before: [...(this._block.before || [])], after: [...(this._block.after || [])] };
+      before: [...(this._block.before || [])], after: [...(this._block.after || [])],
+      endMode: repeatMode(this._block), repeatCount: this._block.repeatCount || '' };
     this.errors = {};
     this.confirmDelete = false;
   }
@@ -43,6 +45,28 @@ export default class BlockForm extends LightningElement {
     const out = {};
     for (const k of ['title', 'start', 'end', 'days', 'category']) out[k] = this.errors[k] ? 'true' : null;
     return out;
+  }
+
+  /** The repeat choice, checked and turned into block fields. */
+  get repeat() {
+    return resolveRepeat({ ...this.draft, mode: this.draft.endMode });
+  }
+
+  get repeatStatusCls() {
+    // Red as soon as the choice can't be saved, as on the design.
+    return this.repeat.invalid ? 'repeat-status invalid' : 'repeat-status';
+  }
+
+  get endOptions() {
+    const opt = (mode) => ({ on: this.draft.endMode === mode, off: this.draft.endMode !== mode,
+      cls: this.draft.endMode === mode ? 'end-opt on' : 'end-opt' });
+    return { date: opt('date'), count: opt('count'), never: opt('never') };
+  }
+
+  /** The block as it would be saved, repeat fields resolved. */
+  get candidate() {
+    const { endMode, startDate, endDate, repeatCount, ...rest } = this.draft;
+    return { ...rest, ...this.repeat.fields };
   }
 
   get blockName() {
@@ -91,7 +115,7 @@ export default class BlockForm extends LightningElement {
   get overlaps() {
     if (validateBlock(this.draft).start) return [];
     const short = (d) => WEEK.find((w) => w.day === d).short;
-    return findOverlaps(this.blocks || [], this.draft).map((o) => ({
+    return findOverlaps(this.blocks || [], this.candidate).map((o) => ({
       ...o,
       text: `${o.title} (${o.range}) on ${o.days.map(short).join(', ')}`
     }));
@@ -141,9 +165,10 @@ export default class BlockForm extends LightningElement {
   handleSave(event) {
     event.preventDefault();
     const errors = validateBlock(this.draft);
+    if (this.repeat.invalid && !errors.days) errors.repeat = this.repeat.line1;
     this.errors = errors;
     if (Object.keys(errors).length) return;
-    const block = { ...this.draft, title: this.draft.title.trim(), optional: !!this.draft.optional };
+    const block = { ...this.candidate, title: this.draft.title.trim(), optional: !!this.draft.optional };
     if (!block.end) block.end = null;
     if (!block.detail || !block.detail.trim()) delete block.detail;
     for (const k of ['objectives', 'before', 'after']) if (!block[k].length) delete block[k];

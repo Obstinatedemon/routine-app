@@ -1,6 +1,6 @@
 import { LightningElement, api } from 'lwc';
 import { getStore } from 'data/store';
-import { WEEK, blocksForDay, editedVersion, upsertBlock, removeBlock } from 'data/model';
+import { WEEK, blocksForDay, dateRangeLabel, editedVersion, upsertBlock, removeBlock } from 'data/model';
 
 /**
  * The timetable editor: pick a weekday, see its blocks in time order, and add,
@@ -34,7 +34,8 @@ export default class Timetable extends LightningElement {
     if (!this.schedule) return [];
     return blocksForDay(this.schedule.blocks, this.selectedDay).map((b) => ({
       ...b,
-      meta: [b.range, b.category, b.optional ? 'optional' : null].filter(Boolean).join(' · ')
+      meta: [b.range, b.category, b.optional ? 'optional' : null, dateRangeLabel(b, this.today)]
+        .filter(Boolean).join(' · ')
     }));
   }
 
@@ -55,7 +56,7 @@ export default class Timetable extends LightningElement {
     this.message = '';
     this.editing = {
       title: '', start: '', end: null, days: [this.selectedDay],
-      category: 'routine', optional: false, detail: ''
+      category: 'routine', optional: false, detail: '', startDate: this.today
     };
   }
 

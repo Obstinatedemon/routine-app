@@ -110,3 +110,30 @@ describe('app-timetable', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('repeat dates', () => {
+  const metaOf = (el, title) => [...el.shadowRoot.querySelectorAll('.item')]
+    .find((i) => i.querySelector('.title').textContent === title).querySelector('.meta').textContent;
+
+  it('labels blocks that end, start later or have ended, and still lists them', async () => {
+    const blocks = schedule.blocks.map((b) => (b.key === 'gym' ? { ...b, endDate: '2027-03-31' }
+      : b.key === 'lunch' ? { ...b, startDate: '2027-01-01' }
+      : b.key === 'dinner' ? { ...b, endDate: '2026-12-01' } : b));
+    const el = createElement('app-timetable', { is: Timetable });
+    el.schedule = { ...schedule, blocks };
+    el.today = '2026-12-14';
+    document.body.appendChild(el);
+    await flush();
+    expect(metaOf(el, 'Gym')).toMatch(/· Until 31 Mar$/);
+    expect(metaOf(el, 'Lunch')).toMatch(/· From 1 Jan$/);
+    expect(metaOf(el, 'Dinner')).toMatch(/· Ended 1 Dec$/);
+    expect(metaOf(el, 'Breakfast')).not.toMatch(/Until|From|Ended/);
+  });
+
+  it('starts a new block today', async () => {
+    const el = mount();
+    $(el, '.add').click();
+    await flush();
+    expect($(el, 'app-block-form').block.startDate).toBe('2026-12-14');
+  });
+});

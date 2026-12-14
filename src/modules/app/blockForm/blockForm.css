@@ -13,7 +13,7 @@ h3 { margin: 4px 0 0; font-size: 18px; }
 .field { display: grid; gap: 6px; margin: 0; padding: 0; border: 0; min-width: 0; }
 .field > span, legend { font-size: 14px; color: var(--muted); padding: 0; }
 legend { margin-bottom: 6px; }
-input[type='text'], input[type='time'] {
+input[type='text'], input[type='time'], input[type='date'], input[type='number'] {
   min-height: 44px; width: 100%; padding: 8px 12px;
   border: 1px solid var(--line); border-radius: 12px;
   background: var(--bg); color: var(--ink); font: 16px var(--font);
@@ -21,6 +21,26 @@ input[type='text'], input[type='time'] {
 [aria-invalid='true'] { border-color: var(--danger); }
 .times { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .hint { margin: -6px 0 0; font-size: 13px; line-height: 1.4; color: var(--muted); }
+
+/* Repeat: Ends on a date, after N times, or never (BlockRepeat). */
+.ends { display: grid; gap: 8px; }
+.end-opt {
+  display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 6px 12px;
+  border: 1px solid var(--line); border-radius: 14px; background: var(--bg); font-weight: 600;
+}
+.end-opt.on { border: 2px solid var(--accent); padding: 5px 11px; }
+.end-pick { display: flex; align-items: center; gap: 10px; flex-grow: 1; min-height: 44px; cursor: pointer; }
+.end-opt input[type='radio'] { width: 20px; height: 20px; margin: 0; flex-shrink: 0; accent-color: var(--accent); }
+.end-opt input[type='date'] { width: 170px; flex-shrink: 0; }
+.end-opt input[type='number'] { width: 80px; flex-shrink: 0; }
+.end-opt input:disabled { opacity: 0.5; }
+.unit { width: 48px; font-weight: 400; }
+.repeat-status {
+  display: grid; gap: 2px; padding: 10px 12px; border: 2px solid var(--line); border-radius: 12px; background: var(--bg);
+}
+.repeat-status strong { font-size: 16px; }
+.repeat-status span { font-size: 14px; color: var(--muted); }
+.repeat-status.invalid { border-color: var(--danger); }
 
 /* Category chips: real radio buttons, drawn as pills with a coloured dot. */
 .cats { display: flex; flex-wrap: wrap; gap: 8px; }

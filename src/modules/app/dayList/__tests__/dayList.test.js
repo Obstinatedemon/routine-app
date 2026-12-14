@@ -122,3 +122,17 @@ describe('remarks', () => {
     expect(rowFor(el, 'Lunch').querySelector('.remark')).toBeNull();
   });
 });
+
+describe('repeat dates', () => {
+  it('lists only blocks whose dates include the day', async () => {
+    const el = createElement('app-day-list', { is: DayList });
+    el.schedule = { ...schedule, blocks: schedule.blocks.map((b) => (b.key === 'gym' ? { ...b, startDate: '2026-12-15' } : b)) };
+    el.now = monday930;
+    document.body.appendChild(el);
+    await flush();
+    expect(rowFor(el, 'Gym')).toBeUndefined();
+    el.now = new Date(2026, 11, 15, 9, 30);
+    await flush();
+    expect(rowFor(el, 'Gym')).toBeDefined();
+  });
+});
