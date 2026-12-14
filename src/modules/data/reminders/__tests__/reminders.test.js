@@ -1,11 +1,19 @@
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import {
-  planReminders, reminderId, syncReminders, reminderState, enableReminders, allowExactReminders, onReminderTap, PLAN_DAYS
+  planReminders, reminderId, syncReminders, reminderState, enableReminders, allowExactReminders, allowFullScreenAlarms,
+  onReminderTap, PLAN_DAYS
 } from 'data/reminders';
 import { createLocalStore } from 'data/store';
 
-jest.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: jest.fn(() => true) } }));
+jest.mock('@capacitor/core', () => {
+  const alarms = {
+    schedule: jest.fn(() => Promise.resolve()),
+    checkFullScreen: jest.fn(() => Promise.resolve({ fullScreen: 'granted' })),
+    openFullScreenSettings: jest.fn(() => Promise.resolve())
+  };
+  return { Capacitor: { isNativePlatform: jest.fn(() => true) }, registerPlugin: jest.fn(() => alarms) };
+});
 jest.mock('@capacitor/local-notifications', () => ({
   LocalNotifications: {
     checkPermissions: jest.fn(),
@@ -19,6 +27,9 @@ jest.mock('@capacitor/local-notifications', () => ({
     addListener: jest.fn()
   }
 }));
+
+// The BlockAlarms plugin object data/reminders got when it loaded.
+const mockAlarms = registerPlugin.mock.results[0].value;
 
 const gym = { id: 'g', key: 'gym', title: 'Gym', start: '08:30', end: '10:30', days: [1, 2, 3, 4, 5, 6], category: 'gym' };
 const run = { id: 'r', key: 'run', title: 'Run', start: '17:00', end: '18:00', days: [1], category: 'run', remindBefore: 60 };
@@ -58,6 +69,14 @@ describe('planReminders', () => {
     // 22:00 and 22:05 are quiet; 06:55 is quiet; 07:00 (the end) is not.
     expect(planReminders(v, now, { days: 2, quiet }).map((r) => r.title)).toEqual(['Wake starts now']);
     expect(planReminders(v, now, { days: 2, quiet: { ...quiet, on: false } })).toHaveLength(4);
+  });
+
+  it('rings an alarm at the start instead of notifications, even in quiet hours', () => {
+    const wake = { id: 'w', key: 'wake', title: 'Wake up', start: '06:00', end: '06:15', days: [2], category: 'sleep', alarm: true, remindBefore: 10 };
+    const quiet = { on: true, from: '22:00', to: '07:00' };
+    const plan = planReminders([version('v', '2026-12-01', [wake])], now, { days: 2, quiet });
+    expect(plan).toEqual([expect.objectContaining({ at: at(2026, 11, 15, 6, 0), title: 'Wake up', alarm: true, blockKey: 'wake' })]);
+    expect(planReminders([version('v', '2026-12-01', [{ ...wake, remind: false }])], now, { days: 2 })).toEqual([]);
   });
 
   it('skips reminders already in the past', () => {
@@ -138,6 +157,22 @@ describe('syncReminders and permissions', () => {
     expect(await syncReminders(store, now)).toBe(6);
   });
 
+  it('hands alarms to the alarm plugin and the rest to notifications', async () => {
+    LocalNotifications.checkPermissions.mockResolvedValue({ display: 'granted' });
+    await store.saveSchedule(version('v', '2026-12-01', [gym, { ...run, alarm: true }]));
+    expect(await syncReminders(store, now)).toBe(13); // 12 gym notifications + 1 Run alarm (Mondays)
+    expect(LocalNotifications.schedule.mock.calls[0][0].notifications).toHaveLength(12);
+    expect(mockAlarms.schedule).toHaveBeenCalledWith({
+      alarms: [{ id: expect.any(Number), at: at(2026, 11, 14, 17, 0), title: 'Run', body: '5:00 PM–6:00 PM · Running' }]
+    });
+  });
+
+  it('still tells the alarm plugin when no alarms are left, so it takes old ones back', async () => {
+    LocalNotifications.checkPermissions.mockResolvedValue({ display: 'granted' });
+    await syncReminders(store, now);
+    expect(mockAlarms.schedule).toHaveBeenCalledWith({ alarms: [] });
+  });
+
   it('never schedules, and so never prompts, before the user turned reminders on', async () => {
     LocalNotifications.checkPermissions.mockResolvedValue({ display: 'prompt' });
     expect(await syncReminders(store, now)).toBe(0);
@@ -153,6 +188,20 @@ describe('syncReminders and permissions', () => {
     const stop = onReminderTap(() => {});
     stop();
     expect(LocalNotifications.addListener).not.toHaveBeenCalled();
+  });
+
+  it('asks about full-screen alarms only once a block rings as an alarm', async () => {
+    LocalNotifications.checkPermissions.mockResolvedValue({ display: 'granted' });
+    LocalNotifications.checkExactNotificationSetting.mockResolvedValue({ exact_alarm: 'granted' });
+    mockAlarms.checkFullScreen.mockResolvedValue({ fullScreen: 'denied' });
+    expect(await reminderState(store)).toBe('on');
+    expect(mockAlarms.checkFullScreen).not.toHaveBeenCalled();
+    await store.saveSchedule(version('v', '2026-12-01', [{ ...gym, alarm: true }]));
+    expect(await reminderState(store)).toBe('fullscreen');
+    expect(await allowFullScreenAlarms(store)).toBe('fullscreen');
+    expect(mockAlarms.openFullScreenSettings).toHaveBeenCalledTimes(1);
+    mockAlarms.checkFullScreen.mockResolvedValue({ fullScreen: 'granted' });
+    expect(await reminderState(store)).toBe('on');
   });
 
   it('reports where permissions stand', async () => {

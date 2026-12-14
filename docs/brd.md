@@ -141,6 +141,7 @@ Forty-six requirements cover the core app, the web app, calendars and focus mode
 | FR-38 | A side menu reaches every main screen, and a notification history lists reminders, held notifications, meetings and AI messages by day (NavDrawer, Notifications) | Should | Every reminder that fired appears in the history with its time |
 | FR-39 | Settings: profile, reminders, extra clocks in other time zones, the day the week starts, and the time a day starts (Settings, ClockZones) | Could | Extra clocks show the right local time and Yesterday or Tomorrow; a day that starts at 4 AM keeps a 1 AM block on the previous day |
 | FR-46 | Export the whole timetable (blocks, details, objectives, before and after lists, repeat rules and version history) to a file, and import such a file after a preview, as a new version from a chosen date. FR-21 covers all data | Should | Export then import into a new account gives the same timetable; re-importing into the same account keeps block keys, so streaks carry on; an invalid file saves nothing |
+| FR-47 | A block can ring as an alarm when it starts instead of notifications: sound and vibration until dismissed or snoozed (5 minutes), full screen over the lock screen where Android allows it | Should | Rings on a locked phone with the app closed; Snooze rings again 5 minutes later; restored after a restart; done or skipped blocks never ring; quiet hours do not silence it |
 
 ### Web app and calendars
 

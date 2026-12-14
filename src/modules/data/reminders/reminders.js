@@ -3,17 +3,32 @@
 // starts, scheduled on the phone so they arrive with the app closed. Android
 // keeps them across restarts; the app plans 7 days ahead and plans again
 // whenever it opens, the timetable changes, a block is marked, or the day turns.
-import { Capacitor } from '@capacitor/core';
+// A block can instead ring as an alarm when it starts (RT-73), through the
+// app's own BlockAlarms plugin (android/.../alarms).
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { blocksForDate, blockLogId, categoryInfo, dateKey, inQuietHours } from 'data/model';
 
-/** How long before a block its first reminder comes, in minutes. 0 = only when it starts. */
+/**
+ * How long before a block its first reminder comes, in minutes. 0 = only when it
+ * starts. 'alarm' = no notification; it rings as an alarm when it starts.
+ */
 export const REMIND_OPTIONS = /** @type {const} */ ([
   { value: 5, label: '5 minutes before' },
   { value: 10, label: '10 minutes before' },
   { value: 60, label: '1 hour before' },
-  { value: 0, label: 'Only when it starts' }
+  { value: 0, label: 'Only when it starts' },
+  { value: 'alarm', label: 'Alarm when it starts' }
 ]);
+
+/**
+ * @type {{
+ *   schedule(o: { alarms: { id: number, at: number, title: string, body: string }[] }): Promise<void>,
+ *   checkFullScreen(): Promise<{ fullScreen: 'granted' | 'denied' }>,
+ *   openFullScreenSettings(): Promise<void>
+ * }}
+ */
+const BlockAlarms = registerPlugin('BlockAlarms');
 export const DEFAULT_REMIND_BEFORE = 5;
 
 /** Days ahead to schedule. About 300 reminders; Android allows about 500 per app. */
@@ -36,7 +51,8 @@ const leadText = (/** @type {number} */ min) =>
   min >= 60 && min % 60 === 0 ? `${min / 60} hour${min === 60 ? '' : 's'}` : `${min} minutes`;
 
 /**
- * @typedef {{ id: number, at: number, title: string, body: string, date: string, blockKey: string }} Reminder
+ * alarm: rings until dismissed instead of a notification.
+ * @typedef {{ id: number, at: number, title: string, body: string, date: string, blockKey: string, alarm?: boolean }} Reminder
  */
 
 /**
@@ -66,9 +82,16 @@ export function planReminders(versions, now, { days = PLAN_DAYS, marked = new Se
       const lead = typeof b.remindBefore === 'number' ? b.remindBefore : DEFAULT_REMIND_BEFORE;
       const add = (/** @type {string} */ kind, /** @type {number} */ at, /** @type {string} */ title) => {
         const t = new Date(at);
-        if (inQuietHours(t.getHours() * 60 + t.getMinutes(), quiet)) return;
-        if (at > now.getTime()) out.push({ id: reminderId(`${date}|${b.key}|${b.id}|${kind}`), at, title, body, date, blockKey: b.key });
+        // An alarm was asked for on purpose (a wake-up, say), so quiet hours don't silence it.
+        if (kind !== 'alarm' && inQuietHours(t.getHours() * 60 + t.getMinutes(), quiet)) return;
+        if (at <= now.getTime()) return;
+        const r = { id: reminderId(`${date}|${b.key}|${b.id}|${kind}`), at, title, body, date, blockKey: b.key };
+        out.push(kind === 'alarm' ? { ...r, alarm: true } : r);
       };
+      if (b.alarm) {
+        add('alarm', start, b.title);
+        continue;
+      }
       if (lead > 0) add('before', start - lead * 60000, `${b.title} in ${leadText(lead)}`);
       add('start', start, `${b.title} starts now`);
     }
@@ -81,28 +104,51 @@ export const remindersSupported = () => Capacitor.isNativePlatform();
 
 /**
  * Where reminders stand on this device.
- * @returns {Promise<'unsupported' | 'prompt' | 'denied' | 'inexact' | 'on'>}
+ * @param {import('data/store').Store} [store]  given, also checks full-screen alarms when a block uses one
+ * @returns {Promise<'unsupported' | 'prompt' | 'denied' | 'inexact' | 'fullscreen' | 'on'>}
  *   inexact: allowed, but Android may deliver them a few minutes late.
+ *   fullscreen: a block rings as an alarm, but it can't fill the lock screen.
  */
-export async function reminderState() {
+export async function reminderState(store) {
   if (!remindersSupported()) return 'unsupported';
   const { display } = await LocalNotifications.checkPermissions();
   if (display === 'denied') return 'denied';
   if (display !== 'granted') return 'prompt';
   const { exact_alarm: exact } = await LocalNotifications.checkExactNotificationSetting();
-  return exact === 'granted' ? 'on' : 'inexact';
+  if (exact !== 'granted') return 'inexact';
+  // Only asked about once a block rings as an alarm.
+  if (store && (await hasAlarms(store))) {
+    const { fullScreen } = await BlockAlarms.checkFullScreen();
+    if (fullScreen !== 'granted') return 'fullscreen';
+  }
+  return 'on';
 }
 
-/** Ask for notification permission. Only call this from a tap. */
-export async function enableReminders() {
+/** @param {import('data/store').Store} store */
+async function hasAlarms(store) {
+  return (await store.listSchedules()).some((v) => v.blocks.some((b) => b.alarm && b.remind !== false));
+}
+
+/**
+ * Open Android's "Full screen notifications" setting, so alarms fill the lock
+ * screen. They ring either way.
+ * @param {import('data/store').Store} [store]
+ */
+export async function allowFullScreenAlarms(store) {
+  await BlockAlarms.openFullScreenSettings();
+  return reminderState(store);
+}
+
+/** Ask for notification permission. Only call this from a tap. @param {import('data/store').Store} [store] */
+export async function enableReminders(store) {
   await LocalNotifications.requestPermissions();
-  return reminderState();
+  return reminderState(store);
 }
 
-/** Open Android's "Alarms & reminders" setting, so reminders arrive on the minute. */
-export async function allowExactReminders() {
+/** Open Android's "Alarms & reminders" setting, so reminders arrive on the minute. @param {import('data/store').Store} [store] */
+export async function allowExactReminders(store) {
   await LocalNotifications.changeExactNotificationSetting();
-  return reminderState();
+  return reminderState(store);
 }
 
 let channelReady = false;
@@ -112,7 +158,7 @@ let channelReady = false;
  * before the user turned reminders on, so it never prompts by itself.
  * @param {import('data/store').Store} store
  * @param {Date} [now]
- * @returns {Promise<number>} how many reminders are scheduled
+ * @returns {Promise<number>} how many reminders and alarms are scheduled
  */
 export async function syncReminders(store, now = new Date()) {
   if (!remindersSupported()) return 0;
@@ -132,11 +178,17 @@ export async function syncReminders(store, now = new Date()) {
     quiet: settings && settings.quietHours
   });
 
+  const notes = plan.filter((r) => !r.alarm);
+  // Always sent, even empty: it also takes back alarms no longer planned.
+  await BlockAlarms.schedule({
+    alarms: plan.filter((r) => r.alarm).map((r) => ({ id: r.id, at: r.at, title: r.title, body: r.body }))
+  });
+
   const { notifications: pending } = await LocalNotifications.getPending();
   if (pending.length) await LocalNotifications.cancel({ notifications: pending.map((n) => ({ id: n.id })) });
-  if (plan.length) {
+  if (notes.length) {
     await LocalNotifications.schedule({
-      notifications: plan.map((r) => ({
+      notifications: notes.map((r) => ({
         id: r.id,
         title: r.title,
         body: r.body,

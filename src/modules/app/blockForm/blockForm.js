@@ -137,10 +137,26 @@ export default class BlockForm extends LightningElement {
     this.confirmDelete = false;
   }
 
-  /** When the first reminder comes; 5 minutes before unless the block says otherwise. */
+  /**
+   * The Reminder choice: minutes before, or 'alarm'. A choice made in this
+   * form wins; otherwise the block's alarm, then its lead time, then 5 minutes.
+   * @returns {number | 'alarm'}
+   */
+  get remindChoice() {
+    const v = this.draft.remindBefore;
+    if (v === 'alarm') return 'alarm';
+    if (v !== undefined && v !== '') return Number(v);
+    return this.draft.alarm ? 'alarm' : DEFAULT_REMIND_BEFORE;
+  }
+
+  get remindHint() {
+    return this.remindChoice === 'alarm'
+      ? 'It rings until you dismiss or snooze it, even in quiet hours.'
+      : 'A second reminder comes when the block starts.';
+  }
+
   get remindOptions() {
-    const current = this.draft.remindBefore === undefined || this.draft.remindBefore === ''
-      ? DEFAULT_REMIND_BEFORE : Number(this.draft.remindBefore);
+    const current = this.remindChoice;
     return REMIND_OPTIONS.map((o) => ({ ...o, selected: o.value === current }));
   }
 
@@ -215,12 +231,12 @@ export default class BlockForm extends LightningElement {
     if (!block.askRemark) delete block.askRemark;
     // Only "off" is stored; the lead time is kept, so switching back restores it.
     if (block.remind !== false) delete block.remind;
-    // Only a choice other than the default is stored.
-    if (block.remindBefore === undefined || block.remindBefore === '' || Number(block.remindBefore) === DEFAULT_REMIND_BEFORE) {
-      delete block.remindBefore;
-    } else {
-      block.remindBefore = Number(block.remindBefore);
-    }
+    // Only a choice other than the default is stored: alarm: true, or the minutes.
+    const choice = this.remindChoice;
+    delete block.alarm;
+    delete block.remindBefore;
+    if (choice === 'alarm') block.alarm = true;
+    else if (choice !== DEFAULT_REMIND_BEFORE) block.remindBefore = choice;
     delete block.applyFrom;
     this.dispatchEvent(new CustomEvent('save', { detail: { ...block, applyFrom: this.applyFromValue } }));
   }

@@ -420,7 +420,7 @@ describe('reminder', () => {
   it('offers 5, 10 or 60 minutes before, or only at the start; 5 by default and not stored', () => {
     const el = mount(gym);
     expect([...select(el).options].map((o) => o.textContent))
-      .toEqual(['5 minutes before', '10 minutes before', '1 hour before', 'Only when it starts']);
+      .toEqual(['5 minutes before', '10 minutes before', '1 hour before', 'Only when it starts', 'Alarm when it starts']);
     expect(chosen(el)).toBe('5 minutes before');
     expect(save(el)).not.toHaveProperty('remindBefore');
   });
@@ -435,6 +435,25 @@ describe('reminder', () => {
     const el = mount({ ...gym, remindBefore: 0 });
     expect(chosen(el)).toBe('Only when it starts');
     expect(save(el).remindBefore).toBe(0);
+  });
+
+  it('saves an alarm as alarm: true without a lead time, and says it rings until dismissed', async () => {
+    const el = mount({ ...gym, remindBefore: 10 });
+    await choose(el, 'alarm');
+    const hints = [...el.shadowRoot.querySelectorAll('.hint')].map((h) => h.textContent);
+    expect(hints).toContain('It rings until you dismiss or snooze it, even in quiet hours.');
+    const saved = save(el);
+    expect(saved.alarm).toBe(true);
+    expect(saved).not.toHaveProperty('remindBefore');
+  });
+
+  it('shows a block’s alarm, and choosing minutes again drops it', async () => {
+    const el = mount({ ...gym, alarm: true });
+    expect(chosen(el)).toBe('Alarm when it starts');
+    await choose(el, 10);
+    const saved = save(el);
+    expect(saved).not.toHaveProperty('alarm');
+    expect(saved.remindBefore).toBe(10);
   });
 
   it('drops the field when set back to the default', async () => {
