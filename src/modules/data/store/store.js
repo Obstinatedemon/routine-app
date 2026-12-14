@@ -15,7 +15,7 @@ export const COLLECTIONS = ['scheduleVersions', 'blockLogs', 'blockChecks', 'ite
  * because the real backends (Firestore, an HTTP API) are.
  * @typedef {{
  *   getSchedule(date: string): Promise<import('data/model').ScheduleVersion | null>,
- *   ensureSchedule(today: string, starter: import('data/model').ScheduleVersion): Promise<import('data/model').ScheduleVersion | null>,
+ *   ensureSchedule(today: string, starter?: Pick<import('data/model').ScheduleVersion, 'effectiveFrom' | 'blocks' | 'dayDetails'>): Promise<import('data/model').ScheduleVersion | null>,
  *   saveSchedule(v: import('data/model').ScheduleVersion): Promise<void>,
  *   listSchedules(): Promise<import('data/model').ScheduleVersion[]>,
  *   setBlockStatus(date: string, blockKey: string, status: 'done' | 'skipped' | null, remark?: string): Promise<void>,
@@ -50,12 +50,14 @@ const FAR_FUTURE = '9999-12-31';
 /**
  * Shared by every adapter. First run saves the starter timetable as the first
  * version, with a real UUID and row ids, effective from its own date or today
- * if earlier. Older data may have rows without ids: add them once.
+ * if earlier. With no starter a new account gets an empty timetable from today
+ * (RT-47), so edits have a version to build on. Older data may have rows
+ * without ids: add them once.
  * @param {Pick<Store, 'getSchedule' | 'saveSchedule'>} store
  * @param {string} today
- * @param {import('data/model').ScheduleVersion} starter
+ * @param {Pick<import('data/model').ScheduleVersion, 'effectiveFrom' | 'blocks' | 'dayDetails'>} [starter]
  */
-export async function ensureScheduleIn(store, today, starter) {
+export async function ensureScheduleIn(store, today, starter = { effectiveFrom: today, blocks: [], dayDetails: {} }) {
   if (!(await store.getSchedule(FAR_FUTURE))) {
     const first = ensureBlockIds(/** @type {import('data/model').ScheduleVersion} */ (newRecord({
       effectiveFrom: today < starter.effectiveFrom ? today : starter.effectiveFrom,

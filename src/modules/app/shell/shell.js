@@ -1,5 +1,4 @@
 import { LightningElement } from 'lwc';
-import { SEED } from 'data/seed';
 import { getStore } from 'data/store';
 import { signOut, watchUser } from 'data/auth';
 import { dateKey, setCategories, todayKey as dayKeyOf } from 'data/model';
@@ -133,11 +132,11 @@ export default class Shell extends LightningElement {
     if (button) button.focus();
   }
 
-  /** First run saves the starter timetable; after that it reads what is stored. */
+  /** First run saves an empty timetable (RT-47); after that it reads what is stored. */
   async init(store) {
     const today = dayKeyOf(new Date());
     this.loadedFor = today;
-    this.schedule = await store.ensureSchedule(today, SEED);
+    this.schedule = await store.ensureSchedule(today);
     this.queueReminderSync();
   }
 

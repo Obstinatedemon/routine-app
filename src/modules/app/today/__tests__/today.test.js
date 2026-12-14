@@ -24,6 +24,26 @@ const all = (el, sel) => [...el.shadowRoot.querySelectorAll(sel)].map((n) => n.t
 
 beforeEach(() => localStorage.clear());
 
+describe('empty timetable (RT-47)', () => {
+  it('asks a new account to add its first block, and opens the timetable', async () => {
+    const el = createElement('app-today', { is: Today });
+    el.schedule = { id: 'v', updatedAt: 0, deleted: false, effectiveFrom: '2026-12-14', blocks: [], dayDetails: {} };
+    el.now = new Date(2026, 11, 14, 9, 0);
+    document.body.appendChild(el);
+    await flush();
+    const go = jest.fn();
+    el.addEventListener('navigate', go);
+    $(el, '.add-first').click();
+    expect(go.mock.calls[0][0].detail).toEqual({ screen: 'timetable' });
+  });
+
+  it('shows no prompt once there are blocks', async () => {
+    const el = mount(new Date(2026, 11, 14, 9, 0));
+    await flush();
+    expect($(el, '.first-block')).toBeNull();
+  });
+});
+
 afterEach(() => {
   jest.restoreAllMocks();
   while (document.body.firstChild) document.body.removeChild(document.body.firstChild);

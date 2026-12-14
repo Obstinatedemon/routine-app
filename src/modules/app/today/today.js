@@ -396,6 +396,15 @@ export default class Today extends LightningElement {
   }
 
   /** The Now card: a real block, or Free time / Sleep until the next one. */
+  /** A new account has no blocks at all yet (RT-47). */
+  get noTimetable() {
+    return !this.schedule || !this.schedule.blocks || this.schedule.blocks.length === 0;
+  }
+
+  handleAddFirst() {
+    this.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'timetable' } }));
+  }
+
   get current() {
     const state = currentAndNext(this.blocks, this.now);
     const b = state.current;

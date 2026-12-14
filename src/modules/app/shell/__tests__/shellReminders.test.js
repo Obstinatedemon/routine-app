@@ -1,6 +1,8 @@
 import { createElement } from 'lwc';
 import Shell from 'app/shell';
 import { getStore } from 'data/store';
+import { SEED } from 'data/seed';
+import { ensureBlockIds } from 'data/model';
 import { applyChange } from 'data/model';
 import { watchUser } from 'data/auth';
 import { checkLaptopReminders, onReminderTap, syncReminders } from 'data/reminders';
@@ -27,6 +29,8 @@ beforeEach(() => {
   localStorage.clear();
   // Past the one-time profile step (RT-93), unless a test asks for it.
   getStore().saveSettings({ id: 'asked', updatedAt: 0, deleted: false, profileAsked: true });
+  // An account that already has a timetable; new ones start empty (RT-47).
+  getStore().saveSchedule(ensureBlockIds({ ...SEED }));
   jest.clearAllMocks();
   watchUser.mockImplementation((cb) => {
     cb({ uid: 'u1', name: 'Me', email: 'me@example.com' });

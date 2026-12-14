@@ -1,7 +1,6 @@
 // @ts-check
-// Your current timetable as the first ScheduleVersion.
-// Used once, to create your first schedule. Once editing ships, the app reads
-// the version from the store and this file becomes an optional starter template.
+// A sample timetable for tests only. The app never imports it: new accounts
+// start with an empty timetable (RT-47).
 
 const WEEKDAYS = [1, 2, 3, 4, 5];
 const MON_SAT = [1, 2, 3, 4, 5, 6];

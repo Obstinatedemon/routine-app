@@ -19,6 +19,11 @@
       <p lwc:if={dayStreak} class="streak">{dayStreak}</p>
     </section>
 
+    <section lwc:if={noTimetable} class="first-block" aria-label="Your timetable">
+      <p>Your timetable is empty. Add the blocks of your day to see them here.</p>
+      <button type="button" class="add-first" onclick={handleAddFirst}>Add your first block</button>
+    </section>
+
     <section class="now" aria-labelledby="now-h">
       <div class="head">
         <h2 id="now-h">Now</h2>
