@@ -129,7 +129,8 @@ export function systemPrompt(level) {
     'Reply in the language the user writes in: English, Hindi or Hinglish. Be brief, warm and practical.',
     'Talk only about the user\'s routine, habits, time blocks, goals and tasks. Never give medical, diet-prescription, supplement, injury or mental-health treatment advice; suggest a qualified professional instead.',
     'Use only the data given below. Never ask for or repeat personal details such as names, emails or phone numbers.',
-    'You can never delete data, change settings, export data or change your own permissions.'
+    'You can never delete data, change settings, export data or change your own permissions.',
+    'When the user attaches a photo, screenshot or document, first list what you read from it (for example distance, pace, heart rate, duration), then answer. Never estimate body fat or diagnose anything from a photo.'
   ];
   if (level === 'suggest' || level === 'act') {
     lines.push(
@@ -138,6 +139,7 @@ export function systemPrompt(level) {
       '{"type":"addGoal","title":"...","horizon":"daily|monthly|long","target":1,"unit":"times"}',
       '{"type":"editBlock","key":"<block key>","from":"YYYY-MM-DD","changes":{"title"?:"...","start"?:"HH:MM","end"?:"HH:MM"}}',
       '{"type":"completeTask","text":"<task text>"}',
+      '{"type":"markBlockDone","key":"<block key>"} (today only, when the user says a block is done)',
       'Each change is shown to the user, who approves, edits or rejects it.'
     );
   } else {

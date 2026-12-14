@@ -189,7 +189,7 @@ export async function sendToProvider(provider, { system, messages }) {
         messages: messages.map((m) => ({
           role: m.role,
           content: [{ type: 'text', text: m.text },
-            ...(m.images || []).map((i) => ({ type: 'image', source: { type: 'base64', media_type: i.mimeType, data: i.data } }))]
+            ...(m.images || []).map((i) => ({ type: i.mimeType === 'application/pdf' ? 'document' : 'image', source: { type: 'base64', media_type: i.mimeType, data: i.data } }))]
         }))
       })
     });
@@ -204,7 +204,9 @@ export async function sendToProvider(provider, { system, messages }) {
       messages: [{ role: 'system', content: system }, ...messages.map((m) => ({
         role: m.role,
         content: [{ type: 'text', text: m.text },
-          ...(m.images || []).map((i) => ({ type: 'image_url', image_url: { url: `data:${i.mimeType};base64,${i.data}` } }))]
+          ...(m.images || []).map((i) => (i.mimeType === 'application/pdf'
+            ? { type: 'file', file: { filename: 'upload.pdf', file_data: `data:${i.mimeType};base64,${i.data}` } }
+            : { type: 'image_url', image_url: { url: `data:${i.mimeType};base64,${i.data}` } }))]
       }))]
     })
   });
