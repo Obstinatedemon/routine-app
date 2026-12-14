@@ -216,6 +216,21 @@ describe('app-day-list: swap or skip for today only (RT-54)', () => {
     expect(rowFor(el, 'Gym').querySelector('.more').getAttribute('aria-expanded')).toBe('true');
   });
 
+  it('Back closes the actions, then stops picking, then has nothing left to close (RT-76)', async () => {
+    const el = await mount();
+    await click(rowFor(el, 'Gym').querySelector('.more'));
+    expect(el.back()).toBe(true);
+    await flush();
+    expect(rowFor(el, 'Gym').querySelector('.more').getAttribute('aria-expanded')).toBe('false');
+    await click(rowFor(el, 'Gym').querySelector('.more'));
+    await click(rowFor(el, 'Gym').querySelector('.act.swap'));
+    expect($(el, '.picking')).not.toBeNull();
+    expect(el.back()).toBe(true);
+    await flush();
+    expect($(el, '.picking')).toBeNull();
+    expect(el.back()).toBe(false);
+  });
+
   it('Swap asks which block, then trades their times for today only; Undo restores the day', async () => {
     const el = await mount();
     const before = titles(el);

@@ -35,6 +35,14 @@ export default class Goals extends LightningElement {
   /** The form: null when closed, else the values being edited. */
   form = null;
   formError = '';
+
+  /** Back (RT-76): closes the goal form. Returns whether it did. */
+  @api back() {
+    if (!this.form) return false;
+    this.form = null;
+    this.formError = '';
+    return true;
+  }
   unsubscribe;
   unsubscribeLogs;
 

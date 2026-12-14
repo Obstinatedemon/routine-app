@@ -47,6 +47,16 @@ export default class DayList extends LightningElement {
   /** The row whose actions are showing, the block being swapped, the last change. */
   openKey = '';
   pickKey = '';
+
+  /** Back (RT-76): stops picking a block to swap with, or closes a row's actions. Returns whether it did. */
+  @api back() {
+    if (this.pickKey || this.openKey) {
+      this.pickKey = '';
+      this.openKey = '';
+      return true;
+    }
+    return false;
+  }
   banner = '';
   undoAction = null;
   drag = null;

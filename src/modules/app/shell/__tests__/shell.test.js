@@ -7,6 +7,12 @@ import { signOut, watchUser } from 'data/auth';
 // Firebase stays out of unit tests: data/auth is faked, and the store stays local.
 jest.mock('data/auth', () => ({ watchUser: jest.fn(), signOut: jest.fn(), signIn: jest.fn(), canSignIn: () => true }));
 const ME = { uid: 'u1', name: 'Me', email: 'me@example.com' };
+// Android's Back button (RT-76): the test presses it through mockBack.
+let mockBack;
+jest.mock('data/device', () => ({
+  onBackButton: (cb) => { mockBack = cb; return () => {}; },
+  leaveApp: jest.fn()
+}));
 /** The callback the shell gave watchUser: call it to sign in or out. */
 let setUser;
 
@@ -232,5 +238,85 @@ describe('app-shell', () => {
     await flush();
     expect($(el, 'h1').textContent).toBe('Today');
     expect($(el, 'app-today')).not.toBeNull();
+  });
+});
+
+describe('Android Back button (RT-76)', () => {
+  const { leaveApp } = require('data/device');
+  const back = async () => { mockBack(); await flush(); };
+  const go = async (el, id) => {
+    await openMenu(el);
+    inDrawer(el, `[data-id="${id}"]`).click();
+    await flush();
+  };
+  beforeEach(() => leaveApp.mockClear());
+
+  it('leaves the app on Today', async () => {
+    await mount();
+    await back();
+    expect(leaveApp).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes the menu first, and stays in the app', async () => {
+    const el = await mount();
+    await openMenu(el);
+    await back();
+    expect(drawer(el)).toBeNull();
+    expect($(el, 'h1').textContent).toBe('Today');
+    expect(leaveApp).not.toHaveBeenCalled();
+  });
+
+  it('closes the block editor, then goes back to Today', async () => {
+    const el = await mount();
+    await go(el, 'timetable');
+    const tt = $(el, 'app-timetable');
+    tt.shadowRoot.querySelector('.add').click();
+    await flush();
+    expect(tt.shadowRoot.querySelector('app-block-form')).not.toBeNull();
+    await back();
+    expect(tt.shadowRoot.querySelector('app-block-form')).toBeNull();
+    expect($(el, 'h1').textContent).toBe('Week timetable');
+    await back();
+    expect($(el, 'h1').textContent).toBe('Today');
+    expect(leaveApp).not.toHaveBeenCalled();
+  });
+
+  it('closes the goal form, then goes back to Today', async () => {
+    const el = await mount();
+    await go(el, 'goals');
+    const goals = $(el, 'app-goals');
+    goals.shadowRoot.querySelector('.add').click();
+    await flush();
+    expect(goals.shadowRoot.querySelector('form')).not.toBeNull();
+    await back();
+    expect(goals.shadowRoot.querySelector('form')).toBeNull();
+    await back();
+    expect($(el, 'h1').textContent).toBe('Today');
+  });
+
+  it('closes the task editor, then goes back to Today', async () => {
+    const el = await mount();
+    await go(el, 'tasks');
+    const tasks = $(el, 'app-task-lists');
+    tasks.shadowRoot.querySelector('.more-options').click();
+    await flush();
+    expect(tasks.shadowRoot.querySelector('app-task-editor')).not.toBeNull();
+    await back();
+    expect(tasks.shadowRoot.querySelector('app-task-editor')).toBeNull();
+    expect($(el, 'h1').textContent).toBe('Tasks');
+    await back();
+    expect($(el, 'h1').textContent).toBe('Today');
+  });
+
+  it('goes from a History day back to History, then to Today', async () => {
+    const el = await mount();
+    await go(el, 'history');
+    $(el, 'app-history').dispatchEvent(new CustomEvent('openday', { detail: { date: '2026-12-10' } }));
+    await flush();
+    expect($(el, 'app-day-list')).not.toBeNull();
+    await back();
+    expect($(el, 'h1').textContent).toBe('History');
+    await back();
+    expect($(el, 'h1').textContent).toBe('Today');
   });
 });
