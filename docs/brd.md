@@ -115,8 +115,8 @@ Forty-six requirements cover the core app, the web app, calendars and focus mode
 | FR-08 | Optional blocks (such as temple time) never break a streak | Must | Skipping an optional block leaves the streak intact |
 | FR-09 | Streaks per block and per day; a day counts as complete at a set share of required blocks done (default 80%) | Should | Threshold is adjustable; streaks recalculate immediately |
 | FR-10 | History view with a 5-week heatmap | Should | Tapping a day opens that day's blocks |
-| FR-11 | Daily, monthly and long-term goals with target, unit and progress | Must | Progress bar reflects current value against target |
-| FR-12 | Manual goal progress with +/− counters and checkboxes | Must | Each change saves and survives restart |
+| FR-11 | Daily, monthly and long-term goals with target, unit and progress; daily and monthly goals start again at 0 each day or month | Must | Progress bar reflects current value against target |
+| FR-12 | Manual goal progress with +/− counters (steps of 1), checkboxes for yes/no goals (target 1, no unit) and a typed value | Must | Each change saves and survives restart |
 | FR-13 | Automatic goal progress from blocks, such as learning hours from completed learning blocks | Should | Marking a 2-hour learning block done adds 2 hours |
 | FR-14 | Tasks and notes at five levels: block, day, month, year and global, filterable by category (TaskLists) | Must | Each item appears only at its own level; the category filter hides other categories |
 | FR-15 | Move unfinished day tasks to the next day | Could | One action moves all open tasks |

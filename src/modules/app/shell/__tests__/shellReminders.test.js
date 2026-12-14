@@ -106,6 +106,19 @@ describe('app-shell: reminders', () => {
     expect(syncReminders).toHaveBeenCalledTimes(2);
   });
 
+  it('opens Goals from the menu and goes back (RT-17)', async () => {
+    const el = await mount();
+    $(el, '.menu').click();
+    await flush();
+    $(el, 'app-nav-drawer').dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'goals' } }));
+    await flush();
+    expect($(el, 'h1').textContent).toBe('Goals');
+    expect($(el, 'app-goals')).not.toBeNull();
+    $(el, 'app-goals').dispatchEvent(new CustomEvent('close'));
+    await flush();
+    expect($(el, 'h1').textContent).toBe('Today');
+  });
+
   it('opens History from the menu, a tapped day with its date as title, and goes back (RT-16)', async () => {
     const el = await mount();
     $(el, '.menu').click();

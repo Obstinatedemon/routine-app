@@ -12,7 +12,7 @@ export default class Shell extends LightningElement {
   schedule = null;
   /** dateKey() the schedule was loaded for; a new day reloads it. */
   loadedFor = '';
-  /** The screen on show: 'today', 'fullDay' (opened from Today), 'timetable' or 'tasks'. */
+  /** The screen on show: 'today', 'fullDay' (opened from Today), 'timetable', 'tasks', 'goals', 'history', 'historyDay' or 'settings'. */
   screen = 'today';
   /** True while the side menu is open. */
   menuOpen = false;
@@ -205,6 +205,10 @@ export default class Shell extends LightningElement {
     return this.screen === 'tasks';
   }
 
+  get isGoals() {
+    return this.screen === 'goals';
+  }
+
   get isHistory() {
     return this.screen === 'history';
   }
@@ -227,6 +231,7 @@ export default class Shell extends LightningElement {
   get title() {
     if (this.isTimetable) return 'Week timetable';
     if (this.isTasks) return 'Tasks';
+    if (this.isGoals) return 'Goals';
     if (this.isSettings) return 'Settings';
     if (this.isHistory) return 'History';
     if (this.isHistoryDay) return this.historyDateLabel;
