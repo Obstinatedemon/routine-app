@@ -1,15 +1,19 @@
 import { LightningElement, api } from 'lwc';
 import { getStore } from 'data/store';
-import { blocksForDate, categoryInfo, dateKey, fmtClock, fmtMinutes, objectiveSummary } from 'data/model';
+import { blocksForDate, categoryInfo, dateKey, fmtClock, fmtMinutes, objectiveSummary, swapInPlan } from 'data/model';
 import { inARowText, loadOwnStreaks } from 'data/streaks';
 
 const CHIP = { done: 'Done ✓', skipped: 'Skipped' };
+/** How far a row slides to show Swap and Skip (two 84px buttons). */
+const OPEN_PX = 168;
 
 /**
  * Every block of today with its status (FR-06), as on the DaySwap screen
  * without swiping: time on the left, a row tinted by category, and a chip for
  * Done, Skipped or Now. A category filter narrows the list. Fires `close`.
  * With `date` it shows that past day instead, read-only, from History (RT-16).
+ * Today's blocks can be swapped or skipped for today only (RT-54): swipe a row
+ * left, or tap its ⋯ button, for Swap and Skip; a banner offers Undo.
  */
 export default class DayList extends LightningElement {
   /** The timetable version in effect today. */
@@ -38,6 +42,16 @@ export default class DayList extends LightningElement {
   loadedFor = '';
   /** 'all' or a category key. */
   filter = 'all';
+  /** This day's swaps (RT-54), or null. */
+  plan = null;
+  /** The row whose actions are showing, the block being swapped, the last change. */
+  openKey = '';
+  pickKey = '';
+  banner = '';
+  undoAction = null;
+  drag = null;
+  dragKey = '';
+  dragOff = 0;
   connected = false;
   unsubscribe;
 
@@ -57,7 +71,8 @@ export default class DayList extends LightningElement {
     const offs = [
       store.subscribe('blockLogs', () => this.loadMarks()),
       store.subscribe('blockChecks', () => this.loadMarks()),
-      store.subscribe('settings', () => this.refreshStreaks())
+      store.subscribe('settings', () => this.refreshStreaks()),
+      store.subscribe('dayPlans', () => this.loadMarks())
     ];
     this.unsubscribe = () => offs.forEach((off) => off());
     this.loadDay();
@@ -83,8 +98,11 @@ export default class DayList extends LightningElement {
   async loadMarks() {
     const date = dateKey(this.day);
     this.loadedFor = date;
-    const [logs, checks] = await Promise.all([getStore().listBlockLogs(date, date), getStore().listBlockChecks(date)]);
+    const [logs, checks, plans] = await Promise.all([
+      getStore().listBlockLogs(date, date), getStore().listBlockChecks(date), getStore().listDayPlans(date, date)
+    ]);
     if (date !== this.loadedFor) return;
+    this.plan = plans[0] || null;
     this.statusByKey = Object.fromEntries(logs.map((l) => [l.blockKey, l.status]));
     this.remarkByKey = Object.fromEntries(logs.filter((l) => l.remark).map((l) => [l.blockKey, l.remark]));
     this.checksByKey = Object.fromEntries(checks.map((c) => [c.blockKey, c.checked]));
@@ -103,7 +121,7 @@ export default class DayList extends LightningElement {
 
   get blocks() {
     const version = this._date ? this.pastSchedule : this.schedule;
-    return version ? blocksForDate(version, this.day) : [];
+    return version ? blocksForDate(version, this.day, this.plan) : [];
   }
 
   /** Only the categories that appear today, in the order they first appear. */
@@ -124,8 +142,12 @@ export default class DayList extends LightningElement {
         const status = this.statusByKey[b.key];
         const isNow = b.startMin <= min && min < b.endMin;
         const length = b.endMin - b.startMin;
-        const chip = CHIP[status] || (isNow ? 'Now' : '');
-        const cls = ['row', status ? `is-${status}` : '', isNow ? 'is-now' : ''].filter(Boolean).join(' ');
+        const swapped = Boolean(this.plan && this.plan.times && this.plan.times[b.key]);
+        const chip = CHIP[status] || (isNow ? 'Now' : swapped ? (this._date ? 'Swapped' : 'Swapped today') : '');
+        const open = this.openKey === b.key;
+        const off = this.dragKey === b.key ? this.dragOff : open ? -OPEN_PX : 0;
+        const cls = ['row', status ? `is-${status}` : '', isNow ? 'is-now' : '', this.pickKey === b.key ? 'is-source' : '']
+          .filter(Boolean).join(' ');
         return {
           id: b.id || b.key,
           time: fmtClock(b.startMin),
@@ -136,11 +158,139 @@ export default class DayList extends LightningElement {
           remark: this.remarkByKey[b.key] ? `Remark: ${this.remarkByKey[b.key]}` : '',
           chip,
           cls,
-          style: `--tint: ${tint}; --dot: ${color}`,
+          key: b.key,
+          style: `--tint: ${tint}; --dot: ${color}; transform: translateX(${off}px)${this.dragKey === b.key ? '; transition: none' : ''}`,
+          editable: this.editable && !this.pickKey,
+          open: String(open),
+          // Hidden at rest, so they don't peek round the row's rounded corners.
+          actionsCls: open || this.dragKey === b.key ? 'actions' : 'actions hidden',
+          actTab: open ? '0' : '-1',
+          moreLabel: `Actions for ${b.title}`,
+          skipLabel: status === 'skipped' ? 'Restore' : 'Skip today',
+          canPick: Boolean(this.pickKey) && this.pickKey !== b.key && status !== 'skipped',
+          swapHereLabel: `Swap here: ${b.title}`,
           // Screen readers get the status in words with the title.
           srStatus: chip ? `, ${chip === 'Done ✓' ? 'done' : chip.toLowerCase()}` : ''
         };
       });
+  }
+
+  /** Only today can be changed; a past day from History is read-only. */
+  get editable() {
+    return !this._date;
+  }
+
+  get picking() {
+    return Boolean(this.pickKey);
+  }
+
+  get pickTitle() {
+    const b = this.blocks.find((x) => x.key === this.pickKey);
+    return b ? b.title : '';
+  }
+
+  get showBanner() {
+    return Boolean(this.banner) && !this.pickKey;
+  }
+
+  get shortDate() {
+    return this.day.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+  }
+
+  titleOf(key) {
+    const b = this.blocks.find((x) => x.key === key);
+    return b ? b.title : '';
+  }
+
+  handleMore(event) {
+    const key = event.currentTarget.dataset.key;
+    this.openKey = this.openKey === key ? '' : key;
+  }
+
+  handleStartSwap(event) {
+    this.pickKey = event.currentTarget.dataset.key;
+    this.openKey = '';
+  }
+
+  handleCancelPick() {
+    this.pickKey = '';
+  }
+
+  /** Swap the picked block with this one, for this date only. */
+  async handleSwapHere(event) {
+    const other = event.currentTarget.dataset.key;
+    const src = this.pickKey;
+    const date = dateKey(this.day);
+    const before = this.plan;
+    const after = swapInPlan(before, this.blocks, date, src, other);
+    const text = `${this.titleOf(src)} ⇄ ${this.titleOf(other)} swapped for ${this.shortDate} only.`;
+    this.pickKey = '';
+    this.plan = after;
+    this.announce(text, () => getStore().saveDayPlan(before && !before.deleted ? before : { ...after, deleted: true }));
+    await this.run(() => getStore().saveDayPlan(after));
+  }
+
+  /** Skip for today (the same mark as Skip on Today), or put it back. */
+  async handleSkip(event) {
+    const key = event.currentTarget.dataset.key;
+    const date = dateKey(this.day);
+    const was = this.statusByKey[key] || null;
+    const remark = this.remarkByKey[key];
+    const title = this.titleOf(key);
+    this.openKey = '';
+    const next = was === 'skipped' ? null : 'skipped';
+    this.announce(next ? `${title} skipped for ${this.shortDate} only.` : `${title} is back on for ${this.shortDate}.`,
+      () => getStore().setBlockStatus(date, key, was, remark));
+    await this.run(() => getStore().setBlockStatus(date, key, next));
+  }
+
+  announce(text, undo) {
+    this.banner = text;
+    this.undoAction = undo;
+  }
+
+  async handleUndo() {
+    const undo = this.undoAction;
+    this.banner = '';
+    this.undoAction = null;
+    if (undo) await this.run(undo);
+  }
+
+  async run(fn) {
+    try {
+      await fn();
+    } catch (e) {
+      console.error('Day change', e);
+      this.banner = 'Couldn’t save that change. Check your connection and try again.';
+      this.undoAction = null;
+    }
+  }
+
+  // Swipe left to show Swap and Skip; a tap elsewhere closes them.
+  handleDown(event) {
+    if (!this.editable || this.pickKey) return;
+    const key = event.currentTarget.dataset.key;
+    this.drag = { key, x0: event.clientX, base: this.openKey === key ? -OPEN_PX : 0, moved: false };
+  }
+
+  handleMove(event) {
+    const d = this.drag;
+    if (!d) return;
+    const dx = event.clientX - d.x0;
+    if (Math.abs(dx) > 6) d.moved = true;
+    if (!d.moved) return;
+    this.dragKey = d.key;
+    this.dragOff = Math.max(-OPEN_PX, Math.min(0, d.base + dx));
+  }
+
+  handleUp() {
+    const d = this.drag;
+    this.drag = null;
+    if (!d) return;
+    if (d.moved) this.openKey = this.dragOff < -OPEN_PX / 2 ? d.key : '';
+    else if (this.openKey && this.openKey !== d.key) this.openKey = '';
+    this.dragKey = '';
+    this.dragOff = 0;
   }
 
   get isEmpty() {

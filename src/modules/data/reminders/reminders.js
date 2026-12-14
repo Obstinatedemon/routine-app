@@ -7,7 +7,7 @@
 // app's own BlockAlarms plugin (android/.../alarms).
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
-import { blocksForDate, blockLogId, categoryInfo, dateKey, inQuietHours } from 'data/model';
+import { blocksForDate, blockLogId, categoryInfo, dateKey, inQuietHours, plansByDate } from 'data/model';
 
 /**
  * How long before a block its first reminder comes, in minutes. 0 = only when it
@@ -62,11 +62,12 @@ const leadText = (/** @type {number} */ min) =>
  * get none, and none fall inside quiet hours.
  * @param {import('data/model').ScheduleVersion[]} versions
  * @param {Date} now
- * @param {{ days?: number, marked?: Set<string>, quiet?: import('data/model').QuietHours | null }} [options]
- *   marked: blockLogId()s with a status; quiet: no reminder falls inside these hours
+ * @param {{ days?: number, marked?: Set<string>, quiet?: import('data/model').QuietHours | null, plans?: Map<string, import('data/model').DayPlan> }} [options]
+ *   marked: blockLogId()s with a status; quiet: no reminder falls inside these hours;
+ *   plans: one-day swaps by date (RT-54), so a swapped block reminds at its new time
  * @returns {Reminder[]}
  */
-export function planReminders(versions, now, { days = PLAN_DAYS, marked = new Set(), quiet = null } = {}) {
+export function planReminders(versions, now, { days = PLAN_DAYS, marked = new Set(), quiet = null, plans = new Map() } = {}) {
   const sorted = [...versions].sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom));
   /** @type {Reminder[]} */
   const out = [];
@@ -75,7 +76,7 @@ export function planReminders(versions, now, { days = PLAN_DAYS, marked = new Se
     const date = dateKey(day);
     const version = sorted.filter((v) => v.effectiveFrom <= date).pop();
     if (!version) continue;
-    for (const b of blocksForDate(version, day)) {
+    for (const b of blocksForDate(version, day, plans.get(date))) {
       if (b.remind === false || marked.has(blockLogId(date, b.key))) continue;
       const start = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, b.startMin).getTime();
       const body = `${b.range} · ${categoryInfo(b.category).label}`;
@@ -170,12 +171,13 @@ export async function syncReminders(store, now = new Date()) {
   }
   const today = dateKey(now);
   const last = dateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + PLAN_DAYS - 1, 12));
-  const [versions, logs, settings] = await Promise.all([
-    store.listSchedules(), store.listBlockLogs(today, last), store.getSettings()
+  const [versions, logs, settings, dayPlans] = await Promise.all([
+    store.listSchedules(), store.listBlockLogs(today, last), store.getSettings(), store.listDayPlans(today, last)
   ]);
   const plan = planReminders(versions, now, {
     marked: new Set(logs.map((l) => l.id)),
-    quiet: settings && settings.quietHours
+    quiet: settings && settings.quietHours,
+    plans: plansByDate(dayPlans)
   });
 
   const notes = plan.filter((r) => !r.alarm);

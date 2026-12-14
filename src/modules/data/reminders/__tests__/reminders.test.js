@@ -52,6 +52,11 @@ describe('planReminders', () => {
     const quiet = { ...gym, remindBefore: 0 };
     const titles = planReminders([version('v', '2026-12-01', [quiet, run])], now, { days: 1 }).map((r) => r.title);
     expect(titles).toEqual(['Gym starts now', 'Run in 1 hour', 'Run starts now']);
+    // RT-54: a block swapped for one day reminds at its new time.
+    const swapped = planReminders([version('v', '2026-12-01', [gym])], now, {
+      days: 1, plans: new Map([['2026-12-14', { id: 'day_2026-12-14', deleted: false, updatedAt: 1, date: '2026-12-14', times: { gym: { start: '19:00', end: '20:00' } } }]])
+    });
+    expect(swapped.map((r) => r.at)).toEqual([at(2026, 11, 14, 18, 55), at(2026, 11, 14, 19, 0)]);
     const ten = planReminders([version('v', '2026-12-01', [{ ...gym, remindBefore: 10 }])], now, { days: 1 });
     expect(ten[0]).toMatchObject({ title: 'Gym in 10 minutes', at: at(2026, 11, 14, 8, 20) });
   });

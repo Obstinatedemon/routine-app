@@ -443,3 +443,23 @@ describe('app-today: streaks (RT-15)', () => {
     expect(text(el, '.streak')).toBe('3-day streak');
   });
 });
+
+describe('app-today: one-day swaps (RT-54)', () => {
+  it('shows a block swapped for today at its new time, and follows Undo', async () => {
+    localStorage.clear();
+    forgetStreakCache(getStore());
+    const gym = schedule.blocks.find((b) => b.title === 'Gym');
+    const lunch = schedule.blocks.find((b) => b.title === 'Lunch' && b.days.includes(1));
+    const plan = { id: 'day_2026-12-14', deleted: false, updatedAt: 1, date: '2026-12-14',
+      times: { [gym.key]: { start: lunch.start, end: lunch.end }, [lunch.key]: { start: gym.start, end: gym.end } } };
+    const el = mount(new Date(2026, 11, 14, 9, 30));
+    await flush();
+    expect(text(el, '.now .title')).toBe('Gym');
+    await getStore().saveDayPlan(plan);
+    await flush();
+    expect(text(el, '.now .title')).toBe('Lunch');
+    await getStore().saveDayPlan({ ...plan, deleted: true });
+    await flush();
+    expect(text(el, '.now .title')).toBe('Gym');
+  });
+});

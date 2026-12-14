@@ -179,3 +179,115 @@ describe('app-day-list: a past day from History (RT-16)', () => {
     expect($('.is-now')).toBeNull();
   });
 });
+
+describe('app-day-list: swap or skip for today only (RT-54)', () => {
+  beforeEach(() => forgetStreakCache(getStore()));
+  const titles = (el) => all(el, '.title').map((t) => t.firstChild.textContent);
+  const click = async (node) => { node.click(); await flush(); };
+  const keyOf = (el, title) => rowFor(el, title).querySelector('.row').dataset.key;
+
+  it('⋯ shows Swap and Skip for a block, with the hint about today only', async () => {
+    const el = await mount();
+    expect($(el, '.hint').textContent).toContain('for today only');
+    const more = rowFor(el, 'Gym').querySelector('.more');
+    expect(more.getAttribute('aria-label')).toBe('Actions for Gym');
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+    expect(rowFor(el, 'Gym').querySelector('.act.swap').getAttribute('tabindex')).toBe('-1');
+    expect(rowFor(el, 'Gym').querySelector('.actions').classList.contains('hidden')).toBe(true);
+    await click(more);
+    expect(rowFor(el, 'Gym').querySelector('.actions').classList.contains('hidden')).toBe(false);
+    expect(rowFor(el, 'Gym').querySelector('.more').getAttribute('aria-expanded')).toBe('true');
+    expect(rowFor(el, 'Gym').querySelector('.act.swap').getAttribute('tabindex')).toBe('0');
+    expect(rowFor(el, 'Gym').querySelector('.row').style.transform).toBe('translateX(-168px)');
+  });
+
+  it('swipe left opens the actions; a short swipe springs back', async () => {
+    const el = await mount();
+    const row = () => rowFor(el, 'Gym').querySelector('.row');
+    const pointer = async (type, x) => { const e = new CustomEvent(type); e.clientX = x; row().dispatchEvent(e); await flush(); };
+    await pointer('pointerdown', 300);
+    await pointer('pointermove', 250);
+    expect(row().style.transform).toBe('translateX(-50px)');
+    await pointer('pointerup', 250);
+    expect(row().style.transform).toBe('translateX(0px)');
+    await pointer('pointerdown', 300);
+    await pointer('pointermove', 150);
+    await pointer('pointerup', 150);
+    expect(rowFor(el, 'Gym').querySelector('.more').getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('Swap asks which block, then trades their times for today only; Undo restores the day', async () => {
+    const el = await mount();
+    const before = titles(el);
+    const gymKey = keyOf(el, 'Gym');
+    await click(rowFor(el, 'Gym').querySelector('.more'));
+    await click(rowFor(el, 'Gym').querySelector('.act.swap'));
+    expect($(el, '.picking').textContent).toContain('Pick a block to swap with Gym');
+    expect(rowFor(el, 'Gym').querySelector('.swap-here')).toBeNull();
+    expect(rowFor(el, 'Gym').querySelector('.row').classList.contains('is-source')).toBe(true);
+    const lunch = rowFor(el, 'Lunch');
+    const lunchTime = lunch.querySelector('.time').textContent;
+    await click(lunch.querySelector('.swap-here'));
+    expect($(el, '.picking')).toBeNull();
+    expect($(el, '.banner').textContent).toContain('Gym ⇄ Lunch swapped for Mon 14 Dec only.');
+    expect(rowFor(el, 'Gym').querySelector('.time').textContent).toBe(lunchTime);
+    expect(rowFor(el, 'Gym').querySelector('.chip').textContent).toBe('Swapped today');
+    expect(rowFor(el, 'Gym').querySelector('.row').dataset.key).toBe(gymKey); // keeps its key, so its streak
+    const [plan] = await getStore().listDayPlans('2026-12-14', '2026-12-14');
+    expect(Object.keys(plan.times).sort()).toEqual([gymKey, keyOf(el, 'Lunch')].sort());
+    expect(await getStore().listDayPlans('2026-12-15', '2026-12-31')).toEqual([]);
+
+    await click($(el, '.banner .bar-btn'));
+    expect(titles(el)).toEqual(before);
+    expect(rowFor(el, 'Gym').querySelector('.chip').textContent).toBe('Now'); // back at 8:30, running at 9:30
+    expect(await getStore().listDayPlans('2026-12-14', '2026-12-14')).toEqual([]);
+  });
+
+  it('Cancel leaves picking without a change', async () => {
+    const el = await mount();
+    await click(rowFor(el, 'Gym').querySelector('.more'));
+    await click(rowFor(el, 'Gym').querySelector('.act.swap'));
+    await click($(el, '.picking .bar-btn'));
+    expect($(el, '.picking')).toBeNull();
+    expect(rowFor(el, 'Lunch').querySelector('.swap-here')).toBeNull();
+    expect(await getStore().listDayPlans('2026-12-14', '2026-12-14')).toEqual([]);
+  });
+
+  it('Skip today marks it skipped, Restore puts it back, and Undo reverses each', async () => {
+    const el = await mount();
+    const key = keyOf(el, 'Lunch');
+    await click(rowFor(el, 'Lunch').querySelector('.more'));
+    await click(rowFor(el, 'Lunch').querySelector('.act.skip'));
+    expect($(el, '.banner').textContent).toContain('Lunch skipped for Mon 14 Dec only.');
+    expect((await getStore().listBlockLogs('2026-12-14', '2026-12-14'))[0]).toMatchObject({ blockKey: key, status: 'skipped' });
+    expect(rowFor(el, 'Lunch').querySelector('.act.skip').textContent).toBe('Restore');
+    await click($(el, '.banner .bar-btn'));
+    expect(await getStore().listBlockLogs('2026-12-14', '2026-12-14')).toEqual([]);
+
+    await click(rowFor(el, 'Lunch').querySelector('.more'));
+    await click(rowFor(el, 'Lunch').querySelector('.act.skip'));
+    await click(rowFor(el, 'Lunch').querySelector('.more'));
+    await click(rowFor(el, 'Lunch').querySelector('.act.skip'));
+    expect($(el, '.banner').textContent).toContain('Lunch is back on for Mon 14 Dec.');
+    expect(await getStore().listBlockLogs('2026-12-14', '2026-12-14')).toEqual([]);
+  });
+
+  it('a past day from History shows its swaps but can’t be changed', async () => {
+    const today = await mount();
+    await click(rowFor(today, 'Gym').querySelector('.more'));
+    await click(rowFor(today, 'Gym').querySelector('.act.swap'));
+    await click(rowFor(today, 'Lunch').querySelector('.swap-here'));
+    document.body.replaceChildren();
+    await getStore().saveSchedule(schedule);
+    const el = createElement('app-day-list', { is: DayList });
+    el.date = '2026-12-14';
+    el.now = new Date(2026, 11, 15, 9, 0);
+    document.body.appendChild(el);
+    await flush();
+    await flush();
+    expect($(el, '.hint')).toBeNull();
+    expect($(el, '.more')).toBeNull();
+    expect($(el, '.act')).toBeNull();
+    expect(rowFor(el, 'Gym').querySelector('.chip').textContent).toBe('Swapped');
+  });
+});
