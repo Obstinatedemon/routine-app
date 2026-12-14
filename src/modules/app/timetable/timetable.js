@@ -1,5 +1,6 @@
 import { LightningElement, api } from 'lwc';
 import { getStore } from 'data/store';
+import { exportTimetable, importTimetable, readTimetable, saveBackup, timetableName, timetablePreview } from 'data/backup';
 import {
   WEEK, DEFAULT_WEEK_START, addDays, dayOf, weekOrder, applyChange, blocksForDay, dateRangeLabel, fmtDayDate, newTask
 } from 'data/model';
@@ -325,6 +326,70 @@ export default class Timetable extends LightningElement {
 
   handleBack() {
     this.dispatchEvent(new CustomEvent('close'));
+  }
+
+  // ---- Timetable file (RT-72) ----
+
+  fileError = '';
+  /** A read file waiting for Import: { file, summary, byDay, changes }. */
+  importTt = null;
+  importFrom = '';
+
+  async handleExportTimetable() {
+    this.fileError = '';
+    try {
+      const now = new Date();
+      const where = await saveBackup(timetableName(this.today), await exportTimetable(getStore(), now));
+      this.message = `Timetable saved to ${where}.`;
+    } catch (e) {
+      console.error('Export timetable', e);
+      this.fileError = 'Couldn’t save the timetable. Try again.';
+    }
+  }
+
+  async handleImportTimetableFile(event) {
+    const picked = event.target.files && event.target.files[0];
+    event.target.value = '';
+    this.fileError = '';
+    this.importTt = null;
+    if (!picked) return;
+    try {
+      const file = readTimetable(await picked.text());
+      const current = await getStore().getSchedule(this.today);
+      const p = timetablePreview(file.blocks, current ? current.blocks : []);
+      const list = (label, names) => (names.length ? `${label}: ${names.join(', ')}.` : '');
+      this.importTt = {
+        file,
+        summary: `${p.count} blocks in this timetable.`,
+        byDay: p.byDay,
+        changes: [list('New', p.added), list('Changed', p.changed), list('Removed', p.removed)].filter(Boolean).join(' ')
+      };
+      this.importFrom = this.today;
+    } catch (e) {
+      this.fileError = e.message;
+    }
+  }
+
+  handleImportFrom(event) {
+    if (event.target.value) this.importFrom = event.target.value < this.today ? this.today : event.target.value;
+  }
+
+  handleImportCancel() {
+    this.importTt = null;
+  }
+
+  async handleImportTimetable() {
+    const { file } = this.importTt;
+    const from = this.importFrom;
+    this.importTt = null;
+    try {
+      await importTimetable(getStore(), file, from);
+      this.message = from === this.today ? 'Timetable imported.' : `Timetable imported, from ${fmtDayDate(from)}.`;
+      await this.loadVersions();
+    } catch (e) {
+      console.error('Import timetable', e);
+      this.fileError = 'Couldn’t import. Nothing was changed; try again.';
+    }
   }
 
   async handleSave(event) {

@@ -64,3 +64,21 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .day-task-tag {
   flex-shrink: 0; padding: 2px 8px; border-radius: 999px; background: var(--bg); color: var(--muted); font-size: 12px;
 }
+
+/* Timetable file (RT-72). */
+.file-card { display: grid; gap: 10px; padding: 12px; }
+.file-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.file-btn {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border: 1px solid var(--line);
+  border-radius: 12px; background: none; color: var(--ink); font: 600 14px var(--font); cursor: pointer;
+}
+.file-btn:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.file-btn.primary { border-color: var(--accent); background: var(--accent); color: #fff; }
+.tt-preview, .tt-days, .tt-changes { margin: 0; font-size: 14px; color: var(--ink); overflow-wrap: anywhere; }
+.tt-days, .tt-changes { color: var(--muted); }
+.tt-from { display: grid; gap: 6px; font-size: 14px; color: var(--muted); }
+.tt-date {
+  min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg);
+  color: var(--ink); font: 16px var(--font);
+}
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
