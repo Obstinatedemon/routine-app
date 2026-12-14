@@ -135,6 +135,14 @@
         </ul>
       </div>
 
+      <label class="field">
+        <span>Changes start on</span>
+        <input name="applyFrom" type="date" min={today} value={applyFromValue} onchange={handleInput}
+          aria-invalid={invalid.applyFrom} />
+        <small lwc:if={errors.applyFrom} class="error">{errors.applyFrom}</small>
+      </label>
+      <p class="hint">Days before this keep the timetable they had.</p>
+
       <div class="actions">
         <button type="button" class="secondary" onclick={handleCancel}>Cancel</button>
         <button type="submit" class="primary">{saveLabel}</button>

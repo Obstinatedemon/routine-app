@@ -5,7 +5,11 @@ import { ensureBlockIds } from 'data/model';
 import { SEED } from 'data/seed';
 
 jest.mock('data/store', () => {
-  const store = { saveSchedule: jest.fn(() => Promise.resolve()) };
+  const store = {
+    saveSchedule: jest.fn(() => Promise.resolve()),
+    listSchedules: jest.fn(),
+    subscribe: jest.fn(() => () => {})
+  };
   return { getStore: () => store };
 });
 
@@ -28,6 +32,7 @@ beforeEach(() => {
   // Monday 14 Dec 2026, 9:00 AM
   jest.useFakeTimers({ now: new Date(2026, 11, 14, 9, 0) });
   getStore().saveSchedule.mockClear();
+  getStore().listSchedules.mockResolvedValue([schedule]);
 });
 
 afterEach(() => {
@@ -56,7 +61,7 @@ describe('app-timetable', () => {
     await flush();
 
     const form = $(el, 'app-block-form');
-    form.dispatchEvent(new CustomEvent('save', { detail: { ...gym, title: 'Weights', start: '08:00' } }));
+    form.dispatchEvent(new CustomEvent('save', { detail: { ...gym, title: 'Weights', start: '08:00', applyFrom: '2026-12-14' } }));
     await flush();
 
     const saved = getStore().saveSchedule.mock.calls[0][0];
@@ -74,7 +79,7 @@ describe('app-timetable', () => {
     const form = $(el, 'app-block-form');
     expect(form.block.days).toEqual([1]);
     form.dispatchEvent(new CustomEvent('save', {
-      detail: { ...form.block, title: 'Read', start: '23:00', end: '23:15' }
+      detail: { ...form.block, title: 'Read', start: '23:00', end: '23:15', applyFrom: '2026-12-14' }
     }));
     await flush();
     const saved = getStore().saveSchedule.mock.calls[0][0];
@@ -87,7 +92,7 @@ describe('app-timetable', () => {
     const temple = schedule.blocks.find((b) => b.key === 'temple' && b.days.includes(1));
     $(el, `[data-id="${temple.id}"]`).click();
     await flush();
-    $(el, 'app-block-form').dispatchEvent(new CustomEvent('delete', { detail: { id: temple.id } }));
+    $(el, 'app-block-form').dispatchEvent(new CustomEvent('delete', { detail: { id: temple.id, applyFrom: '2026-12-14' } }));
     await flush();
     const saved = getStore().saveSchedule.mock.calls[0][0];
     expect(saved.blocks.some((b) => b.id === temple.id)).toBe(false);
@@ -135,5 +140,66 @@ describe('repeat dates', () => {
     $(el, '.add').click();
     await flush();
     expect($(el, 'app-block-form').block.startDate).toBe('2026-12-14');
+  });
+});
+
+describe('changes from a chosen date', () => {
+  const gymOf = (v) => v.blocks.find((b) => b.key === 'gym');
+  const planned = {
+    ...schedule, id: 'v2', effectiveFrom: '2026-12-21',
+    blocks: schedule.blocks.map((b) => (b.key === 'gym' ? { ...b, title: 'Weights' } : b))
+  };
+
+  it('saves a change from a later date, without touching today', async () => {
+    const el = mount();
+    await flush();
+    $(el, `[data-id="${gymOf(schedule).id}"]`).click();
+    await flush();
+    $(el, 'app-block-form').dispatchEvent(new CustomEvent('save', {
+      detail: { ...gymOf(schedule), start: '07:00', applyFrom: '2026-12-21' }
+    }));
+    await flush();
+    const saved = getStore().saveSchedule.mock.calls.map((c) => c[0]);
+    expect(saved).toHaveLength(1);
+    expect(saved[0].effectiveFrom).toBe('2026-12-21');
+    expect(gymOf(saved[0]).start).toBe('07:00');
+    expect($(el, '.message').textContent).toBe('Saved “Gym”, from Mon 21 Dec.');
+  });
+
+  it('shows a planned change and opens it for editing from its date', async () => {
+    getStore().listSchedules.mockResolvedValue([schedule, planned]);
+    const el = mount();
+    await flush();
+    expect($(el, '.planned span').textContent).toBe('A change starts on Mon 21 Dec.');
+    expect(titles(el)).toContain('Gym');
+    $(el, '.planned button').click();
+    await flush();
+    expect($(el, '.planned span').textContent).toBe('Showing the timetable from Mon 21 Dec.');
+    expect(titles(el)).toContain('Weights');
+    $(el, `[data-id="${gymOf(planned).id}"]`).click();
+    await flush();
+    expect($(el, 'app-block-form').applyFrom).toBe('2026-12-21');
+    expect($(el, 'app-block-form').block.title).toBe('Weights');
+  });
+
+  it('carries a change from today into the planned one', async () => {
+    getStore().listSchedules.mockResolvedValue([schedule, planned]);
+    const el = mount();
+    await flush();
+    $(el, `[data-id="${gymOf(schedule).id}"]`).click();
+    await flush();
+    $(el, 'app-block-form').dispatchEvent(new CustomEvent('save', {
+      detail: { ...gymOf(schedule), start: '07:00', applyFrom: '2026-12-14' }
+    }));
+    await flush();
+    const saved = getStore().saveSchedule.mock.calls.map((c) => c[0]);
+    expect(saved.map((v) => v.effectiveFrom)).toEqual(['2026-12-14', '2026-12-21']);
+    expect(gymOf(saved[1])).toMatchObject({ title: 'Weights', start: '07:00' });
+  });
+
+  it('shows no planned line when there is none', async () => {
+    const el = mount();
+    await flush();
+    expect($(el, '.planned')).toBeNull();
   });
 });

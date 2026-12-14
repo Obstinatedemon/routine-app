@@ -14,6 +14,7 @@ import { blockLogId, ensureBlockIds, newRecord } from 'data/model';
  *   getSchedule(date: string): Promise<import('data/model').ScheduleVersion | null>,
  *   ensureSchedule(today: string, starter: import('data/model').ScheduleVersion): Promise<import('data/model').ScheduleVersion | null>,
  *   saveSchedule(v: import('data/model').ScheduleVersion): Promise<void>,
+ *   listSchedules(): Promise<import('data/model').ScheduleVersion[]>,
  *   setBlockStatus(date: string, blockKey: string, status: 'done' | 'skipped' | null, remark?: string): Promise<void>,
  *   listBlockLogs(from: string, to: string): Promise<import('data/model').BlockLog[]>,
  *   listBlockChecks(date: string): Promise<import('data/model').BlockChecks[]>,
@@ -103,6 +104,9 @@ export function createLocalStore(ns = 'routine') {
     },
     async saveSchedule(v) {
       upsert('scheduleVersions', v);
+    },
+    async listSchedules() {
+      return live('scheduleVersions').sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom));
     },
     async setBlockStatus(date, blockKey, status, remark) {
       const id = blockLogId(date, blockKey);

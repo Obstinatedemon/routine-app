@@ -4,6 +4,7 @@ import {
   CATEGORIES, categoryInfo, fmtMinutes, upcomingBlocks, blockNotes, blocksForDate,
   yearKey, itemScopeKey, newTask, shiftPeriod, periodTitle,
   newObjective, objectiveProgress, objectiveSummary,
+  applyChange, fmtDayDate,
   inDateRange, rangesMeet, daysSummary, nthOccurrence, countOccurrences, resolveRepeat, repeatMode, dateRangeLabel
 } from 'data/model';
 import { SEED } from 'data/seed';
@@ -457,5 +458,73 @@ describe('repeat dates', () => {
     const [saved] = upsertBlock([b('gym', '08:30', '10:30')],
       { ...b('gym', '08:30', '10:30'), key: 'changed', startDate: '2026-12-14', endDate: '2026-12-21', repeatCount: 7 });
     expect(saved).toMatchObject({ key: 'gym', startDate: '2026-12-14', endDate: '2026-12-21', repeatCount: 7 });
+  });
+});
+
+describe('applyChange: timetable changes from a chosen date', () => {
+  const gym = { id: 'g', key: 'gym', title: 'Gym', start: '08:30', end: '10:30', days: [1], category: 'gym' };
+  const run = { id: 'r', key: 'run', title: 'Run', start: '17:00', end: '18:00', days: [3], category: 'run' };
+  const v = (id, effectiveFrom, blocks) => ({ id, updatedAt: 1, deleted: false, effectiveFrom, dayDetails: { 1: { gym: 'Legs' } }, blocks });
+  const now = v('v1', '2026-12-01', [gym, run]);
+
+  it('starts a change on a later date as a new version, leaving earlier days alone', () => {
+    const out = applyChange([now], '2026-12-21', { type: 'upsert', block: { ...gym, start: '07:00' } });
+    expect(out).toHaveLength(1);
+    expect(out[0]).toMatchObject({ effectiveFrom: '2026-12-21', dayDetails: now.dayDetails });
+    expect(out[0].id).not.toBe('v1');
+    expect(out[0].blocks.find((b) => b.id === 'g')).toMatchObject({ key: 'gym', start: '07:00' });
+    expect(now.blocks[0].start).toBe('08:30');
+  });
+
+  it('updates the version that already starts that day, instead of adding one', () => {
+    const planned = v('v2', '2026-12-21', [gym, run]);
+    const out = applyChange([now, planned], '2026-12-21', { type: 'upsert', block: { ...run, title: 'Easy run' } });
+    expect(out.map((x) => x.id)).toEqual(['v2']);
+    expect(out[0].blocks.find((b) => b.id === 'r').title).toBe('Easy run');
+  });
+
+  it('carries the change into later versions, which keep their own edits', () => {
+    const later = v('v3', '2026-12-28', [{ ...gym, title: 'Weights' }, run]);
+    const out = applyChange([now, later], '2026-12-21', { type: 'upsert', block: { ...gym, start: '07:00' } });
+    expect(out.map((x) => x.effectiveFrom)).toEqual(['2026-12-21', '2026-12-28']);
+    expect(out[1].id).toBe('v3');
+    expect(out[1].blocks.find((b) => b.id === 'g')).toMatchObject({ key: 'gym', title: 'Weights', start: '07:00' });
+  });
+
+  it('clears a field in later versions when the change removes it', () => {
+    const dated = { ...gym, endDate: '2027-03-31' };
+    const later = v('v3', '2026-12-28', [dated]);
+    const { endDate, ...open } = dated;
+    const out = applyChange([v('v1', '2026-12-01', [dated]), later], '2026-12-21', { type: 'upsert', block: open });
+    expect(out[1].blocks[0]).not.toHaveProperty('endDate');
+  });
+
+  it('adds a new block to later versions with the same id and key', () => {
+    const later = v('v3', '2026-12-28', [gym]);
+    const out = applyChange([now, later], '2026-12-21', { type: 'upsert', block: { title: 'Read', start: '22:00', days: [1], category: 'learning' } });
+    const added = out[0].blocks.find((b) => b.title === 'Read');
+    expect(added.key).toEqual(expect.any(String));
+    expect(out[1].blocks.find((b) => b.title === 'Read')).toEqual(added);
+  });
+
+  it('leaves a block deleted where a later version deleted it', () => {
+    const later = v('v3', '2026-12-28', [run]);
+    const out = applyChange([now, later], '2026-12-21', { type: 'upsert', block: { ...gym, start: '07:00' } });
+    expect(out[1].blocks.map((b) => b.id)).toEqual(['r']);
+  });
+
+  it('deletes from the chosen date on, keeping earlier days', () => {
+    const later = v('v3', '2026-12-28', [gym, run]);
+    const out = applyChange([now, later], '2026-12-21', { type: 'remove', id: 'g' });
+    expect(out.map((x) => x.blocks.map((b) => b.id))).toEqual([['r'], ['r']]);
+    expect(now.blocks.map((b) => b.id)).toEqual(['g', 'r']);
+  });
+
+  it('refuses a date before the first version', () => {
+    expect(() => applyChange([now], '2026-11-30', { type: 'remove', id: 'g' })).toThrow('No timetable in effect on 2026-11-30');
+  });
+
+  it('formats a day as "Mon 21 Dec"', () => {
+    expect(fmtDayDate('2026-12-21')).toBe('Mon 21 Dec');
   });
 });

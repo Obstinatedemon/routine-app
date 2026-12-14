@@ -1,6 +1,12 @@
 /* The page-wide box-sizing rule in index.html does not reach into shadow DOM. */
 *, *::before, *::after { box-sizing: border-box; }
 
+/* A change planned for a later date */
+.planned {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 4px 4px 4px 14px; border: 1px solid var(--line); border-radius: 14px; font-size: 15px;
+}
+
 .wrap { display: grid; gap: 12px; }
 .bar { display: flex; justify-content: space-between; gap: 8px; }
 .link, .add {

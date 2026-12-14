@@ -235,3 +235,16 @@ describe('local store: remarks', () => {
     expect((await account.listBlockLogs('2026-12-14', '2026-12-14'))[0].remark).toBe('Felt strong');
   });
 });
+
+describe('local store: listSchedules', () => {
+  it('lists every live version, oldest first', async () => {
+    localStorage.clear();
+    const store = createLocalStore('test');
+    const v = (id, effectiveFrom) => ({ id, updatedAt: 1, deleted: false, effectiveFrom, blocks: [], dayDetails: {} });
+    await store.saveSchedule(v('b', '2026-12-21'));
+    await store.saveSchedule(v('a', '2026-12-01'));
+    await store.saveSchedule(v('c', '2026-12-28'));
+    await store.remove('scheduleVersions', 'c');
+    expect((await store.listSchedules()).map((x) => x.id)).toEqual(['a', 'b']);
+  });
+});

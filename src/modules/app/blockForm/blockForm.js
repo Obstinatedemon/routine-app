@@ -1,7 +1,7 @@
 import { LightningElement, api } from 'lwc';
 import {
   CATEGORIES, WEEK, categoryInfo, findOverlaps, validateBlock, toTimeInput, fromTimeInput,
-  resolveRepeat, repeatMode
+  resolveRepeat, repeatMode, fmtDayDate
 } from 'data/model';
 
 /**
@@ -12,6 +12,10 @@ import {
 export default class BlockForm extends LightningElement {
   /** Every block in the timetable, used to flag overlaps before saving. */
   @api blocks = [];
+  /** dateKey() of today: a change can't start before it. */
+  @api today = '';
+  /** The date the change starts on unless the user picks another. */
+  @api applyFrom = '';
 
   _block = {};
   draft = { days: [] };
@@ -43,7 +47,7 @@ export default class BlockForm extends LightningElement {
   /** aria-invalid per field: 'true' when the field has an error, otherwise absent. */
   get invalid() {
     const out = {};
-    for (const k of ['title', 'start', 'end', 'days', 'category']) out[k] = this.errors[k] ? 'true' : null;
+    for (const k of ['title', 'start', 'end', 'days', 'category', 'applyFrom']) out[k] = this.errors[k] ? 'true' : null;
     return out;
   }
 
@@ -65,8 +69,19 @@ export default class BlockForm extends LightningElement {
 
   /** The block as it would be saved, repeat fields resolved. */
   get candidate() {
-    const { endMode, startDate, endDate, repeatCount, ...rest } = this.draft;
+    const { endMode, startDate, endDate, repeatCount, applyFrom, ...rest } = this.draft;
     return { ...rest, ...this.repeat.fields };
+  }
+
+  get applyFromValue() {
+    return this.draft.applyFrom || this.applyFrom || this.today || '';
+  }
+
+  get applyFromError() {
+    const from = this.applyFromValue;
+    if (!from) return 'Pick the date the change starts on.';
+    if (this.today && from < this.today) return 'Pick today or a later date.';
+    return '';
   }
 
   get blockName() {
@@ -130,7 +145,9 @@ export default class BlockForm extends LightningElement {
   }
 
   get deleteLabel() {
-    return this.confirmDelete ? 'Tap again to delete' : 'Delete block';
+    if (!this.confirmDelete) return 'Delete block';
+    const from = this.applyFromValue;
+    return from && from !== this.today ? `Tap again to delete from ${fmtDayDate(from)}` : 'Tap again to delete';
   }
 
   handleInput(event) {
@@ -166,6 +183,7 @@ export default class BlockForm extends LightningElement {
     event.preventDefault();
     const errors = validateBlock(this.draft);
     if (this.repeat.invalid && !errors.days) errors.repeat = this.repeat.line1;
+    if (this.applyFromError) errors.applyFrom = this.applyFromError;
     this.errors = errors;
     if (Object.keys(errors).length) return;
     const block = { ...this.candidate, title: this.draft.title.trim(), optional: !!this.draft.optional };
@@ -173,7 +191,8 @@ export default class BlockForm extends LightningElement {
     if (!block.detail || !block.detail.trim()) delete block.detail;
     for (const k of ['objectives', 'before', 'after']) if (!block[k].length) delete block[k];
     if (!block.askRemark) delete block.askRemark;
-    this.dispatchEvent(new CustomEvent('save', { detail: block }));
+    delete block.applyFrom;
+    this.dispatchEvent(new CustomEvent('save', { detail: { ...block, applyFrom: this.applyFromValue } }));
   }
 
   handleDelete() {
@@ -181,7 +200,12 @@ export default class BlockForm extends LightningElement {
       this.confirmDelete = true;
       return;
     }
-    this.dispatchEvent(new CustomEvent('delete', { detail: { id: this._block.id } }));
+    if (this.applyFromError) {
+      this.errors = { ...this.errors, applyFrom: this.applyFromError };
+      this.confirmDelete = false;
+      return;
+    }
+    this.dispatchEvent(new CustomEvent('delete', { detail: { id: this._block.id, applyFrom: this.applyFromValue } }));
   }
 
   handleCancel() {

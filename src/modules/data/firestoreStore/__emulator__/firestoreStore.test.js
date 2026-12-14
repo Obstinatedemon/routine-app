@@ -108,6 +108,15 @@ describe('Firestore store', () => {
     expect((await store.listBlockItems('2026-12-14')).map((i) => i.text)).toEqual(['Stretch']);
   });
 
+  it('lists every version, oldest first', async () => {
+    const { db, store } = storeFor('alice');
+    const v = (id, effectiveFrom) => ({ id, updatedAt: 1, deleted: false, effectiveFrom, blocks: [], dayDetails: {} });
+    await store.saveSchedule(v('b', '2026-12-21'));
+    await store.saveSchedule(v('a', '2026-12-01'));
+    await waitForPendingWrites(db);
+    expect((await store.listSchedules()).map((x) => x.id)).toEqual(['a', 'b']);
+  });
+
   it('saves a remark on the done mark, which the rules accept', async () => {
     const { db, store, errors } = storeFor('alice');
     await store.setBlockStatus('2026-12-14', 'gym', 'done', 'Felt strong');

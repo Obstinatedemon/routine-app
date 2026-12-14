@@ -673,3 +673,59 @@ export function dateRangeLabel(b, today) {
   if (b.endDate) return `Until ${fmtShortDate(b.endDate)}`;
   return '';
 }
+
+// ---------------------------------------------------------------------------
+// Timetable changes from a chosen date (FR-02)
+
+/**
+ * The versions to save for one block change that starts on `from`.
+ * The version in effect on `from` is updated if it starts that day, or copied
+ * into a new version that does. Later versions get the same change too, so an
+ * edit from the 21st still holds after a change already planned for the 28th;
+ * only the fields this edit changed are copied, so the 28th keeps its own edits.
+ * A block a later version deleted stays deleted there. Days before `from`
+ * never change.
+ * @param {ScheduleVersion[]} versions  every live version
+ * @param {string} from  dateKey() the change starts on
+ * @param {{ type: 'upsert', block: Partial<Block> } | { type: 'remove', id: string }} change
+ * @returns {ScheduleVersion[]}
+ */
+export function applyChange(versions, from, change) {
+  const sorted = [...versions].sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom));
+  const base = sorted.filter((v) => v.effectiveFrom <= from).pop();
+  if (!base) throw new Error(`No timetable in effect on ${from}`);
+
+  /** @type {(blocks: Block[]) => Block[]} */
+  let later;
+  let blocks;
+  if (change.type === 'remove') {
+    blocks = removeBlock(base.blocks, change.id);
+    later = (list) => removeBlock(list, change.id);
+  } else {
+    const before = change.block.id ? base.blocks.find((b) => b.id === change.block.id) : undefined;
+    blocks = upsertBlock(base.blocks, change.block);
+    const saved = before ? /** @type {Block} */ (blocks.find((b) => b.id === before.id)) : blocks[blocks.length - 1];
+    const changed = BLOCK_FIELDS.filter((f) => f !== 'id' && f !== 'key'
+      && JSON.stringify(before ? before[f] : undefined) !== JSON.stringify(saved[f]));
+    later = (list) => {
+      const there = list.find((b) => b.id === saved.id);
+      if (!there) return before ? list : [...list, saved];
+      const next = /** @type {Record<string, any>} */ ({ ...there });
+      for (const f of changed) {
+        if (saved[f] === undefined) delete next[f];
+        else next[f] = saved[f];
+      }
+      return list.map((b) => (b.id === saved.id ? /** @type {Block} */ (next) : b));
+    };
+  }
+  const target = base.effectiveFrom === from
+    ? { ...base, blocks }
+    : /** @type {ScheduleVersion} */ (newRecord({ effectiveFrom: from, blocks, dayDetails: base.dayDetails }));
+  return [target, ...sorted.filter((v) => v.effectiveFrom > from).map((v) => ({ ...v, blocks: later(v.blocks) }))];
+}
+
+/** "Mon 21 Dec" for a dateKey(). */
+export const fmtDayDate = (/** @type {string} */ key) => {
+  const [y, m, d] = key.split('-').map(Number);
+  return new Date(y, m - 1, d, 12).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+};

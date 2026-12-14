@@ -1,11 +1,12 @@
 import { LightningElement, api } from 'lwc';
 import { getStore } from 'data/store';
-import { WEEK, blocksForDay, dateRangeLabel, editedVersion, upsertBlock, removeBlock } from 'data/model';
+import { WEEK, applyChange, blocksForDay, dateRangeLabel, fmtDayDate } from 'data/model';
 
 /**
  * The timetable editor: pick a weekday, see its blocks in time order, and add,
- * edit or delete blocks. Edits are saved as a version effective `today`, so
- * past days never change. Fires `close` when the user goes back.
+ * edit or delete blocks. Each change starts on a date the user picks (today by
+ * default), so earlier days never change. A change already planned for a later
+ * date can be viewed and edited too. Fires `close` when the user goes back.
  */
 export default class Timetable extends LightningElement {
   /** The version in effect today. The parent keeps it current. */
@@ -14,6 +15,53 @@ export default class Timetable extends LightningElement {
   @api today;
 
   selectedDay = new Date().getDay();
+  /** Every version, to find a change planned after today. */
+  versions = [];
+  /** Showing the next planned change instead of today's timetable. */
+  viewingNext = false;
+  unsubscribe;
+
+  connectedCallback() {
+    this.unsubscribe = getStore().subscribe('scheduleVersions', () => this.loadVersions());
+    this.loadVersions();
+  }
+
+  disconnectedCallback() {
+    if (this.unsubscribe) this.unsubscribe();
+  }
+
+  async loadVersions() {
+    this.versions = await getStore().listSchedules();
+  }
+
+  /** The next version that starts after today, if any. */
+  get nextVersion() {
+    return this.versions.find((v) => v.effectiveFrom > this.today) || null;
+  }
+
+  /** The timetable on screen: today's, or the planned change's. */
+  get shown() {
+    return this.viewingNext && this.nextVersion ? this.nextVersion : this.schedule;
+  }
+
+  /** The date a change made on this screen starts on, unless the user picks another. */
+  get applyFrom() {
+    return this.viewingNext && this.nextVersion ? this.nextVersion.effectiveFrom : this.today;
+  }
+
+  get planned() {
+    const next = this.nextVersion;
+    if (!next) return null;
+    const when = fmtDayDate(next.effectiveFrom);
+    return this.viewingNext
+      ? { text: `Showing the timetable from ${when}.`, action: 'Back to today' }
+      : { text: `A change starts on ${when}.`, action: 'View' };
+  }
+
+  handleTogglePlanned() {
+    this.viewingNext = !this.viewingNext;
+    this.message = '';
+  }
   /** The block open in the form, or null for the list. */
   editing = null;
   saving = false;
@@ -31,8 +79,8 @@ export default class Timetable extends LightningElement {
   }
 
   get blocks() {
-    if (!this.schedule) return [];
-    return blocksForDay(this.schedule.blocks, this.selectedDay).map((b) => ({
+    if (!this.shown) return [];
+    return blocksForDay(this.shown.blocks, this.selectedDay).map((b) => ({
       ...b,
       meta: [b.range, b.category, b.optional ? 'optional' : null, dateRangeLabel(b, this.today)]
         .filter(Boolean).join(' · ')
@@ -44,7 +92,7 @@ export default class Timetable extends LightningElement {
   }
 
   get allBlocks() {
-    return this.schedule ? this.schedule.blocks : [];
+    return this.shown ? this.shown.blocks : [];
   }
 
   handleDay(event) {
@@ -56,14 +104,14 @@ export default class Timetable extends LightningElement {
     this.message = '';
     this.editing = {
       title: '', start: '', end: null, days: [this.selectedDay],
-      category: 'routine', optional: false, detail: '', startDate: this.today
+      category: 'routine', optional: false, detail: '', startDate: this.applyFrom
     };
   }
 
   handleOpen(event) {
     this.message = '';
     const id = event.currentTarget.dataset.id;
-    this.editing = this.schedule.blocks.find((b) => b.id === id) || null;
+    this.editing = this.shown.blocks.find((b) => b.id === id) || null;
   }
 
   handleCancel() {
@@ -75,22 +123,32 @@ export default class Timetable extends LightningElement {
   }
 
   async handleSave(event) {
-    await this.save(upsertBlock(this.schedule.blocks, event.detail), `Saved “${event.detail.title}”.`);
+    const { applyFrom, ...block } = event.detail;
+    await this.save(applyFrom, { type: 'upsert', block }, `Saved “${block.title}”`);
   }
 
   async handleDelete(event) {
-    const block = this.schedule.blocks.find((b) => b.id === event.detail.id);
-    await this.save(removeBlock(this.schedule.blocks, event.detail.id), `Deleted “${block ? block.title : 'block'}”.`);
+    const { id, applyFrom } = event.detail;
+    const block = this.shown.blocks.find((b) => b.id === id);
+    await this.save(applyFrom, { type: 'remove', id }, `Deleted “${block ? block.title : 'block'}”`);
   }
 
-  /** @param {import('data/model').Block[]} blocks @param {string} done */
-  async save(blocks, done) {
+  /**
+   * Save one change from a date, with every version it touches.
+   * @param {string} from
+   * @param {Parameters<typeof applyChange>[2]} change
+   * @param {string} done
+   */
+  async save(from, change, done) {
     if (this.saving) return;
     this.saving = true;
     try {
-      await getStore().saveSchedule(editedVersion(this.schedule, blocks, this.today));
+      const store = getStore();
+      const versions = await store.listSchedules();
+      for (const v of applyChange(versions, from, change)) await store.saveSchedule(v);
       this.editing = null;
-      this.message = done;
+      this.message = from === this.today ? `${done}.` : `${done}, from ${fmtDayDate(from)}.`;
+      await this.loadVersions();
     } catch (e) {
       this.message = 'Could not save. Try again.';
     } finally {
