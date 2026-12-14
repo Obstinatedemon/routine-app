@@ -133,3 +133,39 @@ input.round:checked {
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.5l4 4 8-9' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
     center / 70% no-repeat;
 }
+
+/* Earlier today (RT-83): blocks that are over, with their details. */
+.earlier { display: grid; gap: 4px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 20px; background: var(--card); }
+.earlier-head {
+  display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 6px 10px; border: 0; background: none;
+  color: var(--ink); font: inherit; text-align: left;
+}
+.earlier-text { display: grid; flex-grow: 1; }
+.earlier-title { font-size: 17px; font-weight: 700; }
+.earlier-sum { font-size: 13px; color: var(--muted); }
+.chevron { display: inline-block; line-height: 1; font-size: 20px; color: var(--muted); transition: transform 150ms ease-out; }
+.chevron.open { transform: rotate(180deg); }
+.earlier-list { display: grid; margin: 0; padding: 0; list-style: none; }
+.e-item { border-top: 1px solid var(--line); }
+.e-row {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px; padding: 6px 10px; border: 0;
+  background: none; color: var(--ink); font: inherit; text-align: left;
+}
+.e-text { display: grid; flex-grow: 1; min-width: 0; }
+.e-title { font-weight: 600; overflow-wrap: anywhere; }
+.e-meta { font-size: 13px; color: var(--muted); }
+.e-chip { flex-shrink: 0; padding: 3px 8px; border-radius: 10px; background: var(--bg); font-size: 12px; font-weight: 600; color: var(--muted); }
+.e-chip.done { color: #166534; }
+.e-chip.pending { color: var(--accent-ink); }
+.e-details { display: grid; gap: 8px; padding: 0 10px 12px 32px; }
+.e-tasks { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.e-task { display: flex; gap: 8px; font-size: 15px; }
+.e-task.done { color: var(--muted); }
+.e-mark { width: 16px; flex-shrink: 0; text-align: center; }
+.e-done {
+  justify-self: start; min-height: 44px; padding: 0 16px; border: 0; border-radius: 12px;
+  background: var(--accent); color: #fff; font: 600 15px var(--font);
+}
+@media (prefers-color-scheme: dark) {
+  .e-chip.done { color: #4ade80; }
+}

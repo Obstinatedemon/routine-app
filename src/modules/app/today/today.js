@@ -1,7 +1,7 @@
 import { LightningElement, api } from 'lwc';
 import { getStore } from 'data/store';
 import {
-  blocksForDate, blockNotes, categoryInfo, currentAndNext, dateKey, dayOf, todayKey, fmtClock, fmtMinutes, plansByDate, taskWhen, todaysTasks, upcomingBlocks
+  blocksForDate, blockNotes, categoryInfo, currentAndNext, dateKey, dayOf, daySeconds, todayKey, fmtClock, fmtMinutes, plansByDate, taskWhen, todaysTasks, upcomingBlocks
 } from 'data/model';
 import { inARowText, loadOwnStreaks } from 'data/streaks';
 import { clockInfo } from 'data/clocks';
@@ -10,6 +10,8 @@ import { clockInfo } from 'data/clocks';
 const TODAY_TASK = 'task:';
 
 const STATUS_LINE = { done: 'Done ✓', skipped: 'Skipped' };
+/** How an earlier block stands (RT-83). */
+const EARLIER_CHIP = { done: 'Done ✓', skipped: 'Skipped' };
 
 /** Dot colour for "Free time" and "Sleep", which are not real blocks. */
 const IDLE_COLOR = '#c8c8c3';
@@ -34,6 +36,11 @@ export default class Today extends LightningElement {
   statusByKey = {};
   /** Today's remarks: block key -> text. */
   remarkByKey = {};
+  /** Today's marks in full, with remarks and files (RT-83). */
+  logByKey = {};
+  /** Whether "Earlier today" is open, and which of its blocks are. */
+  earlierOpen = false;
+  earlierKeys = {};
   /** Key of the block whose "Any remarks?" panel is open, or ''. */
   remarkOpenFor = '';
   focusRemark = false;
@@ -185,6 +192,7 @@ export default class Today extends LightningElement {
     if (date !== this.loadedFor) return; // the day changed while loading
     this.statusByKey = Object.fromEntries(logs.map((l) => [l.blockKey, l.status]));
     this.remarkByKey = Object.fromEntries(logs.filter((l) => l.remark).map((l) => [l.blockKey, l.remark]));
+    this.logByKey = Object.fromEntries(logs.map((l) => [l.blockKey, l]));
     this.checksByKey = Object.fromEntries(checks.map((c) => [c.blockKey, c.checked]));
     this.refreshStreaks();
   }
@@ -419,5 +427,115 @@ export default class Today extends LightningElement {
 
   get hasUpcoming() {
     return this.upcoming.length > 0;
+  }
+
+  // ---- Earlier today (RT-83): blocks that are over, latest first ----
+
+  get earlierBlocks() {
+    const min = Math.floor(daySeconds(this.now) / 60);
+    // The running block hasn't ended, so it stays on the Now card.
+    return this.blocks
+      .filter((b) => b.endMin <= min)
+      .sort((a, b) => b.startMin - a.startMin);
+  }
+
+  get hasEarlier() {
+    return this.earlierBlocks.length > 0;
+  }
+
+  get earlierLabel() {
+    const n = this.earlierBlocks.length;
+    const done = this.earlierBlocks.filter((b) => this.statusByKey[b.key] === 'done').length;
+    return `${n} ${n === 1 ? 'block' : 'blocks'} · ${done} done`;
+  }
+
+  get earlierExpanded() {
+    return String(this.earlierOpen);
+  }
+
+  get earlierChevron() {
+    return this.earlierOpen ? 'chevron open' : 'chevron';
+  }
+
+  get earlier() {
+    return this.earlierBlocks.map((b) => {
+      const status = this.statusByKey[b.key];
+      const open = Boolean(this.earlierKeys[b.key]);
+      const checked = this.checksByKey[b.key] || [];
+      const mine = this.blockItems.filter((i) => i.blockKey === b.key);
+      const tasks = [
+        ...(b.objectives || []).map((o) => ({ id: o.id, text: o.text, done: checked.includes(o.id) })),
+        ...mine.map((i) => ({ id: TODAY_TASK + i.id, text: i.text, done: Boolean(i.done) }))
+      ].map((t) => ({ ...t, cls: t.done ? 'e-task done' : 'e-task', mark: t.done ? '✓' : '○' }));
+      const log = status === 'done' ? this.logByKey[b.key] || null : null;
+      const files = (log && log.attachments) || [];
+      return {
+        key: b.key,
+        title: b.title,
+        time: b.range,
+        chip: EARLIER_CHIP[status] || 'Not marked',
+        chipCls: `e-chip ${status || 'pending'}`,
+        summary: [
+          tasks.length ? `${tasks.filter((t) => t.done).length} of ${tasks.length} tasks` : '',
+          log && log.remark ? 'remark' : '',
+          files.length ? `${files.length} ${files.length === 1 ? 'file' : 'files'}` : ''
+        ].filter(Boolean).join(' · '),
+        dotStyle: `background: ${categoryInfo(b.category).color}`,
+        open,
+        expanded: String(open),
+        chevronCls: open ? 'chevron open' : 'chevron',
+        label: `${b.title}, ${b.range}, ${(EARLIER_CHIP[status] || 'not marked').replace(' ✓', '').toLowerCase()}`,
+        tasks,
+        hasTasks: tasks.length > 0,
+        pending: !status,
+        log
+      };
+    });
+  }
+
+  handleEarlierToggle() {
+    this.earlierOpen = !this.earlierOpen;
+  }
+
+  handleEarlierRow(event) {
+    const key = event.currentTarget.dataset.key;
+    this.earlierKeys = { ...this.earlierKeys, [key]: !this.earlierKeys[key] };
+  }
+
+  /** Marks an earlier block done, late; then it can take a remark and files. */
+  async handleEarlierDone(event) {
+    const key = event.currentTarget.dataset.key;
+    const b = this.blocks.find((x) => x.key === key);
+    this.statusByKey = { ...this.statusByKey, [key]: 'done' };
+    this.announcement = b ? `${b.title} marked done` : '';
+    this.error = '';
+    try {
+      await getStore().setBlockStatus(todayKey(this._now), key, 'done');
+    } catch (e) {
+      this.error = 'Couldn’t save that. Try again.';
+      this.announcement = this.error;
+      await this.loadMarks();
+    }
+  }
+
+  /** Saves an earlier block's remark and file references on its mark. */
+  async handleEarlierNote(event) {
+    const key = event.currentTarget.dataset.key;
+    const log = this.logByKey[key];
+    if (!log) return;
+    const { remark, attachments } = event.detail;
+    const next = { ...log, remark, attachments, updatedAt: Date.now() };
+    if (!remark) delete next.remark;
+    this.logByKey = { ...this.logByKey, [key]: next };
+    const { [key]: _was, ...rest } = this.remarkByKey;
+    this.remarkByKey = remark ? { ...rest, [key]: remark } : rest;
+    this.error = '';
+    try {
+      await getStore().saveBlockLog(next);
+    } catch (e) {
+      this.error = 'Couldn’t save that. Try again.';
+      this.announcement = this.error;
+      await this.loadMarks();
+    }
   }
 }
