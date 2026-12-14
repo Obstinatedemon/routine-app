@@ -3,6 +3,7 @@ import { getStore } from 'data/store';
 import {
   blocksForDate, blockNotes, categoryInfo, currentAndNext, dateKey, fmtClock, fmtMinutes, upcomingBlocks
 } from 'data/model';
+import { inARowText, loadOwnStreaks } from 'data/streaks';
 
 const STATUS_LINE = { done: 'Done ✓', skipped: 'Skipped' };
 
@@ -39,6 +40,8 @@ export default class Today extends LightningElement {
   /** Spoken to screen readers after a tap. */
   announcement = '';
   error = '';
+  /** Day and block streaks (RT-15); empty until counted. */
+  streaks = { day: 0, blocks: {} };
   connected = false;
   unsubscribe;
 
@@ -55,7 +58,11 @@ export default class Today extends LightningElement {
   connectedCallback() {
     this.connected = true;
     const store = getStore();
-    const offs = [store.subscribe('blockLogs', () => this.loadMarks()), store.subscribe('blockChecks', () => this.loadMarks())];
+    const offs = [
+      store.subscribe('blockLogs', () => this.loadMarks()),
+      store.subscribe('blockChecks', () => this.loadMarks()),
+      store.subscribe('settings', () => this.refreshStreaks())
+    ];
     this.unsubscribe = () => offs.forEach((off) => off());
     this.loadMarks();
   }
@@ -73,6 +80,26 @@ export default class Today extends LightningElement {
     this.statusByKey = Object.fromEntries(logs.map((l) => [l.blockKey, l.status]));
     this.remarkByKey = Object.fromEntries(logs.filter((l) => l.remark).map((l) => [l.blockKey, l.remark]));
     this.checksByKey = Object.fromEntries(checks.map((c) => [c.blockKey, c.checked]));
+    this.refreshStreaks();
+  }
+
+  /** Streaks are extra: if counting fails, Today carries on without them. */
+  async refreshStreaks() {
+    try {
+      this.streaks = await loadOwnStreaks(getStore(), this._now);
+    } catch (e) {
+      console.error('Streaks', e);
+    }
+  }
+
+  get dayStreak() {
+    const n = this.streaks.day;
+    return n > 0 ? `${n}-day streak` : '';
+  }
+
+  /** @param {string} key */
+  inARow(key) {
+    return inARowText(this.streaks.blocks[key]);
   }
 
   /**
@@ -211,7 +238,7 @@ export default class Today extends LightningElement {
         statusLine: (STATUS_LINE[status] || '') + (status === 'done' && this.remarkByKey[b.key] ? ` · Remark: ${this.remarkByKey[b.key]}` : ''),
         askingRemark: status === 'done' && this.remarkOpenFor === b.key,
         title: b.title,
-        time: `${b.range} · ${label}${b.optional ? ' · optional' : ''}`,
+        time: [b.range, label, b.optional ? 'optional' : '', this.inARow(b.key)].filter(Boolean).join(' · '),
         left: `${fmtMinutes(Math.ceil(state.secondsLeft / 60))} left`,
         pct: String(pct),
         fillStyle: `width: ${Math.max(3, pct)}%`,
@@ -253,7 +280,7 @@ export default class Today extends LightningElement {
         title: u.title,
         time: u.range,
         inText: u.tomorrow ? `Tomorrow · ${fmtClock(u.startMin)}` : `in ${fmtMinutes(Math.ceil(u.secondsUntil / 60))}`,
-        taskLine: [label + (u.optional ? ' · optional' : '')].concat(notes).join(' · '),
+        taskLine: [label + (u.optional ? ' · optional' : ''), this.inARow(u.key)].filter(Boolean).concat(notes).join(' · '),
         beforeLine: listLine(u.before),
         afterLine: listLine(u.after),
         dotStyle: `background: ${color}`,

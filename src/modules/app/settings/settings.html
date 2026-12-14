@@ -27,5 +27,18 @@
       </template>
       <p class="hint">To turn reminders off for one block, edit it in the Week timetable.</p>
     </section>
+
+    <section class="card" aria-labelledby="streaks-heading">
+      <h2 id="streaks-heading">Streaks</h2>
+      <label class="field">
+        <span>A day counts as complete at</span>
+        <select name="streakThreshold" onchange={handleThreshold}>
+          <template for:each={thresholdOptions} for:item="o">
+            <option key={o.value} value={o.value} selected={o.selected}>{o.label}</option>
+          </template>
+        </select>
+      </label>
+      <p class="hint">Your day streak grows each day you reach this.</p>
+    </section>
   </div>
 </template>

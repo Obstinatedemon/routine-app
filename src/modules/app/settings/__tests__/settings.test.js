@@ -90,3 +90,27 @@ describe('app-settings: quiet hours', () => {
     expect(onClose).toHaveBeenCalled();
   });
 });
+
+describe('app-settings: streak threshold (RT-15)', () => {
+  it('starts at 80% and saves another choice on the settings record', async () => {
+    const el = await mount();
+    const select = $(el, 'select[name="streakThreshold"]');
+    expect([...select.options].map((o) => o.value)).toEqual(['50', '60', '70', '80', '90', '100']);
+    expect([...select.options].find((o) => o.selected).textContent).toBe('80% of its blocks done');
+    select.value = '60';
+    select.dispatchEvent(new CustomEvent('change'));
+    await flush();
+    expect((await store.getSettings()).streakThreshold).toBe(60);
+  });
+
+  it('keeps quiet hours when the threshold changes, and the other way round', async () => {
+    const el = await mount();
+    $(el, '.switch-row').click();
+    await flush();
+    const select = $(el, 'select[name="streakThreshold"]');
+    select.value = '90';
+    select.dispatchEvent(new CustomEvent('change'));
+    await flush();
+    expect(await store.getSettings()).toMatchObject({ streakThreshold: 90, quietHours: { on: true } });
+  });
+});
