@@ -119,6 +119,21 @@ describe('app-block-form', () => {
     expect($(el, '.cat.on').textContent.trim()).toBe('Temple');
   });
 
+  it('saves Takes meetings only when it is on (RT-58)', async () => {
+    const el = mount(gym);
+    const onSave = jest.fn();
+    el.addEventListener('save', onSave);
+    const sw = $(el, '.takes-meetings');
+    expect(sw.getAttribute('aria-checked')).toBe('false');
+    await submit(el);
+    expect('takesMeetings' in onSave.mock.calls[0][0].detail).toBe(false);
+    sw.click();
+    await flush();
+    expect(sw.getAttribute('aria-checked')).toBe('true');
+    await submit(el);
+    expect(onSave.mock.calls[1][0].detail.takesMeetings).toBe(true);
+  });
+
   it('turns the optional switch on and saves it', async () => {
     const el = mount(gym);
     const onSave = jest.fn();

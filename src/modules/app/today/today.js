@@ -1,6 +1,6 @@
 import { LightningElement, api } from 'lwc';
 import { getStore } from 'data/store';
-import { meetingRows } from 'data/meetings';
+import { meetingRows, setPlacement } from 'data/meetings';
 import {
   blocksForDate, blockNotes, categoryInfo, currentAndNext, dateKey, dayOf, daySeconds, todayKey, fmtClock, fmtMinutes, plansByDate, taskWhen, todaysTasks, upcomingBlocks
 } from 'data/model';
@@ -216,12 +216,42 @@ export default class Today extends LightningElement {
     }
   }
 
-  get meetingsToday() {
+  /** Hidden meetings (RT-58) show only after "Show hidden". */
+  showHiddenMeetings = false;
+
+  get meetingRowsAll() {
     return meetingRows(this.meetings, this.blocks);
+  }
+
+  get meetingsToday() {
+    return this.meetingRowsAll.filter((m) => this.showHiddenMeetings || !m.hidden);
   }
 
   get hasMeetings() {
     return this.meetings.length > 0;
+  }
+
+  get hiddenMeetingsLabel() {
+    const n = this.meetingRowsAll.filter((m) => m.hidden).length;
+    if (!n) return '';
+    if (this.showHiddenMeetings) return 'Hide hidden meetings';
+    return n === 1 ? 'Show 1 hidden meeting' : `Show ${n} hidden meetings`;
+  }
+
+  handleShowHidden() {
+    this.showHiddenMeetings = !this.showHiddenMeetings;
+  }
+
+  /** Meetings placed under one block, for the Now card. */
+  meetingsIn(key) {
+    return this.meetingRowsAll.filter((m) => m.where === 'block' && m.blockKey === key);
+  }
+
+  async handlePlacement(event) {
+    const m = this.meetings.find((x) => x.id === event.target.dataset.id);
+    if (!m) return;
+    await setPlacement(getStore(), m, event.target.value);
+    await this.loadMeetings();
   }
 
   async loadPlans() {
@@ -419,7 +449,6 @@ export default class Today extends LightningElement {
     return this.schedule ? upcomingBlocks(this.schedule, this.now, 2, this.plans) : [];
   }
 
-  /** The Now card: a real block, or Free time / Sleep until the next one. */
   /** A new account has no blocks at all yet (RT-47). */
   get noTimetable() {
     return !this.schedule || !this.schedule.blocks || this.schedule.blocks.length === 0;
@@ -429,6 +458,7 @@ export default class Today extends LightningElement {
     this.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'timetable' } }));
   }
 
+  /** The Now card: a real block, or Free time / Sleep until the next one. */
   get current() {
     const state = currentAndNext(this.blocks, this.now);
     const b = state.current;
@@ -438,8 +468,11 @@ export default class Today extends LightningElement {
       const notes = blockNotes(this.schedule, this.now, b);
       const mine = this.blockItems.filter((i) => i.blockKey === b.key);
       const status = this.statusByKey[b.key];
+      const meetings = this.meetingsIn(b.key);
       return {
         isBlock: true,
+        meetings,
+        hasMeetings: meetings.length > 0,
         isPending: !status,
         statusLine: (STATUS_LINE[status] || '') + (status === 'done' && this.remarkByKey[b.key] ? ` · Remark: ${this.remarkByKey[b.key]}` : ''),
         askingRemark: status === 'done' && this.remarkOpenFor === b.key,

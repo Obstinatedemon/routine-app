@@ -50,6 +50,15 @@
         <span class="track" aria-hidden="true"><span class="knob"></span></span>
       </button>
 
+      <button type="button" class="switch-row takes-meetings" role="switch" aria-checked={meetingsChecked}
+        onclick={handleTakesMeetings}>
+        <span class="switch-text">
+          <span>Takes meetings</span>
+          <small>Meetings during this block show inside it, with a Join button</small>
+        </span>
+        <span class="track" aria-hidden="true"><span class="knob"></span></span>
+      </button>
+
       <button type="button" class="switch-row remind" role="switch" aria-checked={remindChecked}
         onclick={handleRemind}>
         <span class="switch-text">

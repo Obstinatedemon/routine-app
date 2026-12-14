@@ -684,4 +684,28 @@ describe('meetings on Today (RT-35)', () => {
     expect(text(el, '.m-clash')).toBe('Clashes with Gym');
     expect($(el, '.m-join').getAttribute('href')).toBe('https://meet.google.com/a-b-c');
   });
+
+  it('shows a meeting inside a block that takes meetings, and lets one meeting be hidden (RT-58)', async () => {
+    const sched = ensureBlockIds({ ...SEED, blocks: SEED.blocks.map((b) => (b.key === 'gym' ? { ...b, takesMeetings: true } : b)) });
+    await getStore().saveMeeting({ id: 'm1', updatedAt: 1, deleted: false, source: 'phone', calendarId: 'c', eventId: 'e',
+      date: '2026-12-14', start: '09:30', end: '10:00', allDay: false, title: 'Coach call', joinUrl: 'https://meet.google.com/a-b-c' });
+    const el = createElement('app-today', { is: Today });
+    el.schedule = sched;
+    el.now = new Date(2026, 11, 14, 9, 0);
+    document.body.appendChild(el);
+    await flush();
+    expect(all(el, '.block-meetings .m-title')).toEqual(['Coach call']);
+    expect(text(el, '.m-place-label')).toBe('In Gym');
+    expect($(el, '.m-clash')).toBeNull();
+    const select = $(el, '.m-place');
+    select.value = 'hidden';
+    select.dispatchEvent(new CustomEvent('change'));
+    await flush();
+    expect($(el, '.block-meetings')).toBeNull();
+    expect(all(el, '.meet .m-title')).toEqual([]);
+    expect(text(el, '.show-hidden')).toBe('Show 1 hidden meeting');
+    $(el, '.show-hidden').click();
+    await flush();
+    expect(all(el, '.meet .m-title')).toEqual(['Coach call']);
+  });
 });
