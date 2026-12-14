@@ -15,6 +15,20 @@ const watching = !!process.env.ROLLUP_WATCH;
 // but can't sign in, which is fine for CI.
 const firebaseConfig = existsSync('firebase.config.json') ? readFileSync('firebase.config.json', 'utf8') : 'null';
 
+// Calendar sign-in on the web (RT-34): public OAuth client ids, kept out of git
+// like the Firebase config. Google's comes from calendar.config.json, or else the
+// web client in google-services.json; Microsoft's from calendar.config.json.
+const calendarConfig = (() => {
+  const own = existsSync('calendar.config.json') ? JSON.parse(readFileSync('calendar.config.json', 'utf8')) : {};
+  let googleClientId = own.googleClientId || '';
+  if (!googleClientId && existsSync('android/app/google-services.json')) {
+    const gs = JSON.parse(readFileSync('android/app/google-services.json', 'utf8'));
+    const web = ((gs.client && gs.client[0] && gs.client[0].oauth_client) || []).find((o) => o.client_type === 3);
+    googleClientId = web ? web.client_id : '';
+  }
+  return JSON.stringify({ googleClientId, microsoftClientId: own.microsoftClientId || '' });
+})();
+
 // Tiny inline plugin: copy public/ (the HTML shell and web app files) next to the bundle.
 const copyHtml = () => ({
   name: 'copy-html',
@@ -38,7 +52,8 @@ export default {
     replace({
       preventAssignment: true,
       'process.env.NODE_ENV': JSON.stringify(watching ? 'development' : 'production'),
-      __FIREBASE_CONFIG__: firebaseConfig
+      __FIREBASE_CONFIG__: firebaseConfig,
+      __CALENDAR_CONFIG__: calendarConfig
     }),
     // Lets us import npm packages (Firebase in step 2) by bare name.
     resolve({ browser: true }),
