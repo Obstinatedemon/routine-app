@@ -460,8 +460,14 @@ describe('app-timetable: timetable file (RT-72)', () => {
     const save = jest.spyOn(backup, 'saveBackup').mockResolvedValue('Documents/routine-timetable-2026-12-14.json');
     const el = mount();
     await flush();
+    expect($(el, '.file-card')).toBeNull(); // nothing at the bottom any more (RT-98)
+    expect($(el, '.export-tt')).toBeNull();
+    $(el, '.more').click();
+    await flush();
+    expect($(el, '.more').getAttribute('aria-expanded')).toBe('true');
     $(el, '.export-tt').click();
     await flush();
+    expect($(el, '.more-menu')).toBeNull();
     expect(save.mock.calls[0][0]).toBe('routine-timetable-2026-12-14.json');
     expect(save.mock.calls[0][1]).toMatchObject({ kind: 'timetable' });
     expect($(el, '.message').textContent).toBe('Timetable saved to Documents/routine-timetable-2026-12-14.json.');
@@ -494,5 +500,18 @@ describe('app-timetable: timetable file (RT-72)', () => {
     expect(imp).toHaveBeenCalledWith(getStore(), expect.objectContaining({ blocks: expect.any(Array) }), '2026-12-21');
     expect($(el, '.message').textContent).toBe('Timetable imported, from Mon 21 Dec.');
     expect(getStore().listSchedules).toHaveBeenCalled();
+  });
+
+  it('opens the file picker from the ⋮ menu beside Add block (RT-98)', async () => {
+    const el = mount();
+    await flush();
+    const opened = jest.fn();
+    $(el, '.import-tt').click = opened;
+    $(el, '.more').click();
+    await flush();
+    $(el, '.load-tt').click();
+    await flush();
+    expect(opened).toHaveBeenCalledTimes(1);
+    expect($(el, '.more-menu')).toBeNull();
   });
 });

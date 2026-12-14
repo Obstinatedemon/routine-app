@@ -335,7 +335,28 @@ export default class Timetable extends LightningElement {
   importTt = null;
   importFrom = '';
 
+  /** The ⋮ menu beside Add block holds the timetable file actions (RT-98). */
+  moreOpen = false;
+
+  get moreExpanded() {
+    return this.moreOpen ? 'true' : 'false';
+  }
+
+  get showFileCard() {
+    return !!(this.fileError || this.importTt);
+  }
+
+  handleMore() {
+    this.moreOpen = !this.moreOpen;
+  }
+
+  handleLoadPick() {
+    this.moreOpen = false;
+    this.template.querySelector('.import-tt').click();
+  }
+
   async handleExportTimetable() {
+    this.moreOpen = false;
     this.fileError = '';
     try {
       const now = new Date();

@@ -9,8 +9,35 @@
     <template lwc:else>
       <div class="bar">
         <button type="button" class="link" onclick={handleBack}>‹ Today</button>
-        <button lwc:if={canEdit} type="button" class="add" onclick={handleAdd}>+ Add block</button>
+        <div class="bar-end">
+          <button lwc:if={canEdit} type="button" class="add" onclick={handleAdd}>+ Add block</button>
+          <button type="button" class="more" aria-label="Timetable file" aria-haspopup="true"
+            aria-expanded={moreExpanded} onclick={handleMore}>⋮</button>
+          <div lwc:if={moreOpen} class="more-menu" role="menu">
+            <button type="button" role="menuitem" class="export-tt" onclick={handleExportTimetable}>Save timetable to a file</button>
+            <button type="button" role="menuitem" class="load-tt" onclick={handleLoadPick}>Load from a file</button>
+          </div>
+        </div>
+        <input class="sr-only import-tt" type="file" tabindex="-1" aria-hidden="true"
+          accept="application/json,.json" onchange={handleImportTimetableFile} />
       </div>
+
+      <section lwc:if={showFileCard} class="card file-card" aria-label="Timetable file">
+        <p lwc:if={fileError} class="error" role="alert">{fileError}</p>
+        <template lwc:if={importTt}>
+          <p class="tt-preview">{importTt.summary}</p>
+          <p class="tt-days">{importTt.byDay}</p>
+          <p lwc:if={importTt.changes} class="tt-changes">{importTt.changes}</p>
+          <label class="tt-from">
+            <span>Use it from</span>
+            <input type="date" class="tt-date" value={importFrom} min={today} onchange={handleImportFrom} />
+          </label>
+          <div class="file-actions">
+            <button type="button" class="file-btn tt-cancel" onclick={handleImportCancel}>Cancel</button>
+            <button type="button" class="file-btn primary tt-go" onclick={handleImportTimetable}>Import</button>
+          </div>
+        </template>
+      </section>
 
       <div class="week" role="group" aria-label="Week">
         <button type="button" class="step" aria-label="Previous week" onclick={handlePrevWeek}>‹</button>
@@ -71,29 +98,6 @@
       </section>
       <p class="hint">Each change starts on the date you pick: today, or the first day of a later week. Earlier days keep the timetable they had. Open a block to add a task for that date only.</p>
 
-      <section class="card file-card" aria-label="Timetable file">
-        <div class="file-actions">
-          <button type="button" class="file-btn export-tt" onclick={handleExportTimetable}>Save timetable to a file</button>
-          <label class="file-btn">
-            <span>Load from a file</span>
-            <input class="sr-only import-tt" type="file" accept="application/json,.json" onchange={handleImportTimetableFile} />
-          </label>
-        </div>
-        <p lwc:if={fileError} class="error" role="alert">{fileError}</p>
-        <template lwc:if={importTt}>
-          <p class="tt-preview">{importTt.summary}</p>
-          <p class="tt-days">{importTt.byDay}</p>
-          <p lwc:if={importTt.changes} class="tt-changes">{importTt.changes}</p>
-          <label class="tt-from">
-            <span>Use it from</span>
-            <input type="date" class="tt-date" value={importFrom} min={today} onchange={handleImportFrom} />
-          </label>
-          <div class="file-actions">
-            <button type="button" class="file-btn tt-cancel" onclick={handleImportCancel}>Cancel</button>
-            <button type="button" class="file-btn primary tt-go" onclick={handleImportTimetable}>Import</button>
-          </div>
-        </template>
-      </section>
     </template>
   </div>
 </template>
