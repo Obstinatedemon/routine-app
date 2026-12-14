@@ -65,6 +65,10 @@ export default class Search extends LightningElement {
     return searchNotes(this.query, { items: this.items, schedule: this.schedule, logs: this.logs }).map((r) => ({
       ...r,
       showTitle: r.title !== r.text,
+      // Tasks can be edited and deleted from here (RT-95); remarks and timetable notes belong to their block.
+      itemId: r.kind === 'task' ? r.id.slice('item_'.length) : '',
+      editLabel: `Edit ${r.title}`,
+      deleteLabel: `Delete ${r.title}`,
       kindLabel: r.kind === 'task' ? 'Task' : r.kind === 'remark' ? 'Remark' : 'Timetable'
     }));
   }
@@ -82,6 +86,46 @@ export default class Search extends LightningElement {
 
   handleInput(event) {
     this.query = event.target.value;
+  }
+
+  // ---- Edit and delete a task (RT-95) ----
+
+  /** The task open in the editor, or null. */
+  editing = null;
+  /** The task just deleted, for Undo. */
+  removed = null;
+
+  handleEdit(event) {
+    this.editing = this.items.find((i) => i.id === event.currentTarget.dataset.id) || null;
+    this.removed = null;
+  }
+
+  /** The editor saved, deleted or cancelled: show the results as they are now. */
+  async handleEditorClose() {
+    this.editing = null;
+    this.focused = false;
+    await this.load();
+  }
+
+  async handleDelete(event) {
+    const item = this.items.find((i) => i.id === event.currentTarget.dataset.id);
+    if (!item) return;
+    this.items = this.items.filter((i) => i.id !== item.id);
+    this.removed = item;
+    try {
+      await getStore().saveItem({ ...item, deleted: true });
+    } catch (e) {
+      this.error = 'Couldn’t delete that. Try again.';
+      this.removed = null;
+      await this.load();
+    }
+  }
+
+  async handleUndo() {
+    const item = this.removed;
+    this.removed = null;
+    this.items = [...this.items, item];
+    await getStore().saveItem({ ...item, deleted: false });
   }
 
   handleBack() {

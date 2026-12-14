@@ -1,5 +1,8 @@
 <template>
-  <div class="page">
+  <template lwc:if={editing}>
+    <app-task-editor task={editing} schedule={schedule} now={now} onclose={handleEditorClose}></app-task-editor>
+  </template>
+  <div lwc:else class="page">
     <button type="button" class="back" onclick={handleBack}>‹ Today</button>
     <label class="field">
       <span class="sr-only">Search notes</span>
@@ -7,6 +10,10 @@
     </label>
     <p lwc:if={error} class="error" role="alert">{error}</p>
     <p class="summary" role="status" aria-live="polite">{summary}</p>
+    <div lwc:if={removed} class="undo-bar" role="status">
+      <span>Deleted “{removed.text}”.</span>
+      <button type="button" class="undo" onclick={handleUndo}>Undo</button>
+    </div>
 
     <ul class="results">
       <template for:each={results} for:item="r">
@@ -14,6 +21,10 @@
           <span class="meta"><span class="kind">{r.kindLabel}</span> · {r.place}</span>
           <strong lwc:if={r.showTitle} class="title">{r.title}</strong>
           <span class="text">{r.parts.before}<mark>{r.parts.match}</mark>{r.parts.after}</span>
+          <div lwc:if={r.itemId} class="actions">
+            <button type="button" class="act" data-id={r.itemId} aria-label={r.editLabel} onclick={handleEdit}>Edit</button>
+            <button type="button" class="act danger" data-id={r.itemId} aria-label={r.deleteLabel} onclick={handleDelete}>Delete</button>
+          </div>
         </li>
       </template>
     </ul>
