@@ -39,10 +39,6 @@
         <p lwc:if={current.notes} class="notes">{current.notes}</p>
         <app-checklist lwc:if={current.hasObjectives} items={current.objectives} checked={current.checked}
           heading="Tasks" max-visible="4" ontoggle={handleCheck}></app-checklist>
-        <form class="block-add" onsubmit={handleBlockTaskAdd}>
-          <input type="text" name="text" placeholder="Add a task for today only" aria-label={current.addLabel} autocomplete="off">
-          <button type="submit" class="block-add-btn">Add</button>
-        </form>
         <template lwc:if={current.isPending}>
           <div class="actions">
             <button type="button" class="secondary" onclick={handleSkip}>Skip</button>

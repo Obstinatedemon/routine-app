@@ -7,11 +7,13 @@ import {
 
 /** The form is adding a block rather than changing one (RT-79). */
 const NEW_BLOCK = '__new';
+/** Ids of today-only block tasks in a row's task list (RT-81), unlike the timetable's objectives. */
+const DAY_TASK = 'task:';
 import { inARowText, loadOwnStreaks } from 'data/streaks';
 
 const CHIP = { done: 'Done ✓', skipped: 'Skipped' };
-/** How far a row slides to show Swap and Skip (two 84px buttons). */
-const OPEN_PX = 168;
+/** How far a row slides to show Swap, Skip and Edit (three 84px buttons). */
+const OPEN_PX = 252;
 
 /**
  * Every block of today with its status (FR-06), as on the DaySwap screen
@@ -57,8 +59,10 @@ export default class DayList extends LightningElement {
   view = 'list';
   /** The block being changed for today, NEW_BLOCK to add one, or '' with no form open. */
   formKey = '';
-  /** Today's tasks added to blocks (RT-78), for the form. */
+  /** Today's tasks added to blocks (RT-78). */
   dayItems = [];
+  /** Block keys whose task lists are open (RT-81). */
+  tasksOpen = {};
 
   /** Back (RT-76): stops picking a block to swap with, or closes a row's actions. Returns whether it did. */
   @api back() {
@@ -138,7 +142,6 @@ export default class DayList extends LightningElement {
   }
 
   async loadItems() {
-    if (this._date) return;
     try {
       this.dayItems = await getStore().listBlockItems(dateKey(this.day));
     } catch (e) {
@@ -177,10 +180,6 @@ export default class DayList extends LightningElement {
 
   get formBlock() {
     return this.formKey === NEW_BLOCK ? null : this.blocks.find((b) => b.key === this.formKey) || null;
-  }
-
-  get formTasks() {
-    return this.dayItems.filter((i) => i.blockKey === this.formKey && !i.deleted);
   }
 
   get formRemovable() {
@@ -241,19 +240,85 @@ export default class DayList extends LightningElement {
     await this.changePlan(removeFromPlan(this.plan, key), `${title} removed from ${this.shortDate}.`);
   }
 
-  async handleFormAddTask(event) {
-    const b = this.formBlock;
-    if (!b) return;
-    const item = newTask({ scope: 'block', d: this.day, text: event.detail.text, category: b.category, blockKey: b.key });
+  // ---- Each block's tasks, in the list only (RT-81) ----
+
+  /** The timetable's tasks for the block, then the ones added for this day. */
+  tasksOf(b) {
+    const checked = this.checksByKey[b.key] || [];
+    const own = (b.objectives || []).map((o) => ({ id: o.id, text: o.text, done: checked.includes(o.id), today: false }));
+    const added = this.dayItems.filter((i) => i.blockKey === b.key && !i.deleted)
+      .map((i) => ({ id: DAY_TASK + i.id, itemId: i.id, text: i.text, done: Boolean(i.done), today: true }));
+    return [...own, ...added].map((t) => ({
+      ...t,
+      cls: t.done ? 'block-task done' : 'block-task',
+      removable: t.today && this.editable,
+      removeLabel: `Remove ${t.text}`
+    }));
+  }
+
+  handleTasksToggle(event) {
+    const key = event.currentTarget.dataset.key;
+    this.tasksOpen = { ...this.tasksOpen, [key]: !this.tasksOpen[key] };
+  }
+
+  /** Ticks a task: a timetable task is checked for the day; a today-only one is itself done. */
+  async handleTaskCheck(event) {
+    const { key, id } = event.currentTarget.dataset;
+    if (!this.editable) return;
+    if (id.startsWith(DAY_TASK)) {
+      const itemId = id.slice(DAY_TASK.length);
+      const item = this.dayItems.find((i) => i.id === itemId);
+      if (!item) return;
+      const changed = { ...item, done: !item.done, updatedAt: Date.now() };
+      this.dayItems = this.dayItems.map((i) => (i.id === itemId ? changed : i));
+      await this.run(() => getStore().saveItem(changed));
+      return;
+    }
+    const was = this.checksByKey[key] || [];
+    const checked = was.includes(id) ? was.filter((x) => x !== id) : [...was, id];
+    this.checksByKey = { ...this.checksByKey, [key]: checked };
+    await this.run(() => getStore().setBlockChecks(dateKey(this.day), key, checked));
+  }
+
+  /** Adds a task to one block for this day only; the timetable stays as it is. */
+  async handleTaskAdd(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const input = form.querySelector('input');
+    const text = input.value.trim();
+    const b = this.blocks.find((x) => x.key === form.dataset.key);
+    if (!b || !text) return;
+    input.value = '';
+    const item = newTask({ scope: 'block', d: this.day, text, category: b.category, blockKey: b.key });
     this.dayItems = [...this.dayItems, item];
     await this.run(() => getStore().saveItem(item));
   }
 
-  async handleFormRemoveTask(event) {
-    const id = event.detail.id;
+  async handleTaskRemove(event) {
+    const id = event.currentTarget.dataset.id;
     this.dayItems = this.dayItems.filter((i) => i.id !== id);
     await this.run(() => getStore().remove('items', id));
   }
+
+  /** Edit from a row's actions opens the same form as the calendar. */
+  handleEdit(event) {
+    this.formKey = event.currentTarget.dataset.key;
+    this.openKey = '';
+  }
+
+  get canAdd() {
+    return this.editable && !this.pickKey;
+  }
+
+  renderedCallback() {
+    // A form opened from far down the list comes into view.
+    if (this.formKey && this.formKey !== this.shownForm) {
+      const form = this.template.querySelector('app-day-block-form');
+      if (form && form.scrollIntoView) form.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }
+    this.shownForm = this.formKey;
+  }
+  shownForm = '';
 
   async handleReset() {
     const before = this.plan;
@@ -302,6 +367,9 @@ export default class DayList extends LightningElement {
         const off = this.dragKey === b.key ? this.dragOff : open ? -OPEN_PX : 0;
         const cls = ['row', status ? `is-${status}` : '', isNow ? 'is-now' : '', this.pickKey === b.key ? 'is-source' : '']
           .filter(Boolean).join(' ');
+        const tasks = this.tasksOf(b);
+        const tasksOpen = Boolean(this.tasksOpen[b.key]);
+        const doneCount = tasks.filter((t) => t.done).length;
         return {
           id: b.id || b.key,
           time: fmtClock(b.startMin),
@@ -323,6 +391,15 @@ export default class DayList extends LightningElement {
           skipLabel: status === 'skipped' ? 'Restore' : 'Skip today',
           canPick: Boolean(this.pickKey) && this.pickKey !== b.key && status !== 'skipped',
           swapHereLabel: `Swap here: ${b.title}`,
+          tasks,
+          hasTasks: tasks.length > 0 || this.editable,
+          showTasks: tasksOpen,
+          tasksOpen: String(tasksOpen),
+          tasksLabel: tasks.length ? `Tasks · ${doneCount} of ${tasks.length} done` : 'Tasks',
+          tasksListLabel: `Tasks for ${b.title}`,
+          chevronCls: tasksOpen ? 'chevron open' : 'chevron',
+          readOnly: !this.editable,
+          addTaskLabel: `Add a task to ${b.title} for today`,
           // Screen readers get the status in words with the title.
           srStatus: chip ? `, ${chip === 'Done ✓' ? 'done' : chip.toLowerCase()}` : ''
         };

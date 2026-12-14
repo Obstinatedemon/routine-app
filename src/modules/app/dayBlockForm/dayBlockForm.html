@@ -32,21 +32,6 @@
       </div>
     </form>
 
-    <template lwc:if={block}>
-      <h3>Tasks for today</h3>
-      <ul lwc:if={hasTasks} class="tasks">
-        <template for:each={taskRows} for:item="t">
-          <li key={t.id}>
-            <span>{t.text}</span>
-            <button type="button" class="remove-task" data-id={t.id} aria-label={t.removeLabel} onclick={handleTaskRemove}>×</button>
-          </li>
-        </template>
-      </ul>
-      <form class="task-add" onsubmit={handleTaskAdd}>
-        <input type="text" name="task" placeholder="Add a task for today only" aria-label="Add a task for today only" autocomplete="off">
-        <button type="submit" class="secondary">Add</button>
-      </form>
-      <button lwc:if={removable} type="button" class="danger" onclick={handleRemove}>Remove from today</button>
-    </template>
+    <button lwc:if={removable} type="button" class="danger" onclick={handleRemove}>Remove from today</button>
   </section>
 </template>

@@ -500,31 +500,11 @@ describe('one task checklist in the running block (RT-78)', () => {
   const gymTime = new Date(2026, 11, 14, 9, 30); // Gym runs 8:30–10:30
   const base = { updatedAt: 1, deleted: false, kind: 'task', done: false, scope: 'block', date: '2026-12-14' };
   const list = (el) => $(el, '.now app-checklist');
-  const add = async (el, value) => {
-    const form = $(el, '.block-add');
-    form.querySelector('input').value = value;
-    form.dispatchEvent(new CustomEvent('submit', { cancelable: true }));
-    await flush();
-  };
-
-  it('adds a task to the running block for today only, shown in its checklist', async () => {
+  it('has no field for adding tasks on the Now card: they are added in the day list (RT-81)', async () => {
     const el = mount(gymTime);
     await flush();
-    expect($(el, '.block-add input').getAttribute('aria-label')).toBe('Add a task to Gym for today only');
-    await add(el, '  Stretch hamstrings ');
-    expect(list(el).heading).toBe('Tasks');
-    expect(list(el).items.map((i) => i.text)).toContain('Stretch hamstrings');
-    expect($(el, '.block-add input').value).toBe('');
-    const saved = await getStore().listBlockItems('2026-12-14');
-    expect(saved).toMatchObject([{ text: 'Stretch hamstrings', blockKey: 'gym', category: 'gym', date: '2026-12-14', done: false }]);
-    expect(await getStore().listSchedules()).toEqual([]); // the timetable is untouched
-  });
-
-  it('ignores an empty add', async () => {
-    const el = mount(gymTime);
-    await flush();
-    await add(el, '   ');
-    expect(await getStore().listBlockItems('2026-12-14')).toEqual([]);
+    expect($(el, '.now input[type="text"]')).toBeNull();
+    expect($(el, '.now form')).toBeNull();
   });
 
   it('puts today-only tasks after the timetable’s, and ticks them on the task itself', async () => {
