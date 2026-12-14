@@ -48,3 +48,8 @@ nav { display: flex; flex-direction: column; gap: 6px; }
 
 @keyframes slide { from { transform: translateX(-100%); } }
 @keyframes fade { from { opacity: 0; } }
+
+/* Swipes (RT-77): the menu scrolls up and down; sideways moves are ours. */
+/* Set on the panel too: it scrolls, so it would otherwise hand sideways moves to the browser. */
+.layer, .scrim, .panel { touch-action: pan-y; }
+.panel { transition: transform 160ms ease-out; }

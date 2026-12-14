@@ -6,6 +6,11 @@ import { dateKey, dayOf, getDayStart, setDayStart, todayKey as dayKeyOf } from '
 import { onReminderTap, syncReminders } from 'data/reminders';
 import { leaveApp, onBackButton } from 'data/device';
 
+/** A swipe right from the left edge this far opens the menu (RT-77). */
+const EDGE_OPEN_PX = 40;
+/** How far from the left edge such a swipe may start. */
+const EDGE_START_PX = 72;
+
 export default class Shell extends LightningElement {
   // In LWC OSS every class field is reactive: reassigning it re-renders the template.
   now = new Date();
@@ -153,6 +158,34 @@ export default class Shell extends LightningElement {
 
   handleMenu() {
     this.menuOpen = true;
+  }
+
+  // ---- Swipe right from the left edge opens the menu (RT-77) ----
+
+  /** Where an edge swipe started, while one is under way. */
+  edgeStart = null;
+
+  /**
+   * Only a touch that starts near the left edge can open the menu. Android keeps
+   * the outermost strip for its Back gesture, so this reaches a little further in;
+   * taps there still reach the buttons underneath.
+   */
+  handleEdgeDown(event) {
+    this.edgeStart = !this.menuOpen && event.clientX <= EDGE_START_PX ? { x: event.clientX, y: event.clientY } : null;
+  }
+
+  handleEdgeMove(event) {
+    const s = this.edgeStart;
+    if (!s) return;
+    const dx = event.clientX - s.x;
+    if (dx >= EDGE_OPEN_PX && dx > Math.abs(event.clientY - s.y)) {
+      this.edgeStart = null;
+      this.handleMenu();
+    }
+  }
+
+  handleEdgeEnd() {
+    this.edgeStart = null;
   }
 
   closeMenu() {
