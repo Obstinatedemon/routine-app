@@ -93,3 +93,43 @@ describe('app-search (RT-22)', () => {
     expect(close).toHaveBeenCalled();
   });
 });
+
+describe('edit and delete a task from search (RT-95)', () => {
+  it('offers Edit and Delete on tasks only', async () => {
+    const el = await mount();
+    await type(el, 'e');
+    await type(el, 'den');
+    expect($$(el, '.result .act').map((b) => b.getAttribute('aria-label'))).toEqual(['Edit Call the dentist', 'Delete Call the dentist']);
+    await type(el, 'knee');
+    expect($(el, '.result .act')).toBeNull(); // a remark or timetable note is edited in its block
+  });
+
+  it('opens the task in the editor and shows the saved change', async () => {
+    const el = await mount();
+    await type(el, 'den');
+    $(el, '.act').click();
+    await flush();
+    const editor = $(el, 'app-task-editor');
+    expect(editor.task).toMatchObject({ id: 't1', text: 'Call the dentist' });
+    await store.saveItem({ ...task, id: 't1', text: 'Call the dentist at 5' });
+    editor.dispatchEvent(new CustomEvent('close'));
+    await flush();
+    expect($(el, 'app-task-editor')).toBeNull();
+    expect($(el, '.result .text').textContent).toBe('Call the dentist at 5');
+  });
+
+  it('deletes a task at once, and Undo brings it back', async () => {
+    const el = await mount();
+    await type(el, 'den');
+    $(el, '.act.danger').click();
+    await flush();
+    expect($(el, '.result')).toBeNull();
+    expect($(el, '.undo-bar span').textContent).toBe('Deleted “Call the dentist”.');
+    expect(await store.listAllItems()).toEqual([]);
+    $(el, '.undo').click();
+    await flush();
+    expect($(el, '.undo-bar')).toBeNull();
+    expect($$(el, '.result')).toHaveLength(1);
+    expect((await store.listAllItems())[0]).toMatchObject({ id: 't1', deleted: false });
+  });
+});
