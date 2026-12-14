@@ -96,6 +96,10 @@ export function createFirestoreStore(db, uid, { onError = defaultOnError } = {})
       const q = query(col('items'), where('date', '>=', from), where('date', '<=', to));
       return live(await getDocs(q));
     },
+    async listAllItems() {
+      // Search (RT-22) reads every task once when its screen opens.
+      return live(await getDocs(col('items')));
+    },
     async listDayPlans(from, to) {
       const q = query(col('dayPlans'), where('date', '>=', from), where('date', '<=', to));
       return live(await getDocs(q));

@@ -276,3 +276,16 @@ describe('local store: settings', () => {
     expect((await account.getSettings()).quietHours).toEqual({ on: true, from: '22:00', to: '07:00' });
   });
 });
+
+describe('local store: every task (RT-22)', () => {
+  it('lists tasks at every level, without deleted ones', async () => {
+    localStorage.clear();
+    const store = createLocalStore('all-items');
+    const base = { updatedAt: 0, deleted: false, kind: 'task', done: false, category: 'personal' };
+    await store.saveItem({ ...base, id: 'd1', scope: 'day', scopeKey: '2026-12-14', text: 'Day task' });
+    await store.saveItem({ ...base, id: 'g1', scope: 'global', scopeKey: 'global', text: 'Anytime task' });
+    await store.saveItem({ ...base, id: 'g2', scope: 'global', scopeKey: 'global', text: 'Gone' });
+    await store.remove('items', 'g2');
+    expect((await store.listAllItems()).map((i) => i.text).sort()).toEqual(['Anytime task', 'Day task']);
+  });
+});

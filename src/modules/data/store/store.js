@@ -23,6 +23,7 @@ import { blockLogId, ensureBlockIds, newRecord } from 'data/model';
  *   listBlockItems(date: string): Promise<import('data/model').Item[]>,
  *   saveItem(item: import('data/model').Item): Promise<void>,
  *   listDatedItems(from: string, to: string): Promise<import('data/model').Item[]>,
+ *   listAllItems(): Promise<import('data/model').Item[]>,
  *   listGoals(horizon: string): Promise<import('data/model').Goal[]>,
  *   saveGoal(goal: import('data/model').Goal): Promise<void>,
  *   getSettings(): Promise<import('data/model').Settings | null>,
@@ -137,6 +138,9 @@ export function createLocalStore(ns = 'routine') {
     },
     async listDatedItems(from, to) {
       return live('items').filter((i) => i.date && i.date >= from && i.date <= to);
+    },
+    async listAllItems() {
+      return live('items');
     },
     async saveItem(item) {
       upsert('items', item);
