@@ -227,11 +227,28 @@ describe('security rules', () => {
       .rejects.toMatchObject(denied);
   });
 
-  it('never hard-deletes: removing is a soft delete', async () => {
+  it('lets only the owner delete, for deleting the account (RT-28)', async () => {
     const { db, store } = storeFor('alice');
     await store.setBlockStatus('2026-12-14', 'gym', 'done');
     await waitForPendingWrites(db);
-    await expect(deleteDoc(doc(db, 'users', 'alice', 'blockLogs', '2026-12-14_gym'))).rejects.toMatchObject(denied);
+    const bob = clientFor('bob');
+    await expect(deleteDoc(doc(bob, 'users', 'alice', 'blockLogs', '2026-12-14_gym'))).rejects.toMatchObject(denied);
+    await expect(deleteDoc(doc(clientFor(null), 'users', 'alice', 'blockLogs', '2026-12-14_gym'))).rejects.toMatchObject(denied);
+    await deleteDoc(doc(db, 'users', 'alice', 'blockLogs', '2026-12-14_gym'));
+  });
+
+  it('deletes every record of the account and nobody else’s (RT-28)', async () => {
+    const { db, store } = storeFor('alice');
+    const other = storeFor('bob');
+    await store.ensureSchedule('2026-12-14', SEED);
+    await store.setBlockStatus('2026-12-14', 'gym', 'done');
+    await store.saveSettings({ id: 's', deleted: false, updatedAt: 1, profile: { name: 'A' } });
+    await other.store.ensureSchedule('2026-12-14', SEED);
+    await waitForPendingWrites(db);
+    await waitForPendingWrites(other.db);
+    await store.deleteAll();
+    for (const c of ['scheduleVersions', 'blockLogs', 'settings']) expect((await getDocs(collection(db, 'users', 'alice', c))).size).toBe(0);
+    expect((await getDocs(collection(other.db, 'users', 'bob', 'scheduleVersions'))).size).toBe(1);
   });
 
   it('keeps the newer change: an older offline edit is refused and reported', async () => {

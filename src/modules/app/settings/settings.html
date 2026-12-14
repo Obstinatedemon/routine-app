@@ -167,5 +167,28 @@
         <p lwc:else class="hint limit">{clockLimitText}</p>
       </template>
     </section>
+
+    <section class="card" aria-labelledby="account-heading">
+      <h2 id="account-heading">
+        <button type="button" class="sec-head" data-id="account" aria-expanded={sec.account.expanded} onclick={handleSection}>
+          <span>Account</span><span class="chev" aria-hidden="true">{sec.account.chevron}</span>
+        </button>
+      </h2>
+      <template lwc:if={sec.account.open}>
+        <p class="hint">Deleting your account removes your timetable, tasks, goals, history, settings and profile from every device and from our servers, and the photos and documents on this phone. It can’t be undone.</p>
+        <template lwc:if={confirmingDelete}>
+          <label class="field">
+            <span>Type DELETE to confirm</span>
+            <input type="text" class="delete-confirm" autocomplete="off" oninput={handleDeleteInput} />
+          </label>
+          <p lwc:if={deleteError} class="error" role="alert">{deleteError}</p>
+          <div class="cat-actions">
+            <button type="button" class="later" onclick={handleDeleteCancel}>Cancel</button>
+            <button type="button" class="delete-go" disabled={deleteBlocked} onclick={handleDeleteAccount}>{deleteLabel}</button>
+          </div>
+        </template>
+        <button lwc:else type="button" class="remove delete-start" onclick={handleDeleteStart}>Delete account…</button>
+      </template>
+    </section>
   </div>
 </template>

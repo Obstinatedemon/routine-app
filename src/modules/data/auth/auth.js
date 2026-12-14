@@ -5,12 +5,16 @@
 // Android: the Capacitor plugin shows the native Google account picker and
 // returns an ID token; the Firebase web SDK signs in with it, so Firestore
 // (also the web SDK) runs as that user. Browser: a Google popup.
-import { GoogleAuthProvider, onAuthStateChanged, signInWithCredential, signInWithPopup, signOut as webSignOut } from 'firebase/auth';
+import {
+  GoogleAuthProvider, deleteUser, onAuthStateChanged, reauthenticateWithCredential, reauthenticateWithPopup, signInWithCredential,
+  signInWithPopup, signOut as webSignOut
+} from 'firebase/auth';
 import { Capacitor } from '@capacitor/core';
 import { FirebaseAuthentication } from '@capacitor-firebase/authentication';
 import { firebaseAuth, firestore, isConfigured } from 'data/firebase';
 import { createFirestoreStore } from 'data/firestoreStore';
-import { moveLocalInto, setStore } from 'data/store';
+import { createLocalStore, getStore, moveLocalInto, setStore } from 'data/store';
+import { deleteAllFiles } from 'data/files';
 
 /** @typedef {{ uid: string, name: string, email: string }} User */
 
@@ -64,6 +68,32 @@ export async function signOut() {
   // Also forget the Google account on Android, so the picker shows next time.
   if (Capacitor.isNativePlatform()) await FirebaseAuthentication.signOut();
   await webSignOut(firebaseAuth());
+}
+
+/**
+ * Deletes the account and all its data (RT-28, FR-22). Google asks the owner
+ * to confirm who they are first, so nothing is deleted if that is cancelled.
+ * Then the account's records on the server, this device's copy and files,
+ * and finally the sign-in itself go. Other devices lose the data at once and
+ * are signed out when their sign-in next refreshes.
+ */
+export async function deleteAccount() {
+  const auth = firebaseAuth();
+  const user = auth.currentUser;
+  if (!user) throw new Error('Not signed in');
+  if (Capacitor.isNativePlatform()) {
+    const result = await FirebaseAuthentication.signInWithGoogle({ skipNativeAuth: true });
+    const idToken = result.credential && result.credential.idToken;
+    if (!idToken) throw new Error('Google sign-in returned no ID token');
+    await reauthenticateWithCredential(user, GoogleAuthProvider.credential(idToken));
+  } else {
+    await reauthenticateWithPopup(user, new GoogleAuthProvider());
+  }
+  await getStore().deleteAll();
+  await createLocalStore().deleteAll();
+  await deleteAllFiles();
+  await deleteUser(user);
+  if (Capacitor.isNativePlatform()) await FirebaseAuthentication.signOut();
 }
 
 export const canSignIn = isConfigured;

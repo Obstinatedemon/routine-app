@@ -7,6 +7,9 @@ import { blockLogId, ensureBlockIds, newRecord } from 'data/model';
 
 /** @typedef {'scheduleVersions' | 'blockLogs' | 'blockChecks' | 'items' | 'goals' | 'settings' | 'dayPlans' | 'notifications'} Collection */
 
+/** @type {Collection[]} Every collection, for deleting the account (RT-28). */
+export const COLLECTIONS = ['scheduleVersions', 'blockLogs', 'blockChecks', 'items', 'goals', 'settings', 'dayPlans', 'notifications'];
+
 /**
  * The contract every adapter must implement. All methods are async,
  * because the real backends (Firestore, an HTTP API) are.
@@ -34,6 +37,7 @@ import { blockLogId, ensureBlockIds, newRecord } from 'data/model';
  *   listNotifications(from: string, to: string): Promise<import('data/model').AppNotification[]>,
  *   saveNotification(n: import('data/model').AppNotification): Promise<void>,
  *   remove(collection: Collection, id: string): Promise<void>,
+ *   deleteAll(): Promise<void>,
  *   subscribe(collection: Collection, cb: () => void): () => void
  * }} Store
  */
@@ -172,6 +176,13 @@ export function createLocalStore(ns = 'routine') {
     },
     async saveSettings(settings) {
       upsert('settings', settings);
+    },
+    async deleteAll() {
+      // Deleting the account (RT-28): every record goes, not a soft delete.
+      COLLECTIONS.forEach((c) => {
+        localStorage.removeItem(`${ns}:${c}`);
+        (listeners[c] || new Set()).forEach((cb) => cb());
+      });
     },
     async remove(collection, id) {
       // Soft delete, like IsDeleted: other devices need to learn about the delete.

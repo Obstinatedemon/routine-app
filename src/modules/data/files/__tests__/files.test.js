@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { Capacitor } from '@capacitor/core';
 import { Filesystem } from '@capacitor/filesystem';
 import { FileViewer } from '@capacitor/file-viewer';
-import { MAX_FILE_BYTES, PHOTO_PX, shrinkPhoto, deleteFile, extOf, fileUrl, isImage, openFile, saveFile, sizeText } from 'data/files';
+import { MAX_FILE_BYTES, PHOTO_PX, shrinkPhoto, deleteAllFiles, deleteFile, extOf, fileUrl, isImage, openFile, saveFile, sizeText } from 'data/files';
 
 jest.mock('@capacitor/core', () => ({
   Capacitor: { isNativePlatform: jest.fn(() => false), convertFileSrc: jest.fn((u) => `https://localhost/_capacitor_file_${u}`) }
@@ -16,7 +16,8 @@ jest.mock('@capacitor/filesystem', () => {
       writeFile: jest.fn(async ({ path, data }) => { mockFiles.set(path, data); return { uri: `file:///data/${path}` }; }),
       stat: jest.fn(async ({ path }) => { if (!mockFiles.has(path)) throw new Error('missing'); return {}; }),
       getUri: jest.fn(async ({ path }) => ({ uri: `file:///data/${path}` })),
-      deleteFile: jest.fn(async ({ path }) => { if (!mockFiles.delete(path)) throw new Error('missing'); })
+      deleteFile: jest.fn(async ({ path }) => { if (!mockFiles.delete(path)) throw new Error('missing'); }),
+      rmdir: jest.fn(async () => {})
     }
   };
 });
@@ -133,5 +134,19 @@ describe('shrinkPhoto (RT-93)', () => {
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:1');
     global.Image = RealImage;
     jest.restoreAllMocks();
+  });
+});
+
+describe('deleteAllFiles (RT-28)', () => {
+  it('removes every stored file in the browser, and the folder on Android', async () => {
+    Capacitor.isNativePlatform.mockReturnValue(false);
+    const ref = await saveFile(new File(['abc'], 'a.txt', { type: 'text/plain' }));
+    await deleteAllFiles();
+    expect(await fileUrl(ref)).toBeNull();
+    Capacitor.isNativePlatform.mockReturnValue(true);
+    await deleteAllFiles();
+    expect(Filesystem.rmdir).toHaveBeenCalledWith({ path: 'attachments', directory: 'DATA', recursive: true });
+    Filesystem.rmdir.mockRejectedValueOnce(new Error('missing'));
+    await expect(deleteAllFiles()).resolves.toBeUndefined();
   });
 });
