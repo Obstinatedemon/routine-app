@@ -89,7 +89,40 @@
           </button>
           <p class="hint">Routine only reads your calendars; it never changes them. To add a Google or Outlook account, add it in your phone’s Settings › Accounts (for Outlook, turn on “Sync calendars” in the Outlook app).</p>
         </template>
-        <p lwc:else class="hint web-cal">Choose calendars in the Routine phone app. Connecting Google and Microsoft accounts on the web comes next.</p>
+        <template lwc:else>
+          <p class="hint web-cal">Connect Google or Microsoft accounts to see their meetings. Routine only reads them. On the web a sign-in lasts about an hour; then tap Refresh. The phone app reads the calendars on your phone.</p>
+          <div class="web-connect">
+            <button lwc:if={googleReady} type="button" class="later connect-google" data-provider="google" onclick={handleConnect}>Connect Google account</button>
+            <button lwc:if={microsoftReady} type="button" class="later connect-microsoft" data-provider="microsoft" onclick={handleConnect}>Connect Microsoft account</button>
+          </div>
+          <p lwc:if={noWebProviders} class="hint not-set-up">Calendar sign-in isn’t set up on this website yet.</p>
+          <p lwc:if={webCalError} class="error web-cal-error" role="alert">{webCalError}</p>
+          <template for:each={webGroups} for:item="g">
+            <fieldset key={g.key} class="cal-group web-group">
+              <legend>{g.title}</legend>
+              <template for:each={g.calendars} for:item="c">
+                <label key={c.id} class="cal-row">
+                  <input type="checkbox" class="web-cal-check" data-key={g.key} data-id={c.id} checked={c.on} onchange={handleWebCalendarToggle} />
+                  <span class="cal-dot" style={c.dotStyle} aria-hidden="true"></span>
+                  <span>{c.name}</span>
+                </label>
+              </template>
+              <div class="web-actions">
+                <button lwc:if={g.needsSignIn} type="button" class="later refresh-web" data-provider={g.provider} data-account={g.account}
+                  aria-label={g.refreshLabel} onclick={handleRefresh}>Refresh</button>
+                <button type="button" class="later disconnect-web" data-provider={g.provider} data-account={g.account}
+                  aria-label={g.disconnectLabel} onclick={handleWebDisconnect}>Disconnect</button>
+              </div>
+            </fieldset>
+          </template>
+          <button type="button" class="switch-row meeting-titles" role="switch" aria-checked={titlesChecked} onclick={handleMeetingTitles}>
+            <span class="switch-text">
+              <span>Show meeting titles</span>
+              <small>Off: meetings show as Busy, and their titles are never stored.</small>
+            </span>
+            <span class="track" aria-hidden="true"><span class="knob"></span></span>
+          </button>
+        </template>
       </template>
     </section>
 

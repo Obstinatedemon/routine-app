@@ -23,6 +23,7 @@ input[type='time'], select {
 .cal-row { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 15px; }
 .cal-row input { width: 20px; height: 20px; accent-color: var(--accent); }
 .cal-dot { width: 10px; height: 10px; border-radius: 5px; flex-shrink: 0; }
+.web-connect, .web-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .error { margin: 0; color: var(--danger); }
 
 /* Switch row, as in the block editor. */

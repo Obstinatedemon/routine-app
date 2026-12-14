@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Routine</title>
+</head>
+<body>
+  <p>Signed in. You can close this window.</p>
+  <script>
+    // Calendar sign-in (RT-34) returns here in the popup; pass the result to
+    // the Routine tab that opened it, on this same site only, then close.
+    if (window.opener) window.opener.postMessage({ type: 'routine-oauth', hash: location.hash }, location.origin);
+    window.close();
+  </script>
+</body>
+</html>

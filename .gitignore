@@ -13,3 +13,5 @@ service-account*.json
 # Firebase app config, kept out of the public repo (RT-25)
 firebase.config.json
 google-services.json
+# Calendar sign-in client ids (RT-34)
+calendar.config.json

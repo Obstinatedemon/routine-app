@@ -10,6 +10,9 @@ import { deleteAccount } from 'data/auth';
 import { allowLaptopReminders, laptopPermission, remindersSupported } from 'data/reminders';
 import { backupName, exportData, importData, readBackup, saveBackup } from 'data/backup';
 import { allowPhoneCalendars, listPhoneCalendars, phoneCalendarAccess, phoneCalendarsSupported } from 'data/calendars';
+import {
+  connectAccount, refreshAccount, removeAccountMeetings, syncWebMeetings, tokenFor, webCalendarsConfigured
+} from 'data/webCalendars';
 
 /**
  * Settings: quiet hours for reminders (RT-24) and when a day counts as complete
@@ -251,6 +254,98 @@ export default class Settings extends LightningElement {
       disconnectLabel: `Stop reading ${g.account}`,
       calendars: g.calendars.map((c) => ({ id: c.id, name: c.name, on: on.has(c.id), dotStyle: `background: ${c.color}` }))
     }));
+  }
+
+  // ---- Google and Microsoft on the web (RT-34, RT-101) ----
+
+  googleReady = webCalendarsConfigured('google');
+  microsoftReady = webCalendarsConfigured('microsoft');
+  webCalError = '';
+  /** Every calendar of each account signed in this session, by provider|account. */
+  webLists = {};
+  /** Bumped after a sign-in, so "Refresh" hides at once. */
+  tokenTick = 0;
+
+  get noWebProviders() {
+    return !this.googleReady && !this.microsoftReady;
+  }
+
+  get webAccounts() {
+    return (this.settings && this.settings.webCalendars) || [];
+  }
+
+  get webGroups() {
+    // eslint-disable-next-line no-unused-expressions
+    this.tokenTick;
+    return this.webAccounts.map((a) => {
+      const key = `${a.provider}|${a.account}`;
+      const chosen = new Set(a.calendars.map((c) => c.id));
+      const all = this.webLists[key] || a.calendars;
+      return {
+        key,
+        provider: a.provider,
+        account: a.account,
+        title: `${a.provider === 'google' ? 'Google' : 'Microsoft'} · ${a.account}`,
+        needsSignIn: !tokenFor(a.provider, a.account),
+        disconnectLabel: `Disconnect ${a.account}`,
+        refreshLabel: `Sign in again to ${a.account}`,
+        calendars: all.map((c) => ({ id: c.id, name: c.name, on: chosen.has(c.id), dotStyle: `background: ${c.color || '#888888'}` }))
+      };
+    });
+  }
+
+  /** Save the accounts, then read their meetings now. */
+  saveWebAccounts(accounts) {
+    this.save({ webCalendars: accounts });
+    syncWebMeetings(getStore()).catch((e) => console.error('Web meetings', e));
+  }
+
+  async handleConnect(event) {
+    const provider = event.currentTarget.dataset.provider;
+    this.webCalError = '';
+    try {
+      const info = await connectAccount(provider);
+      this.webLists = { ...this.webLists, [`${provider}|${info.account}`]: info.calendars };
+      this.tokenTick++;
+      const others = this.webAccounts.filter((a) => !(a.provider === provider && a.account === info.account));
+      const was = this.webAccounts.find((a) => a.provider === provider && a.account === info.account);
+      const first = info.calendars.filter((c) => c.primary).map(({ id, name }) => ({ id, name }));
+      this.saveWebAccounts([...others, { provider, account: info.account, calendars: was ? was.calendars : first }]);
+    } catch (e) {
+      this.webCalError = e.message;
+    }
+  }
+
+  async handleRefresh(event) {
+    const { provider, account } = event.currentTarget.dataset;
+    this.webCalError = '';
+    try {
+      const info = await refreshAccount(provider, account);
+      this.webLists = { ...this.webLists, [`${provider}|${info.account}`]: info.calendars };
+      this.tokenTick++;
+      syncWebMeetings(getStore()).catch((e) => console.error('Web meetings', e));
+    } catch (e) {
+      this.webCalError = e.message;
+    }
+  }
+
+  handleWebCalendarToggle(event) {
+    const { key, id } = event.target.dataset;
+    const accounts = this.webAccounts.map((a) => {
+      if (`${a.provider}|${a.account}` !== key) return a;
+      const all = this.webLists[key] || a.calendars;
+      const on = new Set(a.calendars.map((c) => c.id));
+      if (event.target.checked) on.add(id);
+      else on.delete(id);
+      return { ...a, calendars: all.filter((c) => on.has(c.id)).map(({ id: cid, name }) => ({ id: cid, name })) };
+    });
+    this.saveWebAccounts(accounts);
+  }
+
+  async handleWebDisconnect(event) {
+    const { provider, account } = event.currentTarget.dataset;
+    await removeAccountMeetings(getStore(), provider, account);
+    this.save({ webCalendars: this.webAccounts.filter((a) => !(a.provider === provider && a.account === account)) });
   }
 
   /** Meeting titles show unless switched off (RT-37). */
