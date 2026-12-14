@@ -97,3 +97,16 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
   color: var(--accent-ink); font: 600 14px var(--font);
 }
 .more-options { margin-top: 8px; }
+
+/* Carry open tasks to the next day (RT-21) */
+.carry { margin-top: 8px; }
+.moved {
+  display: flex; align-items: center; gap: 10px; margin-top: 8px; padding: 8px 8px 8px 14px;
+  border-radius: 14px; background: #fdebdc; color: #121417; font-size: 15px;
+}
+.moved span { flex-grow: 1; }
+.undo { min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: #fff; color: #121417; font: 600 15px var(--font); }
+@media (prefers-color-scheme: dark) {
+  .moved { background: var(--card); color: var(--ink); border: 1px solid var(--accent); }
+  .undo { background: var(--bg); color: var(--ink); }
+}

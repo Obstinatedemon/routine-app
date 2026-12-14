@@ -1,7 +1,7 @@
 import { LightningElement, api } from 'lwc';
 import { getStore } from 'data/store';
 import {
-  CATEGORIES, blocksForDate, categoryInfo, dateKey, itemScopeKey, newTask, periodTitle, shiftPeriod, taskWhen
+  CATEGORIES, addDays, blocksForDate, carryTask, categoryInfo, dateKey, itemScopeKey, newTask, periodTitle, shiftPeriod, taskWhen
 } from 'data/model';
 
 // The five levels (FR-14). The design has Blocks, Day, Month and Year;
@@ -43,6 +43,8 @@ export default class TaskLists extends LightningElement {
   /** The task open in the editor (RT-55), or null. */
   editing = null;
   editingNew = false;
+  /** After moving open tasks (RT-21): what was said, and how to undo it. */
+  moved = null;
   error = '';
   unsubscribe;
   /** Counts loads, so a slow answer for an old view never replaces a newer one. */
@@ -113,11 +115,13 @@ export default class TaskLists extends LightningElement {
   }
 
   handlePrev() {
+    this.moved = null;
     this.offset -= 1;
     this.load();
   }
 
   handleNext() {
+    this.moved = null;
     this.offset += 1;
     this.load();
   }
@@ -271,6 +275,49 @@ export default class TaskLists extends LightningElement {
     input.value = '';
     this.items = [...this.items, task];
     this.save(() => getStore().saveItem(task));
+  }
+
+  /** Open tasks on the day on show, whatever the category filter. */
+  get openTasks() {
+    return this.level === 'day' ? this.items.filter((t) => t.kind === 'task' && !t.done && !t.deleted) : [];
+  }
+
+  get nextDayKey() {
+    return addDays(dateKey(this.periodDate), 1);
+  }
+
+  get canCarry() {
+    return this.openTasks.length > 0;
+  }
+
+  /** "tomorrow" from today, else the next day's date. */
+  get nextDayLabel() {
+    return this.offset === 0
+      ? 'tomorrow'
+      : shiftPeriod('day', this.periodDate, 1).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+  }
+
+  get carryLabel() {
+    const n = this.openTasks.length;
+    return `Move ${n} open ${n === 1 ? 'task' : 'tasks'} to ${this.nextDayLabel}`;
+  }
+
+  /** One action moves every open task to the next day; Undo puts them back. */
+  handleCarry() {
+    const before = this.openTasks;
+    const to = this.nextDayKey;
+    const after = before.map((t) => carryTask(t, to));
+    const n = after.length;
+    const when = this.nextDayLabel;
+    this.items = this.items.filter((t) => !before.includes(t));
+    this.moved = { text: `Moved ${n} ${n === 1 ? 'task' : 'tasks'} to ${when}.`, before };
+    this.save(async () => { for (const t of after) await getStore().saveItem(t); });
+  }
+
+  handleUndoCarry() {
+    const { before } = this.moved;
+    this.moved = null;
+    this.save(async () => { for (const t of before) await getStore().saveItem(t); });
   }
 
   handleEdit(event) {
