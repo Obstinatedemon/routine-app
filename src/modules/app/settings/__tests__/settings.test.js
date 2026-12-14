@@ -6,6 +6,8 @@ import { allowPhoneCalendars, listPhoneCalendars, phoneCalendarAccess, phoneCale
 import { connectAccount, refreshAccount, removeAccountMeetings, syncWebMeetings, tokenFor } from 'data/webCalendars';
 
 jest.mock('data/auth', () => ({ deleteAccount: jest.fn() }));
+jest.mock('data/firebase', () => ({ firebaseApp: jest.fn() }));
+jest.mock('firebase/ai', () => ({ getAI: jest.fn(), getGenerativeModel: jest.fn(), GoogleAIBackend: jest.fn() }));
 jest.mock('data/webCalendars', () => ({
   webCalendarsConfigured: jest.fn(() => true),
   connectAccount: jest.fn(),
@@ -295,16 +297,16 @@ describe('app-settings: folded sections (RT-94)', () => {
   it('starts with every section folded, and opens and folds one by its title', async () => {
     const el = await mount({ folded: true });
     const heads = [...el.shadowRoot.querySelectorAll('.sec-head')];
-    expect(heads.map((b) => b.textContent.replace(/[⌄⌃]/g, '').trim())).toEqual(['Reminders', 'Calendars', 'Streaks', 'Categories', 'Time', 'Account']);
+    expect(heads.map((b) => b.textContent.replace(/[⌄⌃]/g, '').trim())).toEqual(['Reminders', 'Calendars', 'AI assistant', 'Streaks', 'Categories', 'Time', 'Account']);
     expect(heads.every((b) => b.getAttribute('aria-expanded') === 'false')).toBe(true);
     expect($(el, '.cats')).toBeNull();
     expect($(el, '.profile-card')).not.toBeNull(); // the profile card is not a section
-    heads[3].click();
+    heads[4].click();
     await flush();
-    expect(heads[3].getAttribute('aria-expanded')).toBe('true');
+    expect(heads[4].getAttribute('aria-expanded')).toBe('true');
     expect($(el, '.cats')).not.toBeNull();
     expect($(el, '.switch-row')).toBeNull(); // the others stay folded
-    heads[3].click();
+    heads[4].click();
     await flush();
     expect($(el, '.cats')).toBeNull();
   });
@@ -380,7 +382,7 @@ describe('app-settings: search (RT-96)', () => {
     expect(heads(el)).toEqual([]);
     expect($(el, '.profile-card')).not.toBeNull();
     await search(el, '');
-    expect(heads(el)).toEqual(['Reminders', 'Calendars', 'Streaks', 'Categories', 'Time', 'Account']);
+    expect(heads(el)).toEqual(['Reminders', 'Calendars', 'AI assistant', 'Streaks', 'Categories', 'Time', 'Account']);
     expect($(el, '.switch-row')).toBeNull(); // folded again
   });
 
@@ -584,5 +586,57 @@ describe('app-settings: phone calendars (RT-33)', () => {
     await flush();
     expect((await store.getSettings()).phoneCalendars).toEqual(['7']);
     expect(el.shadowRoot.querySelectorAll('.disconnect')).toHaveLength(1);
+  });
+});
+
+describe('app-settings: AI assistant (RT-64, RT-38, RT-39)', () => {
+  const row = (el, id) => el.shadowRoot.querySelector(`.ai-row[data-id="${id}"]`);
+
+  it('turns the assistant on and picks the default AI', async () => {
+    const el = await mount();
+    const level = $(el, '.ai-level');
+    expect(level.value).toBe('off');
+    level.value = 'suggest';
+    level.dispatchEvent(new CustomEvent('change'));
+    const provider = $(el, '.ai-provider');
+    provider.value = 'claude';
+    provider.dispatchEvent(new CustomEvent('change'));
+    await flush();
+    expect((await store.getSettings()).ai).toMatchObject({ level: 'suggest', provider: 'claude' });
+  });
+
+  it('shows what will be shared before allowing, with notes, meetings and uploads off', async () => {
+    const el = await mount();
+    row(el, 'gemini').querySelector('.allow-ai').click();
+    await flush();
+    expect(row(el, 'gemini').querySelector('.consent-text').textContent).toMatch(/^Routine will send the data you tick below to Google \(Gemini\)/);
+    const boxes = [...row(el, 'gemini').querySelectorAll('.ai-cat')];
+    expect(boxes.filter((b) => b.checked).map((b) => b.dataset.category)).toEqual(['timetable', 'history', 'goals', 'tasks']);
+    boxes.find((b) => b.dataset.category === 'notes').checked = true;
+    boxes.find((b) => b.dataset.category === 'notes').dispatchEvent(new CustomEvent('change'));
+    await flush();
+    row(el, 'gemini').querySelector('.agree-ai').click();
+    await flush();
+    const consent = (await store.getSettings()).ai.consents.gemini;
+    expect(consent.categories).toEqual(['timetable', 'history', 'goals', 'tasks', 'notes']);
+    expect(row(el, 'gemini').querySelector('.ai-status').textContent).toMatch(/^Allowed on .*: 5 kinds of data$/);
+    row(el, 'gemini').querySelector('.revoke-ai').click();
+    await flush();
+    expect((await store.getSettings()).ai.consents.gemini).toBeUndefined();
+    expect(row(el, 'gemini').querySelector('.ai-status').textContent).toBe('Not allowed');
+  });
+
+  it('saves a pasted key on this device only, not in settings', async () => {
+    const el = await mount();
+    const input = row(el, 'claude').querySelector('.ai-key');
+    input.value = 'sk-ant-123';
+    row(el, 'claude').querySelector('.save-key').click();
+    await flush();
+    expect(JSON.parse(localStorage.getItem('routine:aiKeys'))).toEqual({ claude: 'sk-ant-123' });
+    expect(JSON.stringify(await store.getSettings())).not.toContain('sk-ant');
+    expect(row(el, 'claude').querySelector('.key-saved')).not.toBeNull();
+    row(el, 'claude').querySelector('.remove-key').click();
+    await flush();
+    expect(JSON.parse(localStorage.getItem('routine:aiKeys'))).toEqual({});
   });
 });

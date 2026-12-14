@@ -36,5 +36,6 @@ function start() {
   return started;
 }
 
+export const firebaseApp = () => start().app;
 export const firebaseAuth = () => start().auth;
 export const firestore = () => start().db;

@@ -119,7 +119,7 @@
  * complete (FR-09); 80 when not set.
  * clocks: extra clocks on Today, as IANA time zones (RT-57).
  * weekStart: the first day of the week, 0 = Sunday ... 6 = Saturday; Monday when not set.
- * @typedef {Base & { quietHours?: QuietHours, streakThreshold?: number, clocks?: string[], weekStart?: number, dayStart?: string, categories?: Category[], profile?: Profile, profileAsked?: boolean, phoneCalendars?: string[], meetingTitles?: boolean, webCalendars?: import('data/webCalendars').WebCalendarAccount[] }} Settings
+ * @typedef {Base & { quietHours?: QuietHours, streakThreshold?: number, clocks?: string[], weekStart?: number, dayStart?: string, categories?: Category[], profile?: Profile, profileAsked?: boolean, phoneCalendars?: string[], meetingTitles?: boolean, webCalendars?: import('data/webCalendars').WebCalendarAccount[], ai?: import('data/ai').AiSettings }} Settings
  */
 
 const pad = (/** @type {number} */ n) => String(n).padStart(2, '0');
