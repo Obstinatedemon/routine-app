@@ -41,7 +41,7 @@
             <template for:each={b.rows} for:item="t">
               <li key={t.id} class={t.cls}>
                 <label>
-                  <input type="checkbox" data-id={t.id} checked={t.done} onchange={handleToggle}>
+                  <input type="checkbox" class="round" data-id={t.id} checked={t.done} onchange={handleToggle}>
                   <span class="text">{t.text}<span lwc:if={t.when} class="when">{t.when}</span></span>
                 </label>
                 <button type="button" class="edit" data-id={t.id} aria-label={t.editLabel} onclick={handleEdit}>Edit</button>
@@ -83,7 +83,7 @@
           <template for:each={rows} for:item="t">
             <li key={t.id} class={t.cls}>
               <label>
-                <input type="checkbox" data-id={t.id} checked={t.done} onchange={handleToggle}>
+                <input type="checkbox" class="round" data-id={t.id} checked={t.done} onchange={handleToggle}>
                 <span class="dot" style={t.dot} aria-hidden="true"></span>
                 <span class="text">{t.text}<span lwc:if={t.when} class="when">{t.when}</span></span>
               </label>

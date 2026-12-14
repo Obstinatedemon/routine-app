@@ -39,6 +39,12 @@ describe('app-today: tasks today (RT-55)', () => {
     expect($$(el, '.task-meta').map((t) => t.textContent)).toEqual(['Today · Personal', 'All day · Personal', '5:00 PM–6:00 PM · Personal']);
   });
 
+  it('draws task checkboxes round (RT-80)', async () => {
+    await getStore().saveItem(task({ text: 'Pay bills' }));
+    const el = await mountToday();
+    expect($(el, '.task-row input').classList.contains('round')).toBe(true);
+  });
+
   it('shows nothing when there are no tasks today', async () => {
     const el = await mountToday();
     expect($(el, '.tasks')).toBeNull();

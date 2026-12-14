@@ -106,7 +106,7 @@
         <template for:each={taskRows} for:item="t">
           <li key={t.id} class={t.cls}>
             <label class="task-row">
-              <input type="checkbox" data-id={t.id} checked={t.done} onchange={handleTaskToggle} />
+              <input type="checkbox" class="round" data-id={t.id} checked={t.done} onchange={handleTaskToggle} />
               <span class="stack">
                 <span class="task-title">{t.text}</span>
                 <span class="task-meta">{t.meta}</span>
