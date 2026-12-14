@@ -163,6 +163,8 @@ let channelReady = false;
  */
 export async function syncReminders(store, now = new Date()) {
   if (!remindersSupported()) return 0;
+  // What was scheduled last time and is now past has fired: keep it for the history.
+  await recordFired(store, now);
   const { display } = await LocalNotifications.checkPermissions();
   if (display !== 'granted') return 0;
   if (!channelReady) {
@@ -188,6 +190,7 @@ export async function syncReminders(store, now = new Date()) {
     alarms: plan.filter((r) => r.alarm).map((r) => ({ id: r.id, at: r.at, title: r.title, body: r.body }))
   });
 
+  rememberScheduled(plan.filter((r) => r.alarm).concat(notes));
   const { notifications: pending } = await LocalNotifications.getPending();
   if (pending.length) await LocalNotifications.cancel({ notifications: pending.map((n) => ({ id: n.id })) });
   if (notes.length) {
@@ -242,4 +245,49 @@ export function onReminderTap(cb) {
   if (!remindersSupported()) return () => {};
   const handle = LocalNotifications.addListener('localNotificationActionPerformed', () => cb());
   return () => { handle.then((h) => h.remove()); };
+}
+
+// ---- History of what fired (RT-71) ----
+
+/** Where this device keeps what it scheduled last, to tell later what fired. */
+export const SCHEDULED_KEY = 'routine:scheduledReminders';
+
+/** Block reminder, alarm, or task reminder (tasks have no block). @param {Reminder} r */
+const kindOf = (r) => (r.alarm ? 'alarm' : r.blockKey ? 'reminder' : 'task');
+
+/** @param {Reminder[]} list */
+export function rememberScheduled(list) {
+  try {
+    localStorage.setItem(SCHEDULED_KEY, JSON.stringify(list.map(({ id, at, title, body, date, blockKey, alarm }) =>
+      ({ id, at, title, body, date, blockKey, alarm: Boolean(alarm) }))));
+  } catch (e) {
+    console.error('Reminders', e);
+  }
+}
+
+/**
+ * Save the reminders scheduled last time whose time has passed: they fired,
+ * as nothing took them back before then. The rest stay remembered.
+ * @param {import('data/store').Store} store
+ * @param {Date} now
+ * @returns {Promise<number>} how many were recorded
+ */
+export async function recordFired(store, now) {
+  /** @type {Reminder[]} */
+  let list = [];
+  try {
+    list = JSON.parse(localStorage.getItem(SCHEDULED_KEY) || '[]');
+  } catch {
+    list = [];
+  }
+  const fired = list.filter((r) => r.at <= now.getTime());
+  for (const r of fired) {
+    const d = new Date(r.at);
+    await store.saveNotification({
+      id: `n_${r.id}_${r.at}`, updatedAt: Date.now(), deleted: false,
+      date: dateKey(d), at: r.at, kind: kindOf(r), title: r.title, body: r.body, read: false
+    });
+  }
+  if (fired.length) rememberScheduled(list.filter((r) => r.at > now.getTime()));
+  return fired.length;
 }

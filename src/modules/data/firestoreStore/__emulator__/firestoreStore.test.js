@@ -135,6 +135,14 @@ describe('Firestore store', () => {
     expect((await store.listDayPlans('2026-12-14', '2026-12-14'))[0].times.gym).toEqual({ start: '18:00', end: '19:00' });
   });
 
+  it('saves a fired notification (RT-71), which the rules accept, and lists it by date', async () => {
+    const { db, store, errors } = storeFor('alice');
+    await store.saveNotification({ id: 'n_1_2', deleted: false, updatedAt: 0, date: '2026-12-14', at: 2, kind: 'reminder', title: 'Gym starts now', body: '', read: false });
+    await waitForPendingWrites(db);
+    expect(errors).toEqual([]);
+    expect((await store.listNotifications('2026-12-14', '2026-12-14'))[0]).toMatchObject({ title: 'Gym starts now', read: false });
+  });
+
   it('saves a remark on the done mark, which the rules accept', async () => {
     const { db, store, errors } = storeFor('alice');
     await store.setBlockStatus('2026-12-14', 'gym', 'done', 'Felt strong');

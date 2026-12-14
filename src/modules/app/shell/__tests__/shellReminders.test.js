@@ -106,6 +106,24 @@ describe('app-shell: reminders', () => {
     expect(syncReminders).toHaveBeenCalledTimes(2);
   });
 
+  it('shows a bell with the unread count on Today, which opens Notifications (RT-71)', async () => {
+    const el = await mount();
+    expect($(el, '.bell').getAttribute('aria-label')).toBe('Notifications');
+    expect($(el, '.badge')).toBeNull();
+    await getStore().saveNotification({ id: 'n0', updatedAt: 1, deleted: false, date: '2026-12-14', at: 1, kind: 'reminder', title: 'Seen', body: '', read: true });
+    await flush();
+    expect($(el, '.badge')).toBeNull(); // read ones don't count
+    await getStore().saveNotification({ id: 'n1', updatedAt: 1, deleted: false, date: '2026-12-14', at: 1, kind: 'reminder', title: 'Gym', body: '', read: false });
+    await flush();
+    expect($(el, '.badge').textContent).toBe('1');
+    expect($(el, '.bell').getAttribute('aria-label')).toBe('Notifications, 1 unread');
+    $(el, '.bell').click();
+    await flush();
+    expect($(el, 'h1').textContent).toBe('Notifications');
+    expect($(el, 'app-notifications')).not.toBeNull();
+    expect($(el, '.bell')).toBeNull();
+  });
+
   it('opens Goals from the menu and goes back (RT-17)', async () => {
     const el = await mount();
     $(el, '.menu').click();

@@ -14,6 +14,11 @@
         <p lwc:if={showDate} class="date">{dateLabel}</p>
         <h1>{title}</h1>
       </div>
+      <button lwc:if={isToday} type="button" class="icon bell" aria-label={bellLabel} title="Notifications" onclick={handleBell}>
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"></path></svg>
+        <span lwc:if={hasUnread} class="badge" aria-hidden="true">{unreadBadge}</span>
+      </button>
       <button lwc:if={isToday} type="button" class="icon" aria-label="Full day" title="Full day" onclick={handleFullDay}>
         <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
           stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -38,6 +43,10 @@
 
       <template lwc:elseif={isTasks}>
         <app-task-lists schedule={schedule} now={now} onclose={handleBackToToday}></app-task-lists>
+      </template>
+
+      <template lwc:elseif={isNotifications}>
+        <app-notifications now={now} onclose={handleBackToToday}></app-notifications>
       </template>
 
       <template lwc:elseif={isGoals}>

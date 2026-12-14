@@ -180,6 +180,12 @@ export const blockLogId = (/** @type {string} */ date, /** @type {string} */ key
  * @typedef {Base & { date: string, times: Record<string, { start: string, end?: string }> }} DayPlan
  */
 
+/**
+ * A notification that fired (RT-71), for the history by day. id is the
+ * reminder's id with its time, so every device records it once.
+ * @typedef {Base & { date: string, at: number, kind: 'reminder' | 'alarm' | 'task', title: string, body: string, read: boolean }} AppNotification
+ */
+
 /** Deterministic id: one plan per date. */
 export const dayPlanId = (/** @type {string} */ date) => `day_${date}`;
 

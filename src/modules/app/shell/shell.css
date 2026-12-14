@@ -20,3 +20,10 @@
 h1 { margin: 2px 0 0; font-size: 34px; line-height: 1.05; overflow-wrap: anywhere; }
 
 .view { display: grid; gap: 12px; }
+
+/* Bell on Today with the unread count (RT-71) */
+.bell { position: relative; }
+.badge {
+  position: absolute; top: 2px; right: 2px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px;
+  background: var(--accent); color: #fff; font: 700 11px/18px var(--font); text-align: center;
+}
