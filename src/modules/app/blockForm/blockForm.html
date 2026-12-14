@@ -7,7 +7,7 @@
 
       <label class="field">
         <span>Title</span>
-        <input name="title" type="text" value={draft.title} oninput={handleInput}
+        <input name="title" type="text" value={shown.title} oninput={handleInput}
           placeholder="e.g. Gym" autocomplete="off" aria-invalid={invalid.title} />
         <small lwc:if={errors.title} class="error">{errors.title}</small>
       </label>
@@ -62,7 +62,7 @@
 
       <label class="field">
         <span>Detail (optional)</span>
-        <input name="detail" type="text" value={draft.detail} oninput={handleInput}
+        <input name="detail" type="text" value={shown.detail} oninput={handleInput}
           placeholder="e.g. Warm-up, lifting, stretching" autocomplete="off" />
       </label>
 
@@ -102,7 +102,7 @@
 
       <label class="field">
         <span>Starts on</span>
-        <input name="startDate" type="date" value={draft.startDate} onchange={handleInput} />
+        <input name="startDate" type="date" value={shown.startDate} onchange={handleInput} />
       </label>
       <fieldset class="field">
         <legend>Ends</legend>
@@ -112,7 +112,7 @@
               <input type="radio" name="endMode" value="date" checked={endOptions.date.on} onchange={handleInput} />
               <span>On</span>
             </label>
-            <input name="endDate" type="date" aria-label="End date" value={draft.endDate}
+            <input name="endDate" type="date" aria-label="End date" value={shown.endDate}
               disabled={endOptions.date.off} onchange={handleInput} />
           </div>
           <div class={endOptions.count.cls}>
@@ -121,7 +121,7 @@
               <span>After</span>
             </label>
             <input name="repeatCount" type="number" min="1" max="999" inputmode="numeric" aria-label="Number of times"
-              value={draft.repeatCount} disabled={endOptions.count.off} oninput={handleInput} />
+              value={shown.repeatCount} disabled={endOptions.count.off} oninput={handleInput} />
             <span class="unit">times</span>
           </div>
           <label class={endOptions.never.cls}>
