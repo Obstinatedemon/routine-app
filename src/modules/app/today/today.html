@@ -96,6 +96,41 @@
       </template>
     </section>
 
+    <section lwc:if={hasEarlier} class="earlier" aria-labelledby="earlier-h">
+      <button type="button" class="earlier-head" aria-expanded={earlierExpanded} onclick={handleEarlierToggle}>
+        <span class="earlier-text">
+          <span id="earlier-h" class="earlier-title">Earlier today</span>
+          <span class="earlier-sum">{earlierLabel}</span>
+        </span>
+        <span class={earlierChevron} aria-hidden="true">⌄</span>
+      </button>
+      <ul lwc:if={earlierOpen} class="earlier-list">
+        <template for:each={earlier} for:item="e">
+          <li key={e.key} class="e-item">
+            <button type="button" class="e-row" aria-expanded={e.expanded} aria-label={e.label} data-key={e.key} onclick={handleEarlierRow}>
+              <span class="dot" style={e.dotStyle} aria-hidden="true"></span>
+              <span class="e-text">
+                <span class="e-title">{e.title}</span>
+                <span class="e-meta">{e.time}<template lwc:if={e.summary}> · {e.summary}</template></span>
+              </span>
+              <span class={e.chipCls}>{e.chip}</span>
+              <span class={e.chevronCls} aria-hidden="true">⌄</span>
+            </button>
+            <div lwc:if={e.open} class="e-details">
+              <ul lwc:if={e.hasTasks} class="e-tasks" aria-label="Tasks">
+                <template for:each={e.tasks} for:item="t">
+                  <li key={t.id} class={t.cls}><span class="e-mark" aria-hidden="true">{t.mark}</span><span>{t.text}</span></li>
+                </template>
+              </ul>
+              <button lwc:if={e.pending} type="button" class="e-done" data-key={e.key} onclick={handleEarlierDone}>Mark done</button>
+              <app-block-note lwc:if={e.log} log={e.log} editable label={e.title} data-key={e.key}
+                onsave={handleEarlierNote}></app-block-note>
+            </div>
+          </li>
+        </template>
+      </ul>
+    </section>
+
     <section lwc:if={hasTasks} class="tasks" aria-labelledby="tasks-h">
       <h2 id="tasks-h">Tasks today</h2>
       <ul class="task-list">

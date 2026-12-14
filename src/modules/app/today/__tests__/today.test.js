@@ -531,3 +531,92 @@ describe('one task checklist in the running block (RT-78)', () => {
     expect(cardTasks.join(' ')).not.toContain('Foam roll');
   });
 });
+
+describe('earlier today, with details, remarks and files (RT-83)', () => {
+  const gymTime = new Date(2026, 11, 14, 9, 30); // Gym runs 8:30–10:30; Wake up, Banana and Leave are over
+  const head = (el) => $(el, '.earlier-head');
+  const row = (el, title) => [...el.shadowRoot.querySelectorAll('.e-item')].find((i) => i.querySelector('.e-title').textContent === title);
+  const click = async (node) => { node.click(); await flush(); };
+  const file = { id: 'f1', name: 'form.png', type: 'image/png', size: 2048, addedAt: 1 };
+
+  beforeEach(() => forgetStreakCache(getStore()));
+
+  it('has nothing before the first block is over', async () => {
+    const el = mount(new Date(2026, 11, 14, 8, 5));
+    await flush();
+    expect($(el, '.earlier')).toBeNull();
+  });
+
+  it('folds the blocks that are over, latest first, without the running one', async () => {
+    await getStore().setBlockStatus('2026-12-14', 'wake', 'done');
+    await getStore().setBlockStatus('2026-12-14', 'ready', 'skipped');
+    const el = mount(gymTime);
+    await flush();
+    expect(text(el, '.earlier-title')).toBe('Earlier today');
+    expect(text(el, '.earlier-sum')).toBe('3 blocks · 1 done');
+    expect(head(el).getAttribute('aria-expanded')).toBe('false');
+    expect($(el, '.earlier-list')).toBeNull();
+    await click(head(el));
+    expect(head(el).getAttribute('aria-expanded')).toBe('true');
+    expect(all(el, '.e-title')).toEqual(['Leave for gym', 'Banana, washroom, get ready', 'Wake up']);
+    expect(all(el, '.e-chip')).toEqual(['Not marked', 'Skipped', 'Done ✓']);
+    expect(row(el, 'Wake up').querySelector('.e-row').getAttribute('aria-label')).toBe('Wake up, 8:00 AM–8:10 AM, done');
+    await click(row(el, 'Banana, washroom, get ready').querySelector('.e-row'));
+    const skipped = row(el, 'Banana, washroom, get ready');
+    expect(skipped.querySelector('.e-done')).toBeNull();
+    expect(skipped.querySelector('app-block-note')).toBeNull(); // no remark or files on a skipped block
+    await click(head(el));
+    expect($(el, '.earlier-list')).toBeNull();
+  });
+
+  it('opens a block to its tasks, and marks a missed one done, late', async () => {
+    await getStore().saveItem({ id: 'i1', updatedAt: 1, deleted: false, kind: 'task', done: true, scope: 'block',
+      scopeKey: '2026-12-14|leave', date: '2026-12-14', blockKey: 'leave', category: 'routine', text: 'Pack bottle' });
+    const el = mount(gymTime);
+    await flush();
+    await click(head(el));
+    expect(row(el, 'Leave for gym').querySelector('.e-meta').textContent).toBe('8:20 AM–8:30 AM · 1 of 1 tasks');
+    expect(row(el, 'Leave for gym').querySelector('.e-details')).toBeNull();
+    await click(row(el, 'Leave for gym').querySelector('.e-row'));
+    expect(row(el, 'Leave for gym').querySelector('.e-row').getAttribute('aria-expanded')).toBe('true');
+    expect([...row(el, 'Leave for gym').querySelectorAll('.e-task')].map((t) => t.textContent)).toEqual(['✓Pack bottle']);
+    expect(row(el, 'Leave for gym').querySelector('app-block-note')).toBeNull();
+    await click(row(el, 'Leave for gym').querySelector('.e-done'));
+    expect(await getStore().listBlockLogs('2026-12-14', '2026-12-14')).toMatchObject([{ blockKey: 'leave', status: 'done' }]);
+    await flush();
+    expect(row(el, 'Leave for gym').querySelector('.e-chip').textContent).toBe('Done ✓');
+    expect(row(el, 'Leave for gym').querySelector('.e-done')).toBeNull();
+    const note = row(el, 'Leave for gym').querySelector('app-block-note');
+    expect(note.editable).toBe(true);
+    expect(note.label).toBe('Leave for gym');
+    expect(text(el, '.sr-only[role="status"]')).toBe('Leave for gym marked done');
+  });
+
+  it('saves a remark and files on an earlier done block', async () => {
+    await getStore().setBlockStatus('2026-12-14', 'wake', 'done');
+    const el = mount(gymTime);
+    await flush();
+    await click(head(el));
+    await click(row(el, 'Wake up').querySelector('.e-row'));
+    const note = row(el, 'Wake up').querySelector('app-block-note');
+    note.dispatchEvent(new CustomEvent('save', { detail: { remark: 'Slept well', attachments: [file] } }));
+    await flush();
+    expect((await getStore().listBlockLogs('2026-12-14', '2026-12-14'))[0]).toMatchObject({ blockKey: 'wake', status: 'done', remark: 'Slept well', attachments: [file] });
+    expect(row(el, 'Wake up').querySelector('.e-meta').textContent).toBe('8:00 AM–8:10 AM · remark · 1 file');
+    note.dispatchEvent(new CustomEvent('save', { detail: { remark: '', attachments: [] } }));
+    await flush();
+    expect((await getStore().listBlockLogs('2026-12-14', '2026-12-14'))[0].remark).toBeUndefined();
+    expect(row(el, 'Wake up').querySelector('.e-meta').textContent).toBe('8:00 AM–8:10 AM');
+  });
+
+  it('says so when marking done fails, and shows the block as it was', async () => {
+    const el = mount(gymTime);
+    await flush();
+    await click(head(el));
+    await click(row(el, 'Wake up').querySelector('.e-row'));
+    jest.spyOn(getStore(), 'setBlockStatus').mockRejectedValueOnce(new Error('offline'));
+    await click(row(el, 'Wake up').querySelector('.e-done'));
+    await flush();
+    expect(row(el, 'Wake up').querySelector('.e-chip').textContent).toBe('Not marked');
+  });
+});
