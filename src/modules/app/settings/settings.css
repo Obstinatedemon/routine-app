@@ -98,3 +98,11 @@ textarea { resize: vertical; }
 .avatar.letter { display: grid; place-items: center; background: var(--bg); color: var(--muted); font: 600 22px var(--font); }
 .profile-text { display: grid; gap: 2px; min-width: 0; }
 .profile-text small { font-size: 13px; color: var(--accent-ink); }
+
+/* Collapsible sections (RT-94). */
+h2 { margin: 0; }
+.sec-head {
+  display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; padding: 0;
+  border: 0; background: none; color: var(--ink); font: 600 18px var(--font); text-align: start;
+}
+.chev { color: var(--muted); font-size: 18px; }

@@ -16,10 +16,14 @@ afterEach(() => {
   setStore(null);
 });
 
-async function mount() {
+async function mount({ folded = false } = {}) {
   const el = createElement('app-settings', { is: Settings });
   document.body.appendChild(el);
   await flush();
+  if (!folded) {
+    el.shadowRoot.querySelectorAll('.sec-head').forEach((b) => b.click());
+    await flush();
+  }
   return el;
 }
 
@@ -265,5 +269,24 @@ describe('app-settings: profile card (RT-93)', () => {
     el.addEventListener('profile', open);
     $(el, '.profile-card').click();
     expect(open).toHaveBeenCalled();
+  });
+});
+
+describe('app-settings: folded sections (RT-94)', () => {
+  it('starts with every section folded, and opens and folds one by its title', async () => {
+    const el = await mount({ folded: true });
+    const heads = [...el.shadowRoot.querySelectorAll('.sec-head')];
+    expect(heads.map((b) => b.textContent.replace(/[⌄⌃]/g, '').trim())).toEqual(['Reminders', 'Streaks', 'Categories', 'Time']);
+    expect(heads.every((b) => b.getAttribute('aria-expanded') === 'false')).toBe(true);
+    expect($(el, '.cats')).toBeNull();
+    expect($(el, '.profile-card')).not.toBeNull(); // the profile card is not a section
+    heads[2].click();
+    await flush();
+    expect(heads[2].getAttribute('aria-expanded')).toBe('true');
+    expect($(el, '.cats')).not.toBeNull();
+    expect($(el, '.switch-row')).toBeNull(); // the others stay folded
+    heads[2].click();
+    await flush();
+    expect($(el, '.cats')).toBeNull();
   });
 });
