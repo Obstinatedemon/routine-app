@@ -157,3 +157,57 @@ describe('app-today', () => {
     });
   });
 });
+
+describe('objectives on the Now card', () => {
+  const withObjectives = {
+    ...schedule,
+    blocks: schedule.blocks.map((b) => (b.key === 'gym' ? { ...b, objectives: [
+  { id: 'o1', text: 'Warm-up' },
+  { id: 'o2', text: 'Lifting', subs: [{ id: 's1', text: 'Squats' }] }
+] } : b))
+  };
+  const list = (el) => $(el, 'app-checklist');
+
+  it('shows the running block’s objectives with today’s ticks', async () => {
+    await getStore().setBlockChecks('2026-12-14', 'gym', ['o1']);
+    const el = mount(new Date(2026, 11, 14, 9, 30));
+    el.schedule = withObjectives;
+    await flush();
+    expect(list(el).items.map((o) => o.text)).toEqual(['Warm-up', 'Lifting']);
+    expect(list(el).checked).toEqual(['o1']);
+    expect(list(el).maxVisible).toBe('4');
+  });
+
+  it('saves a tick for today only, so tomorrow starts unticked', async () => {
+    const el = mount(new Date(2026, 11, 14, 9, 30));
+    el.schedule = withObjectives;
+    await flush();
+    list(el).dispatchEvent(new CustomEvent('toggle', { detail: { id: 's1' } }));
+    await flush();
+    expect(list(el).checked).toEqual(['s1']);
+    expect((await getStore().listBlockChecks('2026-12-14'))[0].checked).toEqual(['s1']);
+    list(el).dispatchEvent(new CustomEvent('toggle', { detail: { id: 's1' } }));
+    await flush();
+    expect(list(el).checked).toEqual([]);
+    el.now = new Date(2026, 11, 15, 9, 30);
+    await flush();
+    expect(list(el).checked).toEqual([]);
+    expect(await getStore().listBlockChecks('2026-12-15')).toEqual([]);
+  });
+
+  it('shows an error and reloads when a tick can’t be saved', async () => {
+    const el = mount(new Date(2026, 11, 14, 9, 30));
+    el.schedule = withObjectives;
+    await flush();
+    jest.spyOn(getStore(), 'setBlockChecks').mockRejectedValue(new Error('offline'));
+    list(el).dispatchEvent(new CustomEvent('toggle', { detail: { id: 'o1' } }));
+    await flush();
+    expect(text(el, '.error')).toBe('Couldn’t save that. Try again.');
+    expect(list(el).checked).toEqual([]);
+  });
+
+  it('shows no checklist for a block without objectives', () => {
+    const el = mount(new Date(2026, 11, 14, 9, 30));
+    expect(list(el)).toBeNull();
+  });
+});

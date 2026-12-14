@@ -56,6 +56,10 @@
           placeholder="e.g. Warm-up, lifting, stretching" autocomplete="off" />
       </label>
 
+      <h3>Objectives</h3>
+      <p class="hint">These come back every time {blockName} repeats. Open one to add sub-steps.</p>
+      <app-checklist editable items={draft.objectives} onupdate={handleObjectives}></app-checklist>
+
       <h3>Repeat</h3>
       <fieldset class="field">
         <legend>On these days</legend>

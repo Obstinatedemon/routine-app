@@ -177,3 +177,37 @@ describe('local store: tasks', () => {
     expect((await store.listBlockItems('2026-12-14')).map((i) => i.text)).toEqual(['Stretch']);
   });
 });
+
+describe('local store: objective ticks', () => {
+  let store;
+  beforeEach(() => {
+    localStorage.clear();
+    store = createLocalStore('test');
+  });
+
+  it('keeps ticks per block and day, so the next day starts unticked', async () => {
+    await store.setBlockChecks('2026-12-14', 'gym', ['o1', 's1']);
+    await store.setBlockChecks('2026-12-14', 'run', ['o9']);
+    await store.setBlockChecks('2026-12-14', 'gym', ['o1']);
+    const today = await store.listBlockChecks('2026-12-14');
+    expect(Object.fromEntries(today.map((c) => [c.blockKey, c.checked]))).toEqual({ gym: ['o1'], run: ['o9'] });
+    expect(today[0]).toMatchObject({ id: '2026-12-14_gym', deleted: false, updatedAt: expect.any(Number) });
+    expect(await store.listBlockChecks('2026-12-15')).toEqual([]);
+  });
+
+  it('tells subscribers when ticks change', async () => {
+    const cb = jest.fn();
+    store.subscribe('blockChecks', cb);
+    await store.setBlockChecks('2026-12-14', 'gym', ['o1']);
+    expect(cb).toHaveBeenCalled();
+  });
+
+  it('copies ticks into the account on first sign-in', async () => {
+    const device = createLocalStore('routine');
+    await device.saveSchedule({ ...SEED, id: 'v1', updatedAt: 1, deleted: false });
+    await device.setBlockChecks('2026-12-14', 'gym', ['o1']);
+    const account = createLocalStore('account');
+    expect(await moveLocalInto(account)).toBe(true);
+    expect((await account.listBlockChecks('2026-12-14'))[0].checked).toEqual(['o1']);
+  });
+});

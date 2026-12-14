@@ -22,8 +22,21 @@
  * @typedef {{
  *   id: string, key: string, title: string, detail?: string,
  *   start: string, end?: string | null,
- *   days: number[], optional?: boolean, category: string
+ *   days: number[], optional?: boolean, category: string,
+ *   objectives?: Objective[]
  * }} Block
+ */
+
+/**
+ * Something to do every time a block repeats. Ids are stable, so a day's
+ * ticks (BlockChecks) still match after the text is edited.
+ * @typedef {{ id: string, text: string, subs?: { id: string, text: string }[] }} Objective
+ */
+
+/**
+ * What was ticked in one block on one day. id = blockLogId(date, blockKey).
+ * A new day has no record, so its list starts unticked.
+ * @typedef {Base & { date: string, blockKey: string, checked: string[] }} BlockChecks
  */
 
 /**
@@ -243,7 +256,7 @@ export function dayDetails(version, d) {
 
 /** The fields a block row stores. Anything else (startMin, range...) is derived. */
 const BLOCK_FIELDS = /** @type {const} */ ([
-  'id', 'key', 'title', 'detail', 'start', 'end', 'days', 'optional', 'category'
+  'id', 'key', 'title', 'detail', 'start', 'end', 'days', 'optional', 'category', 'objectives'
 ]);
 
 /** Categories offered in the editor. Existing blocks may use others. */
@@ -481,4 +494,34 @@ export function periodTitle(scope, d, today) {
   const near = { 0: 'Today', 1: 'Tomorrow', '-1': 'Yesterday' };
   const diff = Math.round((shiftPeriod('day', d, 0).getTime() - shiftPeriod('day', today, 0).getTime()) / 86400000);
   return near[diff] ? `${near[diff]}, ${label}` : label;
+}
+
+// ---------------------------------------------------------------------------
+// Block objectives (FR-32)
+
+/** @param {string} text @returns {Objective} */
+export const newObjective = (text) => ({ id: crypto.randomUUID(), text: text.trim(), subs: [] });
+
+/**
+ * Ticks done out of everything tickable: each objective and each sub-step.
+ * Ticks for ids no longer in the list (removed objectives) don't count.
+ * @param {Objective[] | undefined} objectives
+ * @param {string[]} checked
+ */
+export function objectiveProgress(objectives, checked) {
+  const ids = (objectives || []).flatMap((o) => [o.id, ...(o.subs || []).map((s) => s.id)]);
+  const set = new Set(checked);
+  return { done: ids.filter((id) => set.has(id)).length, total: ids.length };
+}
+
+/**
+ * Objectives only (not sub-steps), as "2 of 4 objectives"; '' when there are none.
+ * @param {Objective[] | undefined} objectives
+ * @param {string[]} checked
+ */
+export function objectiveSummary(objectives, checked) {
+  const list = objectives || [];
+  if (!list.length) return '';
+  const set = new Set(checked);
+  return `${list.filter((o) => set.has(o.id)).length} of ${list.length} objectives`;
 }

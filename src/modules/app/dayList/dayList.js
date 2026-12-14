@@ -1,6 +1,6 @@
 import { LightningElement, api } from 'lwc';
 import { getStore } from 'data/store';
-import { blocksForDate, categoryInfo, dateKey, fmtClock, fmtMinutes } from 'data/model';
+import { blocksForDate, categoryInfo, dateKey, fmtClock, fmtMinutes, objectiveSummary } from 'data/model';
 
 const CHIP = { done: 'Done ✓', skipped: 'Skipped' };
 
@@ -16,6 +16,7 @@ export default class DayList extends LightningElement {
   _now = new Date();
   /** Today's marks: block key -> 'done' | 'skipped'. */
   statusByKey = {};
+  checksByKey = {};
   loadedFor = '';
   /** 'all' or a category key. */
   filter = 'all';
@@ -34,7 +35,9 @@ export default class DayList extends LightningElement {
 
   connectedCallback() {
     this.connected = true;
-    this.unsubscribe = getStore().subscribe('blockLogs', () => this.loadMarks());
+    const store = getStore();
+    const offs = [store.subscribe('blockLogs', () => this.loadMarks()), store.subscribe('blockChecks', () => this.loadMarks())];
+    this.unsubscribe = () => offs.forEach((off) => off());
     this.loadMarks();
   }
 
@@ -46,9 +49,10 @@ export default class DayList extends LightningElement {
   async loadMarks() {
     const date = dateKey(this._now);
     this.loadedFor = date;
-    const logs = await getStore().listBlockLogs(date, date);
+    const [logs, checks] = await Promise.all([getStore().listBlockLogs(date, date), getStore().listBlockChecks(date)]);
     if (date !== this.loadedFor) return;
     this.statusByKey = Object.fromEntries(logs.map((l) => [l.blockKey, l.status]));
+    this.checksByKey = Object.fromEntries(checks.map((c) => [c.blockKey, c.checked]));
   }
 
   get blocks() {
@@ -78,7 +82,8 @@ export default class DayList extends LightningElement {
           id: b.id || b.key,
           time: fmtClock(b.startMin),
           title: b.title,
-          meta: [b.range, length > 0 ? fmtMinutes(length) : '', label, b.optional ? 'optional' : '']
+          meta: [b.range, length > 0 ? fmtMinutes(length) : '', label, b.optional ? 'optional' : '',
+            objectiveSummary(b.objectives, this.checksByKey[b.key] || [])]
             .filter(Boolean).join(' · '),
           chip,
           cls,

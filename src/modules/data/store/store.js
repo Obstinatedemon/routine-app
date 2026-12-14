@@ -5,7 +5,7 @@
 // and later a FastAPI/Postgres one. Components never change.
 import { blockLogId, ensureBlockIds, newRecord } from 'data/model';
 
-/** @typedef {'scheduleVersions' | 'blockLogs' | 'items' | 'goals'} Collection */
+/** @typedef {'scheduleVersions' | 'blockLogs' | 'blockChecks' | 'items' | 'goals'} Collection */
 
 /**
  * The contract every adapter must implement. All methods are async,
@@ -16,6 +16,8 @@ import { blockLogId, ensureBlockIds, newRecord } from 'data/model';
  *   saveSchedule(v: import('data/model').ScheduleVersion): Promise<void>,
  *   setBlockStatus(date: string, blockKey: string, status: 'done' | 'skipped' | null): Promise<void>,
  *   listBlockLogs(from: string, to: string): Promise<import('data/model').BlockLog[]>,
+ *   listBlockChecks(date: string): Promise<import('data/model').BlockChecks[]>,
+ *   setBlockChecks(date: string, blockKey: string, checked: string[]): Promise<void>,
  *   listItems(scope: string, scopeKey: string): Promise<import('data/model').Item[]>,
  *   listBlockItems(date: string): Promise<import('data/model').Item[]>,
  *   saveItem(item: import('data/model').Item): Promise<void>,
@@ -110,6 +112,12 @@ export function createLocalStore(ns = 'routine') {
     async listBlockLogs(from, to) {
       return live('blockLogs').filter((l) => l.date >= from && l.date <= to);
     },
+    async listBlockChecks(date) {
+      return live('blockChecks').filter((c) => c.date === date);
+    },
+    async setBlockChecks(date, blockKey, checked) {
+      upsert('blockChecks', { id: blockLogId(date, blockKey), deleted: false, date, blockKey, checked });
+    },
     async listItems(scope, scopeKey) {
       return live('items').filter((i) => i.scope === scope && i.scopeKey === scopeKey);
     },
@@ -163,6 +171,7 @@ export async function moveLocalInto(target, ns = 'routine') {
   };
   for (const v of live('scheduleVersions')) await target.saveSchedule(v);
   for (const l of live('blockLogs')) await target.setBlockStatus(l.date, l.blockKey, l.status);
+  for (const c of live('blockChecks')) await target.setBlockChecks(c.date, c.blockKey, c.checked);
   for (const i of live('items')) await target.saveItem(i);
   for (const g of live('goals')) await target.saveGoal(g);
   return true;

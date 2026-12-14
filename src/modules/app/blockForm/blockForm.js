@@ -24,7 +24,7 @@ export default class BlockForm extends LightningElement {
   }
   set block(value) {
     this._block = value || {};
-    this.draft = { ...this._block, days: [...(this._block.days || [])] };
+    this.draft = { ...this._block, days: [...(this._block.days || [])], objectives: [...(this._block.objectives || [])] };
     this.errors = {};
     this.confirmDelete = false;
   }
@@ -42,6 +42,10 @@ export default class BlockForm extends LightningElement {
     const out = {};
     for (const k of ['title', 'start', 'end', 'days', 'category']) out[k] = this.errors[k] ? 'true' : null;
     return out;
+  }
+
+  get blockName() {
+    return (this.draft.title || '').trim() || 'this block';
   }
 
   get startValue() {
@@ -109,6 +113,11 @@ export default class BlockForm extends LightningElement {
     this.confirmDelete = false;
   }
 
+  handleObjectives(event) {
+    this.draft = { ...this.draft, objectives: event.detail.items };
+    this.confirmDelete = false;
+  }
+
   handleDay(event) {
     const day = Number(event.currentTarget.dataset.day);
     const days = this.draft.days.includes(day)
@@ -126,6 +135,7 @@ export default class BlockForm extends LightningElement {
     const block = { ...this.draft, title: this.draft.title.trim(), optional: !!this.draft.optional };
     if (!block.end) block.end = null;
     if (!block.detail || !block.detail.trim()) delete block.detail;
+    if (!block.objectives.length) delete block.objectives;
     this.dispatchEvent(new CustomEvent('save', { detail: block }));
   }
 
