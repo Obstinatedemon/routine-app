@@ -2,6 +2,7 @@
   <div class="wrap">
     <template lwc:if={editing}>
       <app-block-form block={editing} blocks={allBlocks} today={today} apply-from={applyFrom}
+        day-label={editingDayLabel} day-tasks={editingDayTasks} ondaytaskadd={handleDayTaskAdd} ondaytaskremove={handleDayTaskRemove}
         onsave={handleSave} ondelete={handleDelete} oncancel={handleCancel}></app-block-form>
     </template>
 
@@ -60,22 +61,15 @@
                 <template for:each={b.dayTasks} for:item="t">
                   <li key={t.id} class={t.cls}>
                     <span class="day-task-text">{t.text}</span>
-                    <button lwc:if={canAddTasks} type="button" class="day-task-remove" data-id={t.id}
-                      aria-label={t.removeLabel} onclick={handleDayTaskRemove}>×</button>
+                    <span class="day-task-tag">{t.tag}</span>
                   </li>
                 </template>
               </ul>
-              <form lwc:if={b.adding} class="day-task-add" data-key={b.key} onsubmit={handleDayTaskAdd}>
-                <input type="text" name="text" aria-label={b.addLabel} placeholder={b.addLabel} autocomplete="off">
-                <button type="submit">Add</button>
-              </form>
-              <button lwc:elseif={canAddTasks} type="button" class="day-task-open" data-key={b.key}
-                onclick={handleDayTaskOpen}>{b.openLabel}</button>
             </li>
           </template>
         </ul>
       </section>
-      <p class="hint">Each change starts on the date you pick: today, or the first day of a later week. Earlier days keep the timetable they had. A task added to a block here is for that date only.</p>
+      <p class="hint">Each change starts on the date you pick: today, or the first day of a later week. Earlier days keep the timetable they had. Open a block to add a task for that date only.</p>
     </template>
   </div>
 </template>

@@ -95,3 +95,16 @@ button.primary, button.secondary, button.danger {
 button:focus-visible, input:focus-visible {
   outline: 2px solid var(--accent); outline-offset: 2px;
 }
+
+/* Tasks for one date only (RT-87) */
+.day-tasks { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.day-task { display: flex; align-items: center; gap: 6px; min-height: 44px; font-size: 15px; }
+.day-task::before { content: '•'; color: var(--accent); }
+.day-task-text { flex-grow: 1; overflow-wrap: anywhere; }
+.day-task-remove { width: 44px; height: 44px; border: 0; background: none; color: var(--muted); font-size: 22px; }
+.day-task-add { display: flex; gap: 8px; }
+.day-task-add input { flex-grow: 1; min-width: 0; }
+.day-task-add button {
+  min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--bg); color: var(--ink); font: 600 15px var(--font);
+}

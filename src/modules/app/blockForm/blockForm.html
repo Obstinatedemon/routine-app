@@ -80,6 +80,25 @@
       <p class="hint">These come back every time {blockName} repeats. Open one to add sub-steps.</p>
       <app-checklist editable items={draft.objectives} data-list="objectives" onupdate={handleList}></app-checklist>
 
+      <template lwc:if={dayLabel}>
+        <h3>Only on {dayLabel}</h3>
+        <p class="hint">A task for this date alone. It is saved as soon as you add it.</p>
+        <ul lwc:if={hasDayTasks} class="day-tasks" aria-label={dayTasksLabel}>
+          <template for:each={dayTasks} for:item="t">
+            <li key={t.id} class="day-task">
+              <span class="day-task-text">{t.text}</span>
+              <button type="button" class="day-task-remove" data-id={t.id} aria-label={t.removeLabel}
+                onclick={handleDayTaskRemove}>×</button>
+            </li>
+          </template>
+        </ul>
+        <div class="day-task-add">
+          <input type="text" class="day-task-input" aria-label={dayAddLabel} placeholder={dayAddLabel}
+            autocomplete="off" onkeydown={handleDayTaskKey} />
+          <button type="button" onclick={handleDayTaskAdd}>Add</button>
+        </div>
+      </template>
+
       <h3>Before you start</h3>
       <p class="hint">Shown on Today when {blockName} is up next.</p>
       <app-checklist editable flat items={draft.before} data-list="before" add-label="Add a prerequisite"
