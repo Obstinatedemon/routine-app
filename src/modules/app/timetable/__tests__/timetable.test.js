@@ -9,6 +9,9 @@ jest.mock('data/store', () => {
     saveSchedule: jest.fn(() => Promise.resolve()),
     listSchedules: jest.fn(),
     getSettings: jest.fn(() => Promise.resolve(null)),
+    listBlockItems: jest.fn(() => Promise.resolve([])),
+    saveItem: jest.fn(() => Promise.resolve()),
+    remove: jest.fn(() => Promise.resolve()),
     subscribe: jest.fn(() => () => {})
   };
   return { getStore: () => store };
@@ -217,5 +220,199 @@ describe('app-timetable: week start (RT-57)', () => {
     await flush();
     expect(chips(sat)).toBe('6012345');
     expect($(sat, '.label').textContent).toBe('Monday'); // today stays picked
+  });
+});
+
+describe('app-timetable: any week (RT-85)', () => {
+  const click = async (el, sel) => { $(el, sel).click(); await flush(); };
+  const week = (el) => [$(el, '.week-text strong').textContent, $(el, '.week-text span').textContent];
+  const nums = (el) => [...el.shadowRoot.querySelectorAll('.chip .num')].map((n) => n.textContent).join(' ');
+  const gymId = schedule.blocks.find((b) => b.key === 'gym').id;
+  const entry = (el, title) => [...el.shadowRoot.querySelectorAll('.entry')].find((e) => e.querySelector('.title').textContent === title);
+
+  beforeEach(() => {
+    getStore().listBlockItems.mockClear();
+    getStore().saveItem.mockClear();
+    getStore().remove.mockClear();
+  });
+
+  it('starts on this week with dates on the chips, and steps a week at a time', async () => {
+    const el = mount();
+    await flush();
+    expect(week(el)).toEqual(['This week', '14–20 Dec']);
+    expect(nums(el)).toBe('14 15 16 17 18 19 20');
+    expect($(el, '[data-day="1"]').getAttribute('aria-label')).toBe('Monday 14 Dec, today');
+    expect($(el, '[data-day="1"]').classList.contains('today')).toBe(true);
+    expect($(el, '.date').textContent).toBe('14 December 2026');
+    expect($(el, '.jump .link')).toBeNull();
+    await click(el, '[aria-label="Next week"]');
+    expect(week(el)).toEqual(['Next week', '21–27 Dec']);
+    expect($(el, '.date').textContent).toBe('21 December 2026'); // the same weekday
+    expect(getStore().listBlockItems).toHaveBeenLastCalledWith('2026-12-21');
+    await click(el, '[aria-label="Next week"]');
+    expect(week(el)).toEqual(['In 2 weeks', '28 Dec – 3 Jan']);
+    await click(el, '.jump .link');
+    expect(week(el)).toEqual(['This week', '14–20 Dec']);
+    await click(el, '[aria-label="Previous week"]');
+    await click(el, '[aria-label="Previous week"]');
+    expect(week(el)).toEqual(['2 weeks ago', '30 Nov – 6 Dec']);
+  });
+
+  it('goes to the week and day of a picked date, as far as next month', async () => {
+    const el = mount();
+    await flush();
+    const input = $(el, 'input[name="goto"]');
+    expect(input.value).toBe('2026-12-14');
+    input.value = '2027-01-13';
+    input.dispatchEvent(new CustomEvent('change'));
+    await flush();
+    expect(week(el)).toEqual(['In 4 weeks', '11–17 Jan']);
+    expect($(el, '.label').textContent).toBe('Wednesday');
+    expect($(el, '.date').textContent).toBe('13 January 2027');
+    input.value = '';
+    input.dispatchEvent(new CustomEvent('change'));
+    await flush();
+    expect(week(el)).toEqual(['In 4 weeks', '11–17 Jan']); // a cleared field changes nothing
+  });
+
+  it('a past week is view only', async () => {
+    const el = mount();
+    await flush();
+    await click(el, '[aria-label="Previous week"]');
+    expect(week(el)).toEqual(['Last week', '7–13 Dec']);
+    expect($(el, '.readonly').textContent).toBe('A past week is view only.');
+    expect($(el, '.add')).toBeNull();
+    expect($(el, 'button.item')).toBeNull();
+    expect($(el, '.item.static')).not.toBeNull();
+    expect($(el, '.day-task-open')).toBeNull();
+  });
+
+  it('a change made on a later week starts on that week’s first day', async () => {
+    const el = mount();
+    await flush();
+    await click(el, '[aria-label="Next week"]');
+    await click(el, '.add');
+    expect($(el, 'app-block-form').applyFrom).toBe('2026-12-21');
+    expect($(el, 'app-block-form').block.startDate).toBe('2026-12-21');
+    $(el, 'app-block-form').dispatchEvent(new CustomEvent('cancel'));
+    await flush();
+    await click(el, `[data-id="${gymId}"]`);
+    expect($(el, 'app-block-form').applyFrom).toBe('2026-12-21');
+    $(el, 'app-block-form').dispatchEvent(new CustomEvent('cancel'));
+    await flush();
+    await click(el, '.jump .link');
+    await click(el, `[data-id="${gymId}"]`);
+    expect($(el, 'app-block-form').applyFrom).toBe('2026-12-14');
+  });
+
+  it('each week shows the timetable in effect then', async () => {
+    const planned = { ...schedule, id: 'v2', effectiveFrom: '2026-12-21',
+      blocks: schedule.blocks.map((b) => (b.key === 'gym' ? { ...b, title: 'Weights' } : b)) };
+    getStore().listSchedules.mockResolvedValue([schedule, planned]);
+    const el = mount();
+    await flush();
+    expect(titles(el)).toContain('Gym');
+    await click(el, '[aria-label="Next week"]');
+    expect(titles(el)).toContain('Weights');
+    expect($(el, '.planned span').textContent).toBe('Showing the timetable from Mon 21 Dec.');
+    await click(el, '.planned button');
+    expect(week(el)[0]).toBe('This week');
+    expect(titles(el)).toContain('Gym');
+  });
+
+  it('adds a task to one block for one date, shows it, and removes it', async () => {
+    const el = mount();
+    await flush();
+    await click(el, '[aria-label="Next week"]');
+    const open = entry(el, 'Gym').querySelector('.day-task-open');
+    expect(open.textContent).toBe('+ Task for Mon 21 Dec only');
+    open.click();
+    await flush();
+    const form = entry(el, 'Gym').querySelector('.day-task-add');
+    expect(form.querySelector('input').getAttribute('aria-label')).toBe('Task for Gym on Mon 21 Dec only');
+    form.querySelector('input').value = '   ';
+    form.dispatchEvent(new CustomEvent('submit', { cancelable: true }));
+    await flush();
+    expect(getStore().saveItem).not.toHaveBeenCalled();
+    form.querySelector('input').value = ' Bring towel ';
+    form.dispatchEvent(new CustomEvent('submit', { cancelable: true }));
+    await flush();
+    const saved = getStore().saveItem.mock.calls[0][0];
+    expect(saved).toMatchObject({ scope: 'block', scopeKey: '2026-12-21|gym', date: '2026-12-21', blockKey: 'gym', category: 'gym', text: 'Bring towel', done: false });
+    expect([...entry(el, 'Gym').querySelectorAll('.day-task-text')].map((t) => t.textContent)).toEqual(['Bring towel']);
+    expect(entry(el, 'Gym').querySelector('.day-task-add')).toBeNull();
+    expect($(el, '.message').textContent).toBe('Added “Bring towel” to Gym on Mon 21 Dec only.');
+    entry(el, 'Gym').querySelector('.day-task-remove').click();
+    await flush();
+    expect(getStore().remove).toHaveBeenCalledWith('items', saved.id);
+    expect(entry(el, 'Gym').querySelector('.day-tasks')).toBeNull();
+  });
+
+  it('lists that date’s block tasks from the store, and offers none on a past day', async () => {
+    getStore().listBlockItems.mockImplementation(async (date) => (date === '2026-12-12'
+      ? [{ id: 'i1', blockKey: 'gym', text: 'Old task', done: true, deleted: false }] : []));
+    getStore().getSettings.mockResolvedValueOnce({ weekStart: 6 });
+    const el = mount();
+    await flush();
+    await click(el, '[data-day="6"]'); // Saturday 12 Dec, before today
+    expect($(el, '.date').textContent).toBe('12 December 2026');
+    expect(entry(el, 'Gym').querySelector('.day-task').className).toContain('done');
+    expect(entry(el, 'Gym').querySelector('.day-task-remove')).toBeNull();
+    expect($(el, '.day-task-open')).toBeNull();
+    expect($(el, '.add')).not.toBeNull(); // this week can still change from today
+    getStore().listBlockItems.mockImplementation(async () => []);
+  });
+
+  it('a week that ends today can still change, and today takes tasks for itself', async () => {
+    const el = createElement('app-timetable', { is: Timetable });
+    el.schedule = schedule;
+    el.today = '2026-12-20'; // a Sunday, the last day of the week
+    document.body.appendChild(el);
+    await flush();
+    expect(week(el)).toEqual(['This week', '14–20 Dec']);
+    expect($(el, '.add')).not.toBeNull();
+    await click(el, '[data-day="0"]');
+    expect($(el, '.date').textContent).toBe('20 December 2026');
+    expect($(el, '.day-task-open')).not.toBeNull();
+  });
+
+  it('goes to a date late in a week without overshooting it', async () => {
+    const el = mount();
+    await flush();
+    const input = $(el, 'input[name="goto"]');
+    input.value = '2027-01-17'; // a Sunday
+    input.dispatchEvent(new CustomEvent('change'));
+    await flush();
+    expect(week(el)).toEqual(['In 4 weeks', '11–17 Jan']);
+  });
+
+  it('keeps the tasks of the date on show when an older answer comes late', async () => {
+    let release;
+    getStore().listBlockItems.mockImplementation((date) => (date === '2026-12-21'
+      ? new Promise((resolve) => { release = () => resolve([{ id: 'late', blockKey: 'gym', text: 'Late', deleted: false }]); })
+      : Promise.resolve([])));
+    const el = mount();
+    await flush();
+    await click(el, '[aria-label="Next week"]');
+    await click(el, '[aria-label="Next week"]');
+    release();
+    await flush();
+    expect(el.shadowRoot.querySelector('.day-task')).toBeNull();
+    getStore().listBlockItems.mockImplementation(async () => []);
+  });
+
+  it('Back returns to this week, then lets the shell go back', async () => {
+    const el = mount();
+    await flush();
+    await click(el, '[aria-label="Next week"]');
+    entry(el, 'Gym').querySelector('.day-task-open').click();
+    await flush();
+    expect(el.back()).toBe(true);
+    await flush();
+    expect(entry(el, 'Gym').querySelector('.day-task-add')).toBeNull();
+    expect(el.back()).toBe(true);
+    await flush();
+    expect(week(el)[0]).toBe('This week');
+    expect(el.back()).toBe(false);
   });
 });

@@ -8,13 +8,29 @@
     <template lwc:else>
       <div class="bar">
         <button type="button" class="link" onclick={handleBack}>‹ Today</button>
-        <button type="button" class="add" onclick={handleAdd}>+ Add block</button>
+        <button lwc:if={canEdit} type="button" class="add" onclick={handleAdd}>+ Add block</button>
+      </div>
+
+      <div class="week" role="group" aria-label="Week">
+        <button type="button" class="step" aria-label="Previous week" onclick={handlePrevWeek}>‹</button>
+        <div class="week-text">
+          <strong>{weekTitle}</strong>
+          <span>{weekRange}</span>
+        </div>
+        <button type="button" class="step" aria-label="Next week" onclick={handleNextWeek}>›</button>
+      </div>
+      <div class="jump">
+        <button lwc:if={notThisWeek} type="button" class="link" onclick={handleThisWeek}>Back to this week</button>
+        <label class="goto">
+          <span>Go to</span>
+          <input type="date" name="goto" value={selectedDate} onchange={handleGoTo}>
+        </label>
       </div>
 
       <div class="chips" role="group" aria-label="Day">
         <template for:each={days} for:item="d">
           <button key={d.day} type="button" class={d.cls} data-day={d.day}
-            aria-pressed={d.pressed} aria-label={d.long} onclick={handleDay}>{d.short}</button>
+            aria-pressed={d.pressed} aria-label={d.label} onclick={handleDay}>{d.short}<span class="num">{d.num}</span></button>
         </template>
       </div>
 
@@ -26,19 +42,40 @@
 
       <section class="card">
         <p class="label">{selectedLabel}</p>
+        <p class="date">{selectedDateText}</p>
+        <p lwc:if={isPastWeek} class="readonly">A past week is view only.</p>
         <p lwc:if={isEmpty} class="empty">No blocks on {selectedLabel}.</p>
         <ul class="list">
           <template for:each={blocks} for:item="b">
-            <li key={b.id}>
-              <button type="button" class="item" data-id={b.id} onclick={handleOpen}>
+            <li key={b.id} class="entry">
+              <button lwc:if={canEdit} type="button" class="item" data-id={b.id} onclick={handleOpen}>
                 <span class="title">{b.title}</span>
                 <span class="meta">{b.meta}</span>
               </button>
+              <div lwc:else class="item static">
+                <span class="title">{b.title}</span>
+                <span class="meta">{b.meta}</span>
+              </div>
+              <ul lwc:if={b.hasDayTasks} class="day-tasks" aria-label={b.dayTasksLabel}>
+                <template for:each={b.dayTasks} for:item="t">
+                  <li key={t.id} class={t.cls}>
+                    <span class="day-task-text">{t.text}</span>
+                    <button lwc:if={canAddTasks} type="button" class="day-task-remove" data-id={t.id}
+                      aria-label={t.removeLabel} onclick={handleDayTaskRemove}>×</button>
+                  </li>
+                </template>
+              </ul>
+              <form lwc:if={b.adding} class="day-task-add" data-key={b.key} onsubmit={handleDayTaskAdd}>
+                <input type="text" name="text" aria-label={b.addLabel} placeholder={b.addLabel} autocomplete="off">
+                <button type="submit">Add</button>
+              </form>
+              <button lwc:elseif={canAddTasks} type="button" class="day-task-open" data-key={b.key}
+                onclick={handleDayTaskOpen}>{b.openLabel}</button>
             </li>
           </template>
         </ul>
       </section>
-      <p class="hint">Each change starts on the date you pick, today by default. Earlier days keep the timetable they had.</p>
+      <p class="hint">Each change starts on the date you pick: today, or the first day of a later week. Earlier days keep the timetable they had. A task added to a block here is for that date only.</p>
     </template>
   </div>
 </template>
