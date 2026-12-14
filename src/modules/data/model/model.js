@@ -27,7 +27,7 @@
  *   before?: ListItem[], after?: ListItem[],
  *   askRemark?: boolean,
  *   startDate?: string, endDate?: string | null, repeatCount?: number,
- *   remindBefore?: number, remind?: boolean
+ *   remindBefore?: number, remind?: boolean, alarm?: boolean
  * }} Block
  */
 
@@ -282,7 +282,7 @@ export function dayDetails(version, d) {
 
 /** The fields a block row stores. Anything else (startMin, range...) is derived. */
 const BLOCK_FIELDS = /** @type {const} */ ([
-  'id', 'key', 'title', 'detail', 'start', 'end', 'days', 'optional', 'category', 'objectives', 'before', 'after', 'askRemark', 'startDate', 'endDate', 'repeatCount', 'remindBefore', 'remind'
+  'id', 'key', 'title', 'detail', 'start', 'end', 'days', 'optional', 'category', 'objectives', 'before', 'after', 'askRemark', 'startDate', 'endDate', 'repeatCount', 'remindBefore', 'remind', 'alarm'
 ]);
 
 /** Categories offered in the editor. Existing blocks may use others. */

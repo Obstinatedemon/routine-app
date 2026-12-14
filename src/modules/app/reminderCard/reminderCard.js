@@ -1,5 +1,6 @@
 import { LightningElement } from 'lwc';
-import { allowExactReminders, enableReminders, reminderState } from 'data/reminders';
+import { allowExactReminders, allowFullScreenAlarms, enableReminders, reminderState } from 'data/reminders';
+import { getStore } from 'data/store';
 
 const COPY = {
   prompt: {
@@ -10,6 +11,11 @@ const COPY = {
   inexact: {
     title: 'Reminders may come late',
     text: 'Allow “Alarms & reminders” for Routine so they arrive on the minute.',
+    action: 'Open settings'
+  },
+  fullscreen: {
+    title: 'Alarms can’t fill the screen',
+    text: 'Allow “Full screen notifications” for Routine so block alarms show on the lock screen. They ring either way.',
     action: 'Open settings'
   },
   denied: {
@@ -47,7 +53,7 @@ export default class ReminderCard extends LightningElement {
   }
 
   async refresh() {
-    this.state = await reminderState();
+    this.state = await reminderState(getStore());
   }
 
   get copy() {
@@ -58,7 +64,9 @@ export default class ReminderCard extends LightningElement {
     if (this.busy) return;
     this.busy = true;
     try {
-      this.state = this.state === 'inexact' ? await allowExactReminders() : await enableReminders();
+      const store = getStore();
+      const act = { inexact: allowExactReminders, fullscreen: allowFullScreenAlarms }[this.state] || enableReminders;
+      this.state = await act(store);
       this.dispatchEvent(new CustomEvent('change', { detail: { state: this.state } }));
     } finally {
       this.busy = false;

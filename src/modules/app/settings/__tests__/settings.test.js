@@ -34,6 +34,7 @@ describe('app-settings: quiet hours', () => {
   it('starts off, with no times shown and nothing saved', async () => {
     const el = await mount();
     expect($(el, '.switch-row').getAttribute('aria-checked')).toBe('false');
+    expect($(el, '.switch-row small').textContent).toBe('No block reminders during these hours. Alarms still ring.');
     expect($(el, 'input[type="time"]')).toBeNull();
     expect(await store.getSettings()).toBeNull();
   });
