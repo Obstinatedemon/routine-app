@@ -2,7 +2,8 @@ import {
   dateKey, monthKey, blocksForDay, ensureBlockIds, upsertBlock, removeBlock,
   editedVersion, findOverlaps, validateBlock, toTimeInput, fromTimeInput,
   CATEGORIES, categoryInfo, fmtMinutes, upcomingBlocks, blockNotes, blocksForDate,
-  yearKey, itemScopeKey, newTask, shiftPeriod, periodTitle
+  yearKey, itemScopeKey, newTask, shiftPeriod, periodTitle,
+  newObjective, objectiveProgress, objectiveSummary
 } from 'data/model';
 import { SEED } from 'data/seed';
 
@@ -292,5 +293,45 @@ describe('task levels', () => {
   it('has a Personal category', () => {
     expect(CATEGORIES).toContain('personal');
     expect(categoryInfo('personal')).toMatchObject({ label: 'Personal', color: '#4d7c0f' });
+  });
+});
+
+describe('block objectives', () => {
+  const objectives = [
+    { id: 'o1', text: 'Warm-up' },
+    { id: 'o2', text: 'Lifting', subs: [{ id: 's1', text: 'Squats' }, { id: 's2', text: 'Lunges' }] }
+  ];
+
+  it('makes an objective with an id, trimmed text and no sub-steps', () => {
+    const o = newObjective('  Stretching ');
+    expect(o).toEqual({ id: expect.any(String), text: 'Stretching', subs: [] });
+    expect(newObjective('x').id).not.toBe(o.id);
+  });
+
+  it('counts objectives and sub-steps, ignoring ticks for removed ones', () => {
+    expect(objectiveProgress(objectives, ['o1', 's2', 'gone'])).toEqual({ done: 2, total: 4 });
+    expect(objectiveProgress(undefined, [])).toEqual({ done: 0, total: 0 });
+  });
+
+  it('summarises objectives only, and nothing for a block without any', () => {
+    expect(objectiveSummary(objectives, ['o1', 's1'])).toBe('1 of 2 objectives');
+    expect(objectiveSummary([], [])).toBe('');
+    expect(objectiveSummary(undefined, [])).toBe('');
+  });
+
+  it('keeps objectives and the key when a block is edited', () => {
+    const blocks = [{ id: 'g1', key: 'gym', title: 'Gym', start: '08:30', days: [1], category: 'gym' }];
+    const [saved] = upsertBlock(blocks, { ...blocks[0], key: 'changed', objectives });
+    expect(saved.key).toBe('gym');
+    expect(saved.objectives).toEqual(objectives);
+  });
+
+  it('starts a changed objective list from today, leaving earlier days as they were', () => {
+    const current = { id: 'v1', updatedAt: 1, deleted: false, effectiveFrom: '2026-12-01', dayDetails: {},
+      blocks: [{ id: 'g1', key: 'gym', title: 'Gym', start: '08:30', days: [1], category: 'gym' }] };
+    const next = editedVersion(current, upsertBlock(current.blocks, { ...current.blocks[0], objectives }), '2026-12-14');
+    expect(next.id).not.toBe('v1');
+    expect(next.effectiveFrom).toBe('2026-12-14');
+    expect(current.blocks[0].objectives).toBeUndefined();
   });
 });

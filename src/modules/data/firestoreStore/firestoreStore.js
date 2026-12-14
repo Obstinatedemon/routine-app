@@ -62,6 +62,12 @@ export function createFirestoreStore(db, uid, { onError = defaultOnError } = {})
       const q = query(col('blockLogs'), where('date', '>=', from), where('date', '<=', to));
       return live(await getDocs(q));
     },
+    async listBlockChecks(date) {
+      return live(await getDocs(query(col('blockChecks'), where('date', '==', date))));
+    },
+    async setBlockChecks(date, blockKey, checked) {
+      upsert('blockChecks', { id: blockLogId(date, blockKey), deleted: false, date, blockKey, checked });
+    },
     async listItems(scope, scopeKey) {
       const q = query(col('items'), where('scope', '==', scope), where('scopeKey', '==', scopeKey));
       return live(await getDocs(q));

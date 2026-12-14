@@ -1,0 +1,56 @@
+<template>
+  <div class="checklist">
+    <span class="title">{title}</span>
+    <ul class="list">
+      <template for:each={rows} for:item="o">
+        <li key={o.id} class="item">
+          <div class={o.cls}>
+            <template lwc:if={editable}>
+              <span class="bullet" aria-hidden="true"></span>
+              <span class="text">{o.text}</span>
+            </template>
+            <label lwc:else>
+              <input type="checkbox" data-id={o.id} checked={o.done} onchange={handleToggle}>
+              <span class="stack">
+                <span class="text">{o.text}</span>
+                <span lwc:if={o.meta} class="meta">{o.meta}</span>
+              </span>
+            </label>
+            <button lwc:if={o.canExpand} type="button" class="icon" data-id={o.id}
+              aria-expanded={o.expandedAria} aria-label={o.expandLabel} onclick={handleExpand}>
+              <span class={o.chevronCls} aria-hidden="true">⌄</span>
+            </button>
+            <button lwc:if={editable} type="button" class="icon remove" data-id={o.id}
+              aria-label={o.removeLabel} onclick={handleRemove}>×</button>
+          </div>
+          <div lwc:if={o.open} class="subs">
+            <template for:each={o.subs} for:item="s">
+              <div key={s.id} class={s.cls}>
+                <template lwc:if={editable}>
+                  <span class="bullet small" aria-hidden="true"></span>
+                  <span class="text">{s.text}</span>
+                  <button type="button" class="icon remove" data-id={s.id} data-parent={o.id}
+                    aria-label={s.removeLabel} onclick={handleRemove}>×</button>
+                </template>
+                <label lwc:else>
+                  <input type="checkbox" data-id={s.id} checked={s.done} onchange={handleToggle}>
+                  <span class="text">{s.text}</span>
+                </label>
+              </div>
+            </template>
+            <form lwc:if={editable} class="add" data-id={o.id} onsubmit={handleAddSub}>
+              <input type="text" name="text" aria-label={o.subInputLabel} placeholder="Add a sub-step" autocomplete="off">
+              <button type="submit">Add</button>
+            </form>
+          </div>
+        </li>
+      </template>
+    </ul>
+    <p lwc:if={isEmpty} class="empty">No objectives yet.</p>
+    <button lwc:if={hasMore} type="button" class="more" onclick={handleMore}>{moreLabel}</button>
+    <form lwc:if={editable} class="add" onsubmit={handleAdd}>
+      <input type="text" name="text" aria-label="Add an objective" placeholder="Add an objective" autocomplete="off">
+      <button type="submit">Add</button>
+    </form>
+  </div>
+</template>

@@ -152,3 +152,32 @@ describe('app-block-form', () => {
     expect(onDelete.mock.calls[0][0].detail).toEqual({ id: 'g1' });
   });
 });
+
+describe('objectives', () => {
+  const objectives = [
+  { id: 'o1', text: 'Warm-up' },
+  { id: 'o2', text: 'Lifting', subs: [{ id: 's1', text: 'Squats' }] }
+];
+
+  it('edits objectives in the form and saves them with the block', async () => {
+    const el = mount({ ...gym, objectives });
+    const list = $(el, 'app-checklist');
+    expect(list.editable).toBe(true);
+    expect(list.items).toEqual(objectives);
+    expect($(el, '.hint + app-checklist').previousElementSibling.textContent).toContain('every time Gym repeats');
+    list.dispatchEvent(new CustomEvent('update', { detail: { items: objectives.slice(1) } }));
+    await flush();
+    const onSave = jest.fn();
+    el.addEventListener('save', onSave);
+    $(el, 'form').dispatchEvent(new CustomEvent('submit', { cancelable: true }));
+    expect(onSave.mock.calls[0][0].detail).toMatchObject({ id: 'g1', key: 'gym', objectives: objectives.slice(1) });
+  });
+
+  it('saves no objectives field when the list is empty', async () => {
+    const el = mount(gym);
+    const onSave = jest.fn();
+    el.addEventListener('save', onSave);
+    $(el, 'form').dispatchEvent(new CustomEvent('submit', { cancelable: true }));
+    expect(onSave.mock.calls[0][0].detail).not.toHaveProperty('objectives');
+  });
+});

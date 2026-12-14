@@ -108,6 +108,17 @@ describe('Firestore store', () => {
     expect((await store.listBlockItems('2026-12-14')).map((i) => i.text)).toEqual(['Stretch']);
   });
 
+  it('keeps objective ticks per block and day', async () => {
+    const { db, store } = storeFor('alice');
+    await store.setBlockChecks('2026-12-14', 'gym', ['o1', 's1']);
+    await store.setBlockChecks('2026-12-14', 'gym', ['o1']);
+    await store.setBlockChecks('2026-12-15', 'gym', ['o2']);
+    await waitForPendingWrites(db);
+    const today = await store.listBlockChecks('2026-12-14');
+    expect(today.map((c) => [c.blockKey, c.checked])).toEqual([['gym', ['o1']]]);
+    await expect(getDocs(collection(storeFor('bob').db, 'users', 'alice', 'blockChecks'))).rejects.toMatchObject(denied);
+  });
+
   it('tells subscribers about changes, but not about the data already there', async () => {
     const { db, store } = storeFor('alice');
     await store.setBlockStatus('2026-12-14', 'gym', 'done');

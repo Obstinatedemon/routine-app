@@ -97,3 +97,19 @@ describe('app-day-list', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('objective progress', () => {
+  it('shows how many objectives are ticked today', async () => {
+    await getStore().setBlockChecks('2026-12-14', 'gym', ['o1', 's1']);
+    const el = createElement('app-day-list', { is: DayList });
+    el.schedule = { ...schedule, blocks: schedule.blocks.map((b) => (b.key === 'gym' ? { ...b, objectives: [
+  { id: 'o1', text: 'Warm-up' },
+  { id: 'o2', text: 'Lifting', subs: [{ id: 's1', text: 'Squats' }] }
+] } : b)) };
+    el.now = monday930;
+    document.body.appendChild(el);
+    await flush();
+    expect(rowFor(el, 'Gym').querySelector('.meta').textContent).toContain('· 1 of 2 objectives');
+    expect(rowFor(el, 'Lunch').querySelector('.meta').textContent).not.toContain('objectives');
+  });
+});

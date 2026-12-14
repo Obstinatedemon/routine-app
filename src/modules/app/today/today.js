@@ -24,6 +24,8 @@ export default class Today extends LightningElement {
   _now = new Date();
   /** Today's marks: block key -> 'done' | 'skipped'. */
   statusByKey = {};
+  /** Today's ticked objectives: block key -> ids. */
+  checksByKey = {};
   /** dateKey() the marks were loaded for; a new day reloads them. */
   loadedFor = '';
   /** Spoken to screen readers after a tap. */
@@ -44,7 +46,9 @@ export default class Today extends LightningElement {
 
   connectedCallback() {
     this.connected = true;
-    this.unsubscribe = getStore().subscribe('blockLogs', () => this.loadMarks());
+    const store = getStore();
+    const offs = [store.subscribe('blockLogs', () => this.loadMarks()), store.subscribe('blockChecks', () => this.loadMarks())];
+    this.unsubscribe = () => offs.forEach((off) => off());
     this.loadMarks();
   }
 
@@ -56,9 +60,10 @@ export default class Today extends LightningElement {
   async loadMarks() {
     const date = dateKey(this._now);
     this.loadedFor = date;
-    const logs = await getStore().listBlockLogs(date, date);
+    const [logs, checks] = await Promise.all([getStore().listBlockLogs(date, date), getStore().listBlockChecks(date)]);
     if (date !== this.loadedFor) return; // the day changed while loading
     this.statusByKey = Object.fromEntries(logs.map((l) => [l.blockKey, l.status]));
+    this.checksByKey = Object.fromEntries(checks.map((c) => [c.blockKey, c.checked]));
   }
 
   /**
@@ -79,6 +84,24 @@ export default class Today extends LightningElement {
     this.announcement = `${b.title} ${spoken}`;
     try {
       await getStore().setBlockStatus(date, b.key, status);
+    } catch (e) {
+      this.error = 'Couldn’t save that. Try again.';
+      this.announcement = this.error;
+      await this.loadMarks();
+    }
+  }
+
+  /** Tick or untick an objective of the block running now; saved for today only. */
+  async handleCheck(event) {
+    const b = this.currentBlock;
+    if (!b) return;
+    const id = event.detail.id;
+    const was = this.checksByKey[b.key] || [];
+    const checked = was.includes(id) ? was.filter((x) => x !== id) : [...was, id];
+    this.checksByKey = { ...this.checksByKey, [b.key]: checked };
+    this.error = '';
+    try {
+      await getStore().setBlockChecks(dateKey(this._now), b.key, checked);
     } catch (e) {
       this.error = 'Couldn’t save that. Try again.';
       this.announcement = this.error;
@@ -145,7 +168,10 @@ export default class Today extends LightningElement {
         pct: String(pct),
         fillStyle: `width: ${Math.max(3, pct)}%`,
         dotStyle: `background: ${color}`,
-        notes: notes.join(' · ')
+        notes: notes.join(' · '),
+        objectives: b.objectives || [],
+        hasObjectives: !!(b.objectives && b.objectives.length),
+        checked: this.checksByKey[b.key] || []
       };
     }
     const next = this.upcomingList[0];
