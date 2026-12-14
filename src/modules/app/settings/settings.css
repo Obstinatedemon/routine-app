@@ -115,3 +115,9 @@ h2 { margin: 0; }
 }
 .delete-go:disabled { opacity: 0.5; }
 input.delete-confirm { min-height: 44px; }
+
+/* Search settings (RT-96). */
+input.settings-search {
+  min-height: 44px; width: 100%; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--card); color: var(--ink); font: 16px var(--font);
+}
