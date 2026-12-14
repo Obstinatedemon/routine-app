@@ -40,12 +40,10 @@ export default class Timetable extends LightningElement {
     const store = getStore();
     const offs = [
       store.subscribe('scheduleVersions', () => this.loadVersions()),
-      store.subscribe('settings', () => this.loadWeekStart()),
       store.subscribe('items', () => this.loadDayItems())
     ];
     this.unsubscribe = () => offs.forEach((off) => off());
     this.loadVersions();
-    this.loadWeekStart();
     this.loadDayItems();
   }
 
@@ -87,13 +85,21 @@ export default class Timetable extends LightningElement {
     if (n === 0) return 'This week';
     if (n === 1) return 'Next week';
     if (n === -1) return 'Last week';
-    return n > 0 ? `In ${n} weeks` : `${-n} weeks ago`;
+    return this.weekRange;
   }
 
   get weekRange() {
     const [s, e] = [this.weekStartKey, this.weekEndKey];
+    const [ys, ye] = [s.slice(0, 4), e.slice(0, 4)];
+    if (ys !== ye) return `${dayMonth(s)} ${ys} – ${dayMonth(e)} ${ye}`;
+    const year = ye === this.today.slice(0, 4) ? '' : ` ${ye}`;
     const sameMonth = s.slice(0, 7) === e.slice(0, 7);
-    return sameMonth ? `${noonOf(s).getDate()}–${dayMonth(e)}` : `${dayMonth(s)} – ${dayMonth(e)}`;
+    return (sameMonth ? `${noonOf(s).getDate()}–${dayMonth(e)}` : `${dayMonth(s)} – ${dayMonth(e)}`) + year;
+  }
+
+  /** This, next and last week have a name; other weeks are shown by their dates. */
+  get isNamedWeek() {
+    return Math.abs(this.weekOffset) <= 1;
   }
 
   get notThisWeek() {
@@ -179,15 +185,6 @@ export default class Timetable extends LightningElement {
     } catch (e) {
       this.message = 'Could not save. Try again.';
       this.loadDayItems();
-    }
-  }
-
-  async loadWeekStart() {
-    try {
-      const settings = await getStore().getSettings();
-      this.weekStart = settings && settings.weekStart != null ? settings.weekStart : DEFAULT_WEEK_START;
-    } catch (e) {
-      console.error('Week start', e);
     }
   }
 

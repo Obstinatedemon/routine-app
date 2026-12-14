@@ -42,9 +42,8 @@ export default class History extends LightningElement {
     this.loadedFor = dateKey(now);
     try {
       const store = getStore();
-      const [days, streaks, settings] = await Promise.all([loadOwnDayScores(store, now), loadOwnStreaks(store, now), store.getSettings()]);
+      const [days, streaks] = await Promise.all([loadOwnDayScores(store, now), loadOwnStreaks(store, now)]);
       this.days = days;
-      this.weekStart = settings && typeof settings.weekStart === 'number' ? settings.weekStart : DEFAULT_WEEK_START;
       this.dayStreak = streaks.day;
       this.error = '';
     } catch (e) {

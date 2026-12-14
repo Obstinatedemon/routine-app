@@ -124,15 +124,11 @@ describe('app-settings: time (RT-57)', () => {
     await flush();
   }
 
-  it('starts the week on Monday and saves another first day', async () => {
+  it('has no week start or day start to choose: Monday and midnight are fixed (RT-88)', async () => {
     const el = await mount();
-    const select = $(el, 'select[name="weekStart"]');
-    expect($$(el, 'select[name="weekStart"] option').map((o) => o.textContent)[0]).toBe('Monday');
-    expect(select.value).toBe('1');
-    select.value = '0';
-    select.dispatchEvent(new CustomEvent('change'));
-    await flush();
-    expect((await store.getSettings()).weekStart).toBe(0);
+    expect($(el, 'select[name="weekStart"]')).toBeNull();
+    expect($(el, 'select[name="dayStart"]')).toBeNull();
+    expect(el.shadowRoot.textContent).not.toMatch(/Week starts on|Day starts at/);
   });
 
   it('finds a city, adds it as a clock, and removes it', async () => {
@@ -170,15 +166,3 @@ describe('app-settings: time (RT-57)', () => {
   });
 });
 
-describe('app-settings: day start (RT-75)', () => {
-  it('starts the day at midnight and saves a later start', async () => {
-    const el = await mount();
-    const select = el.shadowRoot.querySelector('select[name="dayStart"]');
-    expect([...select.options].map((o) => o.textContent)).toEqual(['Midnight', '1:00 AM', '2:00 AM', '3:00 AM', '4:00 AM', '5:00 AM', '6:00 AM']);
-    expect(select.value).toBe('00:00');
-    select.value = '04:00';
-    select.dispatchEvent(new CustomEvent('change'));
-    await flush();
-    expect((await store.getSettings()).dayStart).toBe('04:00');
-  });
-});

@@ -16,7 +16,7 @@
         <button type="button" class="step" aria-label="Previous week" onclick={handlePrevWeek}>‹</button>
         <div class="week-text">
           <strong>{weekTitle}</strong>
-          <span>{weekRange}</span>
+          <span lwc:if={isNamedWeek}>{weekRange}</span>
         </div>
         <button type="button" class="step" aria-label="Next week" onclick={handleNextWeek}>›</button>
       </div>
