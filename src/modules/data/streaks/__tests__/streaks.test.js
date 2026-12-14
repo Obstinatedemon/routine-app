@@ -199,3 +199,14 @@ describe('loadDayScores (RT-16)', () => {
     expect(reads).toEqual([['2026-12-20', '2026-12-20']]);
   });
 });
+
+describe('loadDayScores with another week start (RT-57)', () => {
+  it('runs Sunday to Saturday when the week starts on Sunday', async () => {
+    localStorage.clear();
+    const store = createLocalStore('week-start');
+    const days = await loadDayScores(store, now, undefined, 0);
+    expect(days).toHaveLength(35);
+    expect(days[0].date).toBe('2026-11-15'); // a Sunday
+    expect(days[34].date).toBe('2026-12-19'); // the Saturday of this week
+  });
+});

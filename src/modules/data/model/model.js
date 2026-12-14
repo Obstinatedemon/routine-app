@@ -114,7 +114,9 @@
  * before syncing, the newest wins.
  * streakThreshold: percent of a day's blocks done for the day to count as
  * complete (FR-09); 80 when not set.
- * @typedef {Base & { quietHours?: QuietHours, streakThreshold?: number }} Settings
+ * clocks: extra clocks on Today, as IANA time zones (RT-57).
+ * weekStart: the first day of the week, 0 = Sunday ... 6 = Saturday; Monday when not set.
+ * @typedef {Base & { quietHours?: QuietHours, streakThreshold?: number, clocks?: string[], weekStart?: number }} Settings
  */
 
 const pad = (/** @type {number} */ n) => String(n).padStart(2, '0');
@@ -384,6 +386,15 @@ export const WEEK = /** @type {const} */ ([
   { day: 5, short: 'Fri', long: 'Friday' }, { day: 6, short: 'Sat', long: 'Saturday' },
   { day: 0, short: 'Sun', long: 'Sunday' }
 ]);
+
+/** Monday, unless the owner picks another first day of the week (RT-57). */
+export const DEFAULT_WEEK_START = 1;
+
+/** The week in order from its first day. @param {number} [start] */
+export function weekOrder(start = DEFAULT_WEEK_START) {
+  const i = WEEK.findIndex((w) => w.day === start);
+  return i < 0 ? [...WEEK] : [...WEEK.slice(i), ...WEEK.slice(0, i)];
+}
 
 /**
  * A new streak key. Random, never derived from the title: titles can be

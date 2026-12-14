@@ -56,3 +56,13 @@ describe('one-day swaps (RT-54)', () => {
     expect(next[0]).toMatchObject({ title: 'Read', tomorrow: true });
   });
 });
+
+describe('weekOrder (RT-57)', () => {
+  const { weekOrder, DEFAULT_WEEK_START } = require('data/model');
+  it('starts on Monday by default and on any chosen day', () => {
+    expect(DEFAULT_WEEK_START).toBe(1);
+    expect(weekOrder().map((w) => w.short)).toEqual(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
+    expect(weekOrder(0).map((w) => w.short)).toEqual(['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']);
+    expect(weekOrder(6).map((w) => w.day)).toEqual([6, 0, 1, 2, 3, 4, 5]);
+  });
+});

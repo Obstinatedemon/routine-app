@@ -4,6 +4,7 @@ import {
   blocksForDate, blockNotes, categoryInfo, currentAndNext, dateKey, fmtClock, fmtMinutes, plansByDate, taskWhen, todaysTasks, upcomingBlocks
 } from 'data/model';
 import { inARowText, loadOwnStreaks } from 'data/streaks';
+import { clockInfo } from 'data/clocks';
 
 const STATUS_LINE = { done: 'Done ✓', skipped: 'Skipped' };
 
@@ -67,12 +68,37 @@ export default class Today extends LightningElement {
     const offs = [
       store.subscribe('blockLogs', () => this.loadMarks()),
       store.subscribe('blockChecks', () => this.loadMarks()),
-      store.subscribe('settings', () => this.refreshStreaks()),
+      store.subscribe('settings', () => { this.refreshStreaks(); this.loadClocks(); }),
       store.subscribe('dayPlans', () => this.loadPlans()),
       store.subscribe('items', () => this.loadTasks())
     ];
     this.unsubscribe = () => offs.forEach((off) => off());
     this.loadMarks();
+    this.loadClocks();
+  }
+
+  /** Time zones the owner added in Settings (RT-57). */
+  clockZones = [];
+
+  async loadClocks() {
+    try {
+      const settings = await getStore().getSettings();
+      this.clockZones = (settings && settings.clocks) || [];
+    } catch (e) {
+      console.error('Clocks', e);
+    }
+  }
+
+  /** Each extra clock: city, time, and the day when it isn't today here. */
+  get extraClocks() {
+    return this.clockZones.map((tz) => {
+      const c = clockInfo(tz, this.now);
+      return { tz, city: c.city, time: c.time, day: c.day === 'Today' ? '' : c.day, label: `${c.city} ${c.time}, ${c.rel}` };
+    });
+  }
+
+  get hasExtraClocks() {
+    return this.clockZones.length > 0;
   }
 
   async loadTasks() {

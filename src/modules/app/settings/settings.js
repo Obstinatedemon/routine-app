@@ -1,6 +1,7 @@
 import { LightningElement } from 'lwc';
 import { getStore } from 'data/store';
-import { DEFAULT_QUIET_HOURS, fmtClock, newRecord, toMin } from 'data/model';
+import { DEFAULT_QUIET_HOURS, DEFAULT_WEEK_START, WEEK, fmtClock, newRecord, toMin } from 'data/model';
+import { MAX_CLOCKS, cityOf, clockInfo, homeZone, searchCities } from 'data/clocks';
 import { DEFAULT_STREAK_THRESHOLD, STREAK_THRESHOLDS } from 'data/streaks';
 
 /**
@@ -13,6 +14,8 @@ export default class Settings extends LightningElement {
   /** @type {import('data/model').Settings | null} */
   settings = null;
   error = '';
+  /** What the owner typed in the city search. */
+  cityQuery = '';
   unsubscribe;
 
   connectedCallback() {
@@ -73,6 +76,69 @@ export default class Settings extends LightningElement {
     const { name, value } = event.target;
     if (!value) return; // a cleared field keeps the last time
     this.save({ quietHours: { ...this.quiet, [name]: value } });
+  }
+
+  get weekStartOptions() {
+    const current = this.settings && this.settings.weekStart != null ? this.settings.weekStart : DEFAULT_WEEK_START;
+    return WEEK.map((w) => ({ value: String(w.day), label: w.long, selected: w.day === current }));
+  }
+
+  handleWeekStart(event) {
+    this.save({ weekStart: Number(event.target.value) });
+  }
+
+  get clocks() {
+    return (this.settings && this.settings.clocks) || [];
+  }
+
+  get clockRows() {
+    const now = new Date();
+    return this.clocks.map((tz) => {
+      const c = clockInfo(tz, now);
+      return { tz, city: c.city, line: `${c.time} · ${c.rel}`, removeLabel: `Remove ${c.city}` };
+    });
+  }
+
+  get hasClocks() {
+    return this.clocks.length > 0;
+  }
+
+  get canAddClock() {
+    return this.clocks.length < MAX_CLOCKS;
+  }
+
+  get clockLimitText() {
+    return `Up to ${MAX_CLOCKS} clocks. Remove one to add another.`;
+  }
+
+  get homeText() {
+    return `Your phone's time zone: ${cityOf(homeZone())}`;
+  }
+
+  get cityResults() {
+    if (!this.cityQuery.trim()) return [];
+    return searchCities(this.cityQuery, this.clocks).slice(0, 6)
+      .map((c) => ({ tz: c.tz, city: c.city, addLabel: `Add ${c.city}` }));
+  }
+
+  get noCities() {
+    return this.cityQuery.trim() !== '' && this.cityResults.length === 0;
+  }
+
+  handleCityQuery(event) {
+    this.cityQuery = event.target.value;
+  }
+
+  handleAddClock(event) {
+    const tz = event.currentTarget.dataset.tz;
+    if (!this.canAddClock || this.clocks.includes(tz)) return;
+    this.save({ clocks: [...this.clocks, tz] });
+    this.cityQuery = '';
+  }
+
+  handleRemoveClock(event) {
+    const tz = event.currentTarget.dataset.tz;
+    this.save({ clocks: this.clocks.filter((c) => c !== tz) });
   }
 
   handleBack() {

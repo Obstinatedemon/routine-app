@@ -221,12 +221,14 @@ export const HISTORY_WEEKS = 5;
  * @param {import('data/store').Store} store
  * @param {Date} now
  * @param {number} [threshold]
+ * @param {number} [weekStart]  0 = Sunday ... 6 = Saturday
  * @returns {Promise<DayScore[]>}
  */
-export async function loadDayScores(store, now, threshold = DEFAULT_STREAK_THRESHOLD) {
+export async function loadDayScores(store, now, threshold = DEFAULT_STREAK_THRESHOLD, weekStart = 1) {
   const today = dateKey(now);
-  const sinceMonday = (now.getDay() + 6) % 7;
-  const first = dayBefore(now, sinceMonday + 7 * (HISTORY_WEEKS - 1));
+  // Rows run from the owner's first day of the week (RT-57).
+  const sinceStart = (now.getDay() - weekStart + 7) % 7;
+  const first = dayBefore(now, sinceStart + 7 * (HISTORY_WEEKS - 1));
   const { versions, marks } = await loadMarks(store, now, dateKey(first));
   const sorted = [...versions].sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom));
 
@@ -250,5 +252,6 @@ export async function loadDayScores(store, now, threshold = DEFAULT_STREAK_THRES
  */
 export async function loadOwnDayScores(store, now) {
   const settings = await store.getSettings();
-  return loadDayScores(store, now, (settings && settings.streakThreshold) || DEFAULT_STREAK_THRESHOLD);
+  return loadDayScores(store, now, (settings && settings.streakThreshold) || DEFAULT_STREAK_THRESHOLD,
+    settings && typeof settings.weekStart === 'number' ? settings.weekStart : 1);
 }

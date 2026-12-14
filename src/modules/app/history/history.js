@@ -1,6 +1,6 @@
 import { LightningElement, api } from 'lwc';
 import { getStore } from 'data/store';
-import { dateKey, fmtDayDate } from 'data/model';
+import { dateKey, fmtDayDate, DEFAULT_WEEK_START, weekOrder } from 'data/model';
 import { loadOwnDayScores, loadOwnStreaks } from 'data/streaks';
 
 /**
@@ -15,6 +15,8 @@ export default class History extends LightningElement {
   /** @type {import('data/streaks').DayScore[]} */
   days = [];
   dayStreak = 0;
+  /** The first day of the week, for the column heads (RT-57). */
+  weekStart = DEFAULT_WEEK_START;
   error = '';
   unsubscribe;
   loadedFor = '';
@@ -40,14 +42,20 @@ export default class History extends LightningElement {
     this.loadedFor = dateKey(now);
     try {
       const store = getStore();
-      const [days, streaks] = await Promise.all([loadOwnDayScores(store, now), loadOwnStreaks(store, now)]);
+      const [days, streaks, settings] = await Promise.all([loadOwnDayScores(store, now), loadOwnStreaks(store, now), store.getSettings()]);
       this.days = days;
+      this.weekStart = settings && typeof settings.weekStart === 'number' ? settings.weekStart : DEFAULT_WEEK_START;
       this.dayStreak = streaks.day;
       this.error = '';
     } catch (e) {
       console.error('History', e);
       this.error = 'Couldn’t load your history. Check your connection and try again.';
     }
+  }
+
+  /** Column heads from the owner's first day of the week (RT-57). */
+  get weekdays() {
+    return weekOrder(this.weekStart).map((w) => ({ key: w.day, letter: w.short[0] }));
   }
 
   get streakText() {

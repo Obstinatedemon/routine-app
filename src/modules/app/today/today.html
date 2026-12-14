@@ -7,6 +7,15 @@
         <span class="sec" aria-hidden="true">{clock.sec}</span>
         <span class="period" aria-hidden="true">{clock.period}</span>
       </p>
+      <ul lwc:if={hasExtraClocks} class="extra-clocks">
+        <template for:each={extraClocks} for:item="c">
+          <li key={c.tz} aria-label={c.label}>
+            <span class="city">{c.city}</span>
+            <span class="zone-time">{c.time}</span>
+            <span lwc:if={c.day} class="zone-day">{c.day}</span>
+          </li>
+        </template>
+      </ul>
       <p lwc:if={dayStreak} class="streak">{dayStreak}</p>
     </section>
 

@@ -8,6 +8,7 @@ jest.mock('data/store', () => {
   const store = {
     saveSchedule: jest.fn(() => Promise.resolve()),
     listSchedules: jest.fn(),
+    getSettings: jest.fn(() => Promise.resolve(null)),
     subscribe: jest.fn(() => () => {})
   };
   return { getStore: () => store };
@@ -201,5 +202,20 @@ describe('changes from a chosen date', () => {
     const el = mount();
     await flush();
     expect($(el, '.planned')).toBeNull();
+  });
+});
+
+describe('app-timetable: week start (RT-57)', () => {
+  const chips = (el) => [...el.shadowRoot.querySelectorAll('[data-day]')].map((c) => c.dataset.day).join('');
+  it('orders the day chips from the week start in settings', async () => {
+    getStore().getSettings.mockResolvedValueOnce(null);
+    const el = mount();
+    await flush();
+    expect(chips(el)).toBe('1234560');
+    getStore().getSettings.mockResolvedValueOnce({ weekStart: 6 });
+    const sat = mount();
+    await flush();
+    expect(chips(sat)).toBe('6012345');
+    expect($(sat, '.label').textContent).toBe('Monday'); // today stays picked
   });
 });

@@ -114,3 +114,58 @@ describe('app-settings: streak threshold (RT-15)', () => {
     expect(await store.getSettings()).toMatchObject({ streakThreshold: 90, quietHours: { on: true } });
   });
 });
+
+describe('app-settings: time (RT-57)', () => {
+  const $$ = (el, sel) => [...el.shadowRoot.querySelectorAll(sel)];
+  async function search(el, text) {
+    const input = $(el, '.city-search');
+    input.value = text;
+    input.dispatchEvent(new CustomEvent('input'));
+    await flush();
+  }
+
+  it('starts the week on Monday and saves another first day', async () => {
+    const el = await mount();
+    const select = $(el, 'select[name="weekStart"]');
+    expect($$(el, 'select[name="weekStart"] option').map((o) => o.textContent)[0]).toBe('Monday');
+    expect(select.value).toBe('1');
+    select.value = '0';
+    select.dispatchEvent(new CustomEvent('change'));
+    await flush();
+    expect((await store.getSettings()).weekStart).toBe(0);
+  });
+
+  it('finds a city, adds it as a clock, and removes it', async () => {
+    const el = await mount();
+    expect($(el, '.clocks')).toBeNull();
+    await search(el, 'tok');
+    expect($$(el, '.add span').map((s) => s.textContent)).toEqual(['Tokyo']);
+    $(el, '.add').click();
+    await flush();
+    expect((await store.getSettings()).clocks).toEqual(['Asia/Tokyo']);
+    expect($(el, '.clock-row strong').textContent).toBe('Tokyo');
+    expect($(el, '.clock-row small').textContent).toMatch(/^\d{1,2}:\d\d [AP]M · (Today|Tomorrow) · 3 h 30 min ahead$/);
+    expect($(el, '.city-search').value).toBe('');
+    await search(el, 'tok');
+    expect($(el, '.add')).toBeNull(); // already added
+    expect($$(el, '.hint').map((h) => h.textContent)).toContain('No city matches that.');
+    $(el, '.remove').click();
+    await flush();
+    expect((await store.getSettings()).clocks).toEqual([]);
+    expect($(el, '.clocks')).toBeNull();
+  });
+
+  it('says when no city matches', async () => {
+    const el = await mount();
+    await search(el, 'zzz');
+    expect($$(el, '.hint').map((h) => h.textContent)).toContain('No city matches that.');
+  });
+
+  it('stops at four clocks', async () => {
+    await store.saveSettings({ id: 's', updatedAt: 1, deleted: false, clocks: ['Asia/Tokyo', 'Europe/London', 'America/New_York', 'Asia/Dubai'] });
+    const el = await mount();
+    expect($$(el, '.clock-row')).toHaveLength(4);
+    expect($(el, '.city-search')).toBeNull();
+    expect($(el, '.limit').textContent).toBe('Up to 4 clocks. Remove one to add another.');
+  });
+});

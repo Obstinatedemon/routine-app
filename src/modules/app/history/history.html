@@ -11,7 +11,7 @@
     <section class="card" aria-labelledby="grid-heading">
       <h2 id="grid-heading">Last 5 weeks</h2>
       <div class="weekdays" aria-hidden="true">
-        <span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span>
+        <template for:each={weekdays} for:item="w"><span key={w.key}>{w.letter}</span></template>
       </div>
       <div class="cells">
         <template for:each={cells} for:item="c">
