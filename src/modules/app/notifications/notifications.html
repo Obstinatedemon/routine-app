@@ -1,0 +1,40 @@
+<template>
+  <div class="page">
+    <button type="button" class="back" onclick={handleBack}>‹ Today</button>
+    <div class="top">
+      <span class="unread-line">{unreadLine}</span>
+      <button type="button" class="mark" disabled={noneUnread} onclick={handleMarkAll}>Mark all read</button>
+    </div>
+    <div class="chips" role="group" aria-label="Filter notifications">
+      <template for:each={chips} for:item="c">
+        <button key={c.id} type="button" class={c.cls} aria-pressed={c.pressed} data-id={c.id} onclick={handleFilter}>{c.label}</button>
+      </template>
+    </div>
+    <p lwc:if={error} class="error" role="alert">{error}</p>
+
+    <template for:each={groups} for:item="g">
+      <section key={g.date} class="day" aria-label={g.label}>
+        <h2>{g.label}</h2>
+        <div class="card">
+          <template for:each={g.items} for:item="n">
+            <button key={n.id} type="button" class={n.cls} data-id={n.id} aria-label={n.label} onclick={handleItem}>
+              <span class="icon" style={n.iconStyle} aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d={n.icon}></path></svg>
+              </span>
+              <span class="text">
+                <span class="row">
+                  <strong class="title">{n.title}</strong>
+                  <span class="time">{n.time}</span>
+                  <span lwc:if={n.unread} class="dot" aria-hidden="true"></span>
+                </span>
+                <span class="body">{n.body}</span>
+              </span>
+            </button>
+          </template>
+        </div>
+      </section>
+    </template>
+    <p lwc:if={isEmpty} class="empty">{emptyText}</p>
+    <button lwc:if={loaded} type="button" class="earlier" onclick={handleEarlier}>Show earlier days</button>
+  </div>
+</template>

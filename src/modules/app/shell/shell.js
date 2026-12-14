@@ -26,6 +26,9 @@ export default class Shell extends LightningElement {
   unsubscribeSettings;
   unsubscribePlans;
   unsubscribeItems;
+  unsubscribeNotes;
+  /** Unread notifications (RT-71), for the bell on Today. */
+  unreadCount = 0;
   /** The past day opened from History (dateKey). */
   historyDate = '';
   syncTimer;
@@ -78,6 +81,9 @@ export default class Shell extends LightningElement {
     this.unsubscribePlans = store.subscribe('dayPlans', () => this.queueReminderSync());
     // A task with times (RT-55) reminds too: plan again when tasks change.
     this.unsubscribeItems = store.subscribe('items', () => this.queueReminderSync());
+    // Reminders that fired are recorded on sync: the bell counts the unread ones.
+    this.unsubscribeNotes = store.subscribe('notifications', () => this.loadUnread());
+    this.loadUnread();
     this.init(store);
   }
 
@@ -92,6 +98,8 @@ export default class Shell extends LightningElement {
     this.unsubscribePlans = undefined;
     if (this.unsubscribeItems) this.unsubscribeItems();
     this.unsubscribeItems = undefined;
+    if (this.unsubscribeNotes) this.unsubscribeNotes();
+    this.unsubscribeNotes = undefined;
     clearTimeout(this.syncTimer);
     this.schedule = null;
     this.loadedFor = '';
@@ -215,6 +223,38 @@ export default class Shell extends LightningElement {
     return this.screen === 'tasks';
   }
 
+  /** Unread in the last 30 days: older ones aren't worth a badge. */
+  async loadUnread() {
+    try {
+      const d = this.now;
+      const from = dateKey(new Date(d.getFullYear(), d.getMonth(), d.getDate() - 30, 12));
+      const list = await getStore().listNotifications(from, dateKey(d));
+      this.unreadCount = list.filter((n) => !n.read).length;
+    } catch (e) {
+      console.error('Notifications', e);
+    }
+  }
+
+  get hasUnread() {
+    return this.unreadCount > 0;
+  }
+
+  get unreadBadge() {
+    return this.unreadCount > 9 ? '9+' : String(this.unreadCount);
+  }
+
+  get bellLabel() {
+    return this.unreadCount ? `Notifications, ${this.unreadCount} unread` : 'Notifications';
+  }
+
+  handleBell() {
+    this.screen = 'notifications';
+  }
+
+  get isNotifications() {
+    return this.screen === 'notifications';
+  }
+
   get isGoals() {
     return this.screen === 'goals';
   }
@@ -242,6 +282,7 @@ export default class Shell extends LightningElement {
     if (this.isTimetable) return 'Week timetable';
     if (this.isTasks) return 'Tasks';
     if (this.isGoals) return 'Goals';
+    if (this.isNotifications) return 'Notifications';
     if (this.isSettings) return 'Settings';
     if (this.isHistory) return 'History';
     if (this.isHistoryDay) return this.historyDateLabel;

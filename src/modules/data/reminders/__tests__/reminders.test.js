@@ -2,7 +2,7 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import {
   planReminders, reminderId, syncReminders, reminderState, enableReminders, allowExactReminders, allowFullScreenAlarms,
-  onReminderTap, PLAN_DAYS
+  onReminderTap, PLAN_DAYS, recordFired, rememberScheduled
 } from 'data/reminders';
 import { createLocalStore } from 'data/store';
 
@@ -147,6 +147,35 @@ describe('syncReminders and permissions', () => {
     expect(sent[0]).toMatchObject({ title: 'Gym in 5 minutes', channelId: 'blocks',
       schedule: { at: new Date(at(2026, 11, 14, 8, 25)), allowWhileIdle: true }, extra: { date: '2026-12-14', blockKey: 'gym' } });
     expect(LocalNotifications.createChannel).toHaveBeenCalledWith(expect.objectContaining({ id: 'blocks', importance: 4 }));
+  });
+
+  it('records what fired since the last sync, once, and only what was still scheduled (RT-71)', async () => {
+    LocalNotifications.checkPermissions.mockResolvedValue({ display: 'granted' });
+    await syncReminders(store, now); // 8:00: schedules Gym 8:25 and 8:30, and later days
+    const later = new Date(2026, 11, 14, 8, 27);
+    await syncReminders(store, later);
+    let fired = await store.listNotifications('2026-12-14', '2026-12-14');
+    expect(fired.map((n) => [n.title, n.kind, n.read, n.at])).toEqual([['Gym in 5 minutes', 'reminder', false, at(2026, 11, 14, 8, 25)]]);
+
+    // Marked done at 8:28: the 8:30 reminder is taken back before it fires, so it never shows.
+    await store.setBlockStatus('2026-12-14', 'gym', 'done');
+    await syncReminders(store, new Date(2026, 11, 14, 8, 28));
+    await syncReminders(store, new Date(2026, 11, 14, 9, 0));
+    fired = await store.listNotifications('2026-12-14', '2026-12-14');
+    expect(fired.map((n) => n.title)).toEqual(['Gym in 5 minutes']);
+  });
+
+  it('tells alarms and task reminders apart in the history (RT-71)', async () => {
+    rememberScheduled([
+      { id: 1, at: at(2026, 11, 14, 7, 0), title: 'Wake up', body: '', date: '2026-12-14', blockKey: 'wake', alarm: true },
+      { id: 2, at: at(2026, 11, 14, 7, 30), title: 'Call starts now', body: '', date: '2026-12-14', blockKey: '' },
+      { id: 3, at: at(2026, 11, 14, 9, 0), title: 'Later', body: '', date: '2026-12-14', blockKey: 'x' }
+    ]);
+    expect(await recordFired(store, now)).toBe(2);
+    const kinds = (await store.listNotifications('2026-12-14', '2026-12-14')).map((n) => [n.title, n.kind]).sort();
+    expect(kinds).toEqual([['Call starts now', 'task'], ['Wake up', 'alarm']]);
+    expect(await recordFired(store, now)).toBe(0); // recorded once
+    expect(await recordFired(store, new Date(2026, 11, 14, 9, 30))).toBe(1);
   });
 
   it('leaves out blocks already marked', async () => {

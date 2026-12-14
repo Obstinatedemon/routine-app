@@ -11,7 +11,7 @@ service cloud.firestore {
     }
 
     function isKnownCollection(name) {
-      return name in ['scheduleVersions', 'blockLogs', 'blockChecks', 'items', 'goals', 'settings', 'dayPlans'];
+      return name in ['scheduleVersions', 'blockLogs', 'blockChecks', 'items', 'goals', 'settings', 'dayPlans', 'notifications'];
     }
 
     // Every record carries id (same as the document id), updatedAt (epoch ms) and deleted.
