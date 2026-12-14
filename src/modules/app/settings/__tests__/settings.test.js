@@ -335,3 +335,41 @@ describe('app-settings: delete the account (RT-28)', () => {
     expect($(el, '.delete-go').textContent).toBe('Delete my account for good');
   });
 });
+
+describe('app-settings: search (RT-96)', () => {
+  const heads = (el) => [...el.shadowRoot.querySelectorAll('.sec-head')].map((b) => b.textContent.replace(/[⌄⌃]/g, '').trim());
+  const search = async (el, text) => {
+    const input = $(el, '.settings-search');
+    input.value = text;
+    input.dispatchEvent(new CustomEvent('input'));
+    await flush();
+  };
+
+  it('shows only the matching sections, opened, and everything again when cleared', async () => {
+    const el = await mount({ folded: true });
+    await search(el, 'Quiet');
+    expect(heads(el)).toEqual(['Reminders']);
+    expect($(el, '.switch-row')).not.toBeNull(); // open while searching
+    expect($(el, '.profile-card')).toBeNull();
+    await search(el, 'time zone');
+    expect(heads(el)).toEqual(['Time']);
+    expect($(el, '.profile-card')).not.toBeNull(); // the profile has a time zone too
+    await search(el, 'skin');
+    expect(heads(el)).toEqual(['Categories']); // by a category's name
+    await search(el, 'delete');
+    expect(heads(el)).toEqual(['Account']);
+    await search(el, 'phone');
+    expect(heads(el)).toEqual([]);
+    expect($(el, '.profile-card')).not.toBeNull();
+    await search(el, '');
+    expect(heads(el)).toEqual(['Reminders', 'Streaks', 'Categories', 'Time', 'Account']);
+    expect($(el, '.switch-row')).toBeNull(); // folded again
+  });
+
+  it('says so when nothing matches', async () => {
+    const el = await mount({ folded: true });
+    await search(el, 'zzz');
+    expect(heads(el)).toEqual([]);
+    expect($(el, '[role="status"].hint').textContent).toBe('No setting matches that.');
+  });
+});

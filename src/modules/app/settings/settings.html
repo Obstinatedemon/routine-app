@@ -3,13 +3,17 @@
     <button type="button" class="back" onclick={handleBack}>‹ Today</button>
     <p lwc:if={error} class="error" role="alert">{error}</p>
 
-    <button type="button" class="card profile-card" onclick={handleProfile}>
+    <input type="search" class="settings-search" value={settingsQuery} placeholder="Search settings" aria-label="Search settings"
+      autocomplete="off" oninput={handleSettingsQuery} />
+    <p lwc:if={noSettingMatch} class="hint" role="status">No setting matches that.</p>
+
+    <button lwc:if={showProfile} type="button" class="card profile-card" onclick={handleProfile}>
       <img lwc:if={profilePhoto} class="avatar" src={profilePhoto} alt="" />
       <span lwc:else class="avatar letter" aria-hidden="true">{profileInitial}</span>
       <span class="profile-text"><strong>{profileName}</strong><small>Edit profile ›</small></span>
     </button>
 
-    <section class="card" aria-labelledby="reminders-heading">
+    <section lwc:if={sec.reminders.show} class="card" aria-labelledby="reminders-heading">
       <h2 id="reminders-heading">
         <button type="button" class="sec-head" data-id="reminders" aria-expanded={sec.reminders.expanded} onclick={handleSection}>
           <span>Reminders</span><span class="chev" aria-hidden="true">{sec.reminders.chevron}</span>
@@ -40,7 +44,7 @@
       </template>
     </section>
 
-    <section class="card" aria-labelledby="streaks-heading">
+    <section lwc:if={sec.streaks.show} class="card" aria-labelledby="streaks-heading">
       <h2 id="streaks-heading">
         <button type="button" class="sec-head" data-id="streaks" aria-expanded={sec.streaks.expanded} onclick={handleSection}>
           <span>Streaks</span><span class="chev" aria-hidden="true">{sec.streaks.chevron}</span>
@@ -59,7 +63,7 @@
       </template>
     </section>
 
-    <section class="card" aria-labelledby="cat-heading">
+    <section lwc:if={sec.cat.show} class="card" aria-labelledby="cat-heading">
       <h2 id="cat-heading">
         <button type="button" class="sec-head" data-id="cat" aria-expanded={sec.cat.expanded} onclick={handleSection}>
           <span>Categories</span><span class="chev" aria-hidden="true">{sec.cat.chevron}</span>
@@ -130,7 +134,7 @@
       </template>
     </section>
 
-    <section class="card" aria-labelledby="time-heading">
+    <section lwc:if={sec.time.show} class="card" aria-labelledby="time-heading">
       <h2 id="time-heading">
         <button type="button" class="sec-head" data-id="time" aria-expanded={sec.time.expanded} onclick={handleSection}>
           <span>Time</span><span class="chev" aria-hidden="true">{sec.time.chevron}</span>
@@ -168,7 +172,7 @@
       </template>
     </section>
 
-    <section class="card" aria-labelledby="account-heading">
+    <section lwc:if={sec.account.show} class="card" aria-labelledby="account-heading">
       <h2 id="account-heading">
         <button type="button" class="sec-head" data-id="account" aria-expanded={sec.account.expanded} onclick={handleSection}>
           <span>Account</span><span class="chev" aria-hidden="true">{sec.account.chevron}</span>

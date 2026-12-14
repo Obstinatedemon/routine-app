@@ -142,13 +142,53 @@ export default class Settings extends LightningElement {
   /** Sections start folded, so Settings fits on a screen; tap a title to open it. */
   openSections = {};
 
+  /** What the owner typed in the settings search (RT-96). */
+  settingsQuery = '';
+
+  /** Words each section answers to in the settings search. */
+  get settingWords() {
+    return {
+      profile: 'profile name email phone mobile number birth birthday age gender city time zone weight height photo picture',
+      reminders: 'reminders quiet hours notifications alarm silent do not disturb',
+      streaks: 'streaks day complete threshold percent goal',
+      cat: `categories category colour color description ${this.categories.filter((c) => !c.deleted).map((c) => c.label).join(' ')}`,
+      time: 'time extra clocks city time zone world clock',
+      account: 'account delete remove erase sign out data'
+    };
+  }
+
+  /** Each section's words as one lower-case string; a search matches when every word typed is in it. */
+  matchesSetting(id) {
+    const q = this.settingsQuery.trim().toLowerCase();
+    if (!q) return true;
+    const words = this.settingWords[id].toLowerCase();
+    return q.split(/\s+/).every((w) => words.includes(w));
+  }
+
+  get searching() {
+    return this.settingsQuery.trim().length > 0;
+  }
+
   get sec() {
     const out = {};
     ['reminders', 'streaks', 'cat', 'time', 'account'].forEach((id) => {
-      const open = Boolean(this.openSections[id]);
-      out[id] = { open, expanded: String(open), chevron: open ? '⌃' : '⌄' };
+      // While searching, the sections that match show already open.
+      const open = this.searching || Boolean(this.openSections[id]);
+      out[id] = { show: this.matchesSetting(id), open, expanded: String(open), chevron: open ? '⌃' : '⌄' };
     });
     return out;
+  }
+
+  get showProfile() {
+    return this.matchesSetting('profile');
+  }
+
+  get noSettingMatch() {
+    return this.searching && !Object.keys(this.settingWords).some((id) => this.matchesSetting(id));
+  }
+
+  handleSettingsQuery(event) {
+    this.settingsQuery = event.target.value;
   }
 
   handleSection(event) {
