@@ -125,3 +125,41 @@ describe('report (RT-43)', () => {
     expect((await listLog(store))[0]).toMatchObject({ kind: 'report', summary: 'Reported a reply: Harmful or unsafe' });
   });
 });
+
+describe('voice actions and uploads (RT-65, RT-66)', () => {
+  it('“Mark gym done” marks the block done at Act, and Undo puts it back', async () => {
+    await setAi(grantConsent({ level: 'act' }, 'gemini', ['timetable']));
+    sendToProvider.mockResolvedValue('Nice work.\n```json\n{"proposals":[{"type":"markBlockDone","key":"gym"}]}\n```');
+    const r = await ask(store, { text: 'Mark gym done' }, now);
+    expect(r.proposals).toEqual([]);
+    expect(r.applied[0].summary).toBe('Marked “Gym” done');
+    expect((await store.listBlockLogs('2026-12-14', '2026-12-14')).map((l) => [l.blockKey, l.status])).toEqual([['gym', 'done']]);
+    await undoChange(store, r.applied[0]);
+    expect(await store.listBlockLogs('2026-12-14', '2026-12-14')).toEqual([]);
+  });
+
+  it('below Act, marking a block done waits for approval; undo restores a skipped block', async () => {
+    await setAi(grantConsent({ level: 'suggest' }, 'gemini', ['timetable']));
+    sendToProvider.mockResolvedValue('```json\n{"proposals":[{"type":"markBlockDone","key":"gym"}]}\n```');
+    const r = await ask(store, { text: 'gym ho gaya' }, now);
+    expect(r.proposals).toEqual([{ type: 'markBlockDone', key: 'gym' }]);
+    expect(describeProposal(r.proposals[0], await store.getSchedule('2026-12-14')).title).toBe('Mark a block done');
+    await store.setBlockStatus('2026-12-14', 'gym', 'skipped');
+    const e = await applyProposal(store, r.proposals[0], 'gemini', now);
+    await undoChange(store, e);
+    expect((await store.listBlockLogs('2026-12-14', '2026-12-14'))[0].status).toBe('skipped');
+    await expect(applyProposal(store, { type: 'markBlockDone', key: 'nope' }, 'gemini', now)).rejects.toThrow(/isn’t in today/);
+  });
+
+  it('sends an upload only with the uploads permission', async () => {
+    const img = [{ mimeType: 'image/png', data: 'AAAA' }];
+    await setAi(grantConsent({ level: 'read' }, 'gemini', ['timetable']));
+    expect((await ask(store, { text: 'Read my run', images: img }, now)).blocked).toBe(true);
+    expect(sendToProvider).not.toHaveBeenCalled();
+    await setAi(grantConsent({ level: 'read' }, 'gemini', ['timetable', 'uploads']));
+    sendToProvider.mockResolvedValue('Read: 5.2 km, pace 5:40/km, heart rate 152.');
+    expect((await ask(store, { text: 'Read my run', images: img }, now)).reply).toMatch(/5.2 km/);
+    expect(sendToProvider.mock.calls[0][1].messages.pop().images).toEqual(img);
+    expect(sendToProvider.mock.calls[0][1].system).toMatch(/first list what you read/);
+  });
+});

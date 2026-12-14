@@ -11,6 +11,7 @@ import { buildContext, safetyReply, systemPrompt, useRequest } from 'data/assist
  * @typedef {{ type: 'addTask', text: string, date?: string }
  *   | { type: 'completeTask', text: string }
  *   | { type: 'addGoal', title: string, horizon: 'daily' | 'monthly' | 'long', target: number, unit: string }
+ *   | { type: 'markBlockDone', key: string }
  *   | { type: 'editBlock', key: string, from: string, changes: { title?: string, start?: string, end?: string } }} Proposal
  */
 /**
@@ -32,6 +33,7 @@ export function validProposal(p) {
   switch (p.type) {
     case 'addTask': return text(p.text) && (p.date === undefined || DATE.test(p.date));
     case 'completeTask': return text(p.text);
+    case 'markBlockDone': return text(p.key);
     case 'addGoal': return text(p.title) && ['daily', 'monthly', 'long'].includes(p.horizon) && Number(p.target) > 0 && text(p.unit || 'times');
     case 'editBlock': {
       const c = p.changes || {};
@@ -69,11 +71,13 @@ export function describe(p, version) {
   if (p.type === 'completeTask') return { title: 'Tick off a task', before: p.text, after: `${p.text} ✓` };
   if (p.type === 'addGoal') return { title: 'Add a goal', before: '', after: `${p.title}: ${p.target} ${p.unit} (${p.horizon})` };
   const b = version && version.blocks.find((x) => x.key === p.key);
+  if (p.type === 'markBlockDone') return { title: 'Mark a block done', before: b ? b.title : p.key, after: `${b ? b.title : p.key} ✓ done today` };
   const show = (x) => (x ? `${x.title}, ${x.start}${x.end ? `–${x.end}` : ''}` : p.key);
   return { title: `Change a block from ${p.from}`, before: show(b), after: show(b ? { ...b, ...p.changes } : null) };
 }
 
-const LOW_RISK = ['addTask', 'completeTask'];
+/** At "Act" these happen straight away (“Tick off tasks when I say so”); the rest wait for approval. */
+const LOW_RISK = ['addTask', 'completeTask', 'markBlockDone'];
 
 /** @param {import('data/store').Store} store @param {Omit<AiLogEntry, 'id' | 'updatedAt' | 'deleted' | 'at'>} e @param {number} [at] */
 async function log(store, e, at = Date.now()) {
@@ -119,6 +123,14 @@ export async function applyProposal(store, p, provider, now = new Date()) {
     await store.saveGoal(goal);
     return log(store, { provider, kind: 'change', summary: `Added goal “${goal.title}”`, undo: { type: 'removeGoal', id: goal.id } });
   }
+  if (p.type === 'markBlockDone') {
+    const version = await store.getSchedule(today);
+    const block = version && version.blocks.find((b) => b.key === p.key);
+    if (!block) throw new Error('That block isn’t in today’s timetable.');
+    const prev = (await store.listBlockLogs(today, today)).find((l) => l.blockKey === p.key) || null;
+    await store.setBlockStatus(today, p.key, 'done');
+    return log(store, { provider, kind: 'change', summary: `Marked “${block.title}” done`, undo: { type: 'restoreBlockLog', date: today, key: p.key, prev } });
+  }
   // editBlock: a new timetable version from the chosen date, as any edit.
   const versions = await store.listSchedules();
   const from = p.from < today ? today : p.from;
@@ -144,6 +156,10 @@ export async function undoChange(store, entry) {
   if (u.type === 'removeItem') await store.remove('items', u.id);
   else if (u.type === 'reopenItem') await store.saveItem({ ...u.item, done: false, updatedAt: Date.now() });
   else if (u.type === 'removeGoal') await store.remove('goals', u.id);
+  else if (u.type === 'restoreBlockLog') {
+    if (u.prev) await store.saveBlockLog({ ...u.prev, updatedAt: Date.now() });
+    else await store.setBlockStatus(u.date, u.key, null);
+  }
   else if (u.type === 'restoreSchedules') {
     const old = new Map(u.before.map((v) => [v.id, v]));
     for (const id of u.saved) {

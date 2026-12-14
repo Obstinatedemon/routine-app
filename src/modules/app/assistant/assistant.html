@@ -20,12 +20,35 @@
         </select>
       </label>
 
+      <details class="voice">
+        <summary>Voice</summary>
+        <label class="switch-row">
+          <input type="checkbox" class="voice-talk" checked={voiceTalk} onchange={handleVoiceTalk} />
+          <span>Talk to the assistant</span>
+        </label>
+        <p lwc:if={voiceTalkNote} class="hint">{voiceTalkNote}</p>
+        <label lwc:if={speakAvailable} class="switch-row">
+          <input type="checkbox" class="voice-read" checked={readAloud} onchange={handleReadAloud} />
+          <span>Read replies aloud</span>
+        </label>
+        <label class="who">
+          <span>Language</span>
+          <select class="voice-lang" onchange={handleVoiceLang}>
+            <template for:each={langOptions} for:item="l">
+              <option key={l.id} value={l.id} selected={l.selected}>{l.label}</option>
+            </template>
+          </select>
+        </label>
+        <p class="hint">Say “yes” or “haan” to approve the suggestion on screen, “no” or “nahi” to decline.</p>
+      </details>
+
       <p lwc:if={hasMessages} class="sr-only" aria-live="polite">{messages.length} messages</p>
       <ol class="msgs">
         <template for:each={shownMessages} for:item="m">
           <li key={m.id} class={m.cls}>
             <span class="who-said">{m.who}</span>
             <p class="text">{m.text}</p>
+            <p lwc:if={m.hasFile} class="file-chip"><span class="file-name">{m.fileName}</span> · <span class="file-state">{m.fileState}</span></p>
             <ul lwc:if={m.hasApplied} class="applied" aria-label="Done straight away">
               <template for:each={m.applied} for:item="a">
                 <li key={a}>{a}</li>
@@ -73,6 +96,22 @@
       </ol>
 
       <p lwc:if={error} class="error" role="alert">{error}</p>
+      <div class="attach" role="group" aria-label="Attach for analysis">
+        <button type="button" class="ghost pick" data-kind="camera" onclick={handlePick}>Camera</button>
+        <button type="button" class="ghost pick" data-kind="image" onclick={handlePick}>Screenshot</button>
+        <button type="button" class="ghost pick" data-kind="doc" onclick={handlePick}>Document</button>
+        <input type="file" class="file-camera" accept="image/*" capture="environment" hidden onchange={handleFile} />
+        <input type="file" class="file-image" accept="image/*" hidden onchange={handleFile} />
+        <input type="file" class="file-doc" accept="application/pdf,image/*" hidden onchange={handleFile} />
+      </div>
+      <p lwc:if={fileName} class="pending-file">
+        <span>Attached: {fileName}</span>
+        <button type="button" class="link remove-file" onclick={handleRemoveFile}>Remove</button>
+      </p>
+      <div lwc:if={showMic} class="mic-row">
+        <button type="button" class={micClass} aria-pressed={micPressed} onclick={handleMic}>{micLabel}</button>
+        <span class="mic-state" aria-live="polite">{micState}</span>
+      </div>
       <form class="ask" onsubmit={handleAsk}>
         <label class="sr-only" for="ask-input">Ask the assistant</label>
         <textarea id="ask-input" class="ask-input" rows="2" placeholder="Ask about your routine…"></textarea>

@@ -65,4 +65,14 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Meetings from the phone's calendars, read-only (RT-33) -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <!-- Voice assistant (RT-65): microphone only while "Talk" is on and the mic is tapped. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
 </manifest>
