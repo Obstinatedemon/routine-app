@@ -79,6 +79,22 @@
       <p class="sr-only" role="status">{announcement}</p>
     </section>
 
+    <section lwc:if={hasMeetings} class="meetings" aria-labelledby="meet-h">
+      <h2 id="meet-h">Meetings</h2>
+      <ul class="meet-list">
+        <template for:each={meetingsToday} for:item="m">
+          <li key={m.id} class="meet">
+            <span class="m-time">{m.time}</span>
+            <span class="m-body">
+              <span class="m-title">{m.title}</span>
+              <span lwc:if={m.clash} class="m-clash">{m.clash}</span>
+            </span>
+            <a lwc:if={m.joinUrl} class="m-join" href={m.joinUrl} target="_blank" rel="noopener noreferrer">Join</a>
+          </li>
+        </template>
+      </ul>
+    </section>
+
     <section lwc:if={hasUpcoming} class="upcoming" aria-label="Coming up">
       <template for:each={upcoming} for:item="u">
         <div key={u.id} class={u.cls}>

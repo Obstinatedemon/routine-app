@@ -135,6 +135,13 @@ export function createFirestoreStore(db, uid, { onError = defaultOnError } = {})
     async saveNotification(n) {
       upsert('notifications', n);
     },
+    async listMeetings(from, to) {
+      const q = query(col('meetings'), where('date', '>=', from), where('date', '<=', to));
+      return live(await getDocs(q));
+    },
+    async saveMeeting(m) {
+      upsert('meetings', m);
+    },
     async saveSettings(settings) {
       upsert('settings', settings);
     },

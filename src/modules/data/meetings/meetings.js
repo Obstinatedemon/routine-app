@@ -1,0 +1,169 @@
+// @ts-check
+// Meetings (RT-35): read from the chosen calendars, kept in the store so every
+// device sees them, and shown in that day's plan. Meetings never change the
+// weekly timetable and never count towards streaks. Read-only: Routine never
+// writes to a calendar.
+import { dateKey, fmtClock, toMin } from 'data/model';
+import { phoneCalendarAccess, phoneCalendarsSupported, readPhoneEvents } from 'data/calendars';
+
+/** Days ahead that are read, today included. */
+export const MEETING_DAYS = 14;
+
+/**
+ * @typedef {{ id: string, updatedAt: number, deleted: boolean, source: 'phone' | 'google' | 'microsoft',
+ *   account?: string, calendarId: string, eventId: string, date: string, start: string, end: string,
+ *   allDay: boolean, title: string, joinUrl: string }} Meeting
+ */
+
+const JOIN = /https:\/\/(?:teams\.microsoft\.com\/l\/meetup-join|teams\.live\.com\/meet|meet\.google\.com|[\w.-]*zoom\.us\/[jw]|[\w.-]*webex\.com\/(?:meet|join))[^\s"'<>)\]]*/i;
+
+/**
+ * The first Teams, Meet, Zoom or Webex link in any of the texts.
+ * @param {...(string | null | undefined)} texts
+ */
+export function joinLinkOf(...texts) {
+  for (const t of texts) {
+    const m = JOIN.exec(t || '');
+    if (m) return m[0];
+  }
+  return '';
+}
+
+/** 32-bit FNV-1a with a seed. */
+function fnv(text, seed) {
+  let h = seed >>> 0;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return h.toString(16).padStart(8, '0');
+}
+
+/**
+ * The same UUID-shaped id for the same text, so a meeting read again updates
+ * its record instead of adding a copy.
+ * @param {string} text
+ */
+export function stableId(text) {
+  const hex = fnv(text, 2166136261) + fnv(text, 0x9e3779b9) + fnv(text, 0x85ebca6b) + fnv(text, 0xc2b2ae35);
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-5${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
+
+const pad = (n) => String(n).padStart(2, '0');
+const hm = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+
+/**
+ * Calendar events as meetings. All-day events are stored at UTC midnight by
+ * Android, so their date is read in UTC. A meeting that runs past midnight
+ * ends at 24:00 on its first day.
+ * @param {Array<{ eventId: string, calendarId: string, title?: string, start: number, end: number,
+ *   allDay?: boolean, location?: string, description?: string }>} events
+ * @param {Meeting['source']} source
+ * @param {{ titles?: boolean, account?: string }} [options]  titles false keeps only "Busy" (RT-37)
+ * @returns {Meeting[]}
+ */
+export function meetingsFromEvents(events, source, { titles = true, account } = {}) {
+  return events.map((e) => {
+    const start = new Date(e.start);
+    const end = new Date(e.end);
+    let date;
+    let from;
+    let to;
+    if (e.allDay) {
+      date = `${start.getUTCFullYear()}-${pad(start.getUTCMonth() + 1)}-${pad(start.getUTCDate())}`;
+      from = '00:00';
+      to = '24:00';
+    } else {
+      date = dateKey(start);
+      from = hm(start);
+      to = dateKey(end) !== date ? '24:00' : hm(end);
+    }
+    /** @type {Meeting} */
+    const m = {
+      id: stableId(`${source}|${e.calendarId}|${e.eventId}|${e.start}`),
+      updatedAt: Date.now(),
+      deleted: false,
+      source,
+      calendarId: e.calendarId,
+      eventId: e.eventId,
+      date,
+      start: from,
+      end: to,
+      allDay: !!e.allDay,
+      title: titles ? (e.title || '').trim() || 'Untitled meeting' : 'Busy',
+      joinUrl: joinLinkOf(e.location, e.description)
+    };
+    if (account) m.account = account;
+    return m;
+  });
+}
+
+const SAME = ['date', 'start', 'end', 'allDay', 'title', 'joinUrl', 'calendarId', 'eventId', 'account'];
+
+/**
+ * Save what changed in a window and soft-delete what is gone, for one source.
+ * @param {import('data/store').Store} store
+ * @param {Meeting['source']} source
+ * @param {Meeting[]} fresh
+ * @param {string} from  dateKey
+ * @param {string} to    dateKey
+ * @param {(m: Meeting) => boolean} [mine]  which stored meetings this read covers
+ */
+export async function replaceMeetings(store, source, fresh, from, to, mine = () => true) {
+  const old = (await store.listMeetings(from, to)).filter((m) => m.source === source && mine(m));
+  const byId = new Map(old.map((m) => [m.id, m]));
+  let changed = 0;
+  for (const m of fresh) {
+    const was = byId.get(m.id);
+    byId.delete(m.id);
+    if (was && SAME.every((f) => was[f] === m[f])) continue;
+    await store.saveMeeting(m);
+    changed++;
+  }
+  for (const id of byId.keys()) {
+    await store.remove('meetings', id);
+    changed++;
+  }
+  return changed;
+}
+
+/**
+ * Read the chosen phone calendars for the next MEETING_DAYS days and store the
+ * meetings. Only the phone does this; elsewhere nothing changes.
+ * @param {import('data/store').Store} store
+ * @param {Date} [now]
+ */
+export async function syncPhoneMeetings(store, now = new Date()) {
+  if (!phoneCalendarsSupported() || (await phoneCalendarAccess()) !== 'granted') return 0;
+  const settings = await store.getSettings();
+  const ids = (settings && settings.phoneCalendars) || [];
+  const from = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const to = new Date(now.getFullYear(), now.getMonth(), now.getDate() + MEETING_DAYS);
+  const events = await readPhoneEvents(ids, from, to);
+  const titles = !(settings && settings.meetingTitles === false);
+  const fresh = meetingsFromEvents(events, 'phone', { titles });
+  return replaceMeetings(store, 'phone', fresh, dateKey(from), dateKey(new Date(to.getTime() - 1)));
+}
+
+/**
+ * A day's meetings for Today: sorted, with a time label and the routine blocks
+ * they overlap (clashes are flagged, never moved).
+ * @param {Meeting[]} meetings
+ * @param {Array<{ title: string, startMin: number, endMin: number, optional?: boolean }>} blocks  that day's blocks
+ */
+export function meetingRows(meetings, blocks) {
+  return [...meetings]
+    .sort((a, b) => Number(b.allDay) - Number(a.allDay) || a.start.localeCompare(b.start) || a.title.localeCompare(b.title))
+    .map((m) => {
+      const s = toMin(m.start);
+      const e = toMin(m.end);
+      const clashes = m.allDay ? [] : blocks.filter((b) => b.endMin > b.startMin && b.startMin < e && s < b.endMin).map((b) => b.title);
+      return {
+        id: m.id,
+        title: m.title,
+        time: m.allDay ? 'All day' : `${fmtClock(s)}–${fmtClock(e)}`,
+        joinUrl: m.joinUrl,
+        clash: clashes.length ? `Clashes with ${clashes.join(', ')}` : ''
+      };
+    });
+}

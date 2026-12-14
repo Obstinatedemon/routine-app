@@ -12,7 +12,7 @@ jest.mock('data/calendars', () => ({
   listPhoneCalendars: jest.fn()
 }));
 
-const flush = async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); };
+const flush = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
 const $ = (el, sel) => el.shadowRoot.querySelector(sel);
 
 let store;

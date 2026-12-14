@@ -5,10 +5,10 @@
 // and later a FastAPI/Postgres one. Components never change.
 import { blockLogId, ensureBlockIds, newRecord } from 'data/model';
 
-/** @typedef {'scheduleVersions' | 'blockLogs' | 'blockChecks' | 'items' | 'goals' | 'settings' | 'dayPlans' | 'notifications'} Collection */
+/** @typedef {'scheduleVersions' | 'blockLogs' | 'blockChecks' | 'items' | 'goals' | 'settings' | 'dayPlans' | 'notifications' | 'meetings'} Collection */
 
 /** @type {Collection[]} Every collection, for deleting the account (RT-28). */
-export const COLLECTIONS = ['scheduleVersions', 'blockLogs', 'blockChecks', 'items', 'goals', 'settings', 'dayPlans', 'notifications'];
+export const COLLECTIONS = ['scheduleVersions', 'blockLogs', 'blockChecks', 'items', 'goals', 'settings', 'dayPlans', 'notifications', 'meetings'];
 
 /**
  * The contract every adapter must implement. All methods are async,
@@ -36,6 +36,8 @@ export const COLLECTIONS = ['scheduleVersions', 'blockLogs', 'blockChecks', 'ite
  *   saveDayPlan(plan: import('data/model').DayPlan): Promise<void>,
  *   listNotifications(from: string, to: string): Promise<import('data/model').AppNotification[]>,
  *   saveNotification(n: import('data/model').AppNotification): Promise<void>,
+ *   listMeetings(from: string, to: string): Promise<import('data/meetings').Meeting[]>,
+ *   saveMeeting(m: import('data/meetings').Meeting): Promise<void>,
  *   remove(collection: Collection, id: string): Promise<void>,
  *   deleteAll(): Promise<void>,
  *   listRecords(collection: Collection): Promise<Record<string, any>[]>,
@@ -177,6 +179,12 @@ export function createLocalStore(ns = 'routine') {
     },
     async saveNotification(n) {
       upsert('notifications', n);
+    },
+    async listMeetings(from, to) {
+      return live('meetings').filter((m) => m.date >= from && m.date <= to);
+    },
+    async saveMeeting(m) {
+      upsert('meetings', m);
     },
     async saveSettings(settings) {
       upsert('settings', settings);
