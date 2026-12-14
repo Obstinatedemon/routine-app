@@ -9,6 +9,7 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth, indexedDBLocalPersistence, initializeAuth } from 'firebase/auth';
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager } from 'firebase/firestore';
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check';
 import { Capacitor } from '@capacitor/core';
 
 // @ts-ignore: replaced at build time
@@ -24,7 +25,14 @@ export function isConfigured() {
 function start() {
   if (started) return started;
   if (!CONFIG) throw new Error('Firebase is not configured: add firebase.config.json and rebuild.');
-  const app = initializeApp(CONFIG);
+  // appCheckSiteKey (optional) is Routine's own key, not a Firebase option.
+  const { appCheckSiteKey, ...options } = CONFIG;
+  const app = initializeApp(options);
+  // App Check (RT-44) proves requests come from Routine's website, guarding the
+  // Gemini quota. Web only for now; it starts once a reCAPTCHA Enterprise key is set.
+  if (appCheckSiteKey && !Capacitor.isNativePlatform()) {
+    initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(appCheckSiteKey), isTokenAutoRefreshEnabled: true });
+  }
   started = {
     app,
     // In the Android WebView there are no popups or redirects: sign-in runs in
