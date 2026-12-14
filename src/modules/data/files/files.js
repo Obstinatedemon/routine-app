@@ -191,3 +191,13 @@ export async function shrinkPhoto(file) {
     URL.revokeObjectURL(url);
   }
 }
+
+/** Deleting the account (RT-28): every photo and document kept on this phone. */
+export async function deleteAllFiles() {
+  try {
+    if (Capacitor.isNativePlatform()) await Filesystem.rmdir({ path: DIR, directory: Directory.Data, recursive: true });
+    else await idb('readwrite', (s) => s.clear());
+  } catch {
+    // Nothing stored yet.
+  }
+}

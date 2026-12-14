@@ -6,6 +6,7 @@ import {
 } from 'data/model';
 import { MAX_CLOCKS, cityOf, clockInfo, homeZone, searchCities } from 'data/clocks';
 import { DEFAULT_STREAK_THRESHOLD, STREAK_THRESHOLDS } from 'data/streaks';
+import { deleteAccount } from 'data/auth';
 
 /**
  * Settings: quiet hours for reminders (RT-24) and when a day counts as complete
@@ -143,7 +144,7 @@ export default class Settings extends LightningElement {
 
   get sec() {
     const out = {};
-    ['reminders', 'streaks', 'cat', 'time'].forEach((id) => {
+    ['reminders', 'streaks', 'cat', 'time', 'account'].forEach((id) => {
       const open = Boolean(this.openSections[id]);
       out[id] = { open, expanded: String(open), chevron: open ? '⌃' : '⌄' };
     });
@@ -153,6 +154,48 @@ export default class Settings extends LightningElement {
   handleSection(event) {
     const id = event.currentTarget.dataset.id;
     this.openSections = { ...this.openSections, [id]: !this.openSections[id] };
+  }
+
+  // ---- Delete the account (RT-28) ----
+
+  confirmingDelete = false;
+  deleteText = '';
+  deleting = false;
+  deleteError = '';
+
+  get deleteBlocked() {
+    return this.deleting || this.deleteText.trim() !== 'DELETE';
+  }
+
+  get deleteLabel() {
+    return this.deleting ? 'Deleting…' : 'Delete my account for good';
+  }
+
+  handleDeleteStart() {
+    this.confirmingDelete = true;
+    this.deleteText = '';
+    this.deleteError = '';
+  }
+
+  handleDeleteCancel() {
+    this.confirmingDelete = false;
+  }
+
+  handleDeleteInput(event) {
+    this.deleteText = event.target.value;
+  }
+
+  /** Once gone, the app signs out by itself and shows the sign-in screen. */
+  async handleDeleteAccount() {
+    this.deleting = true;
+    this.deleteError = '';
+    try {
+      await deleteAccount();
+    } catch (e) {
+      console.error('Delete account', e);
+      this.deleteError = 'Your account wasn’t deleted. Check your connection, confirm with Google, and try again.';
+    }
+    this.deleting = false;
   }
 
   handleBack() {

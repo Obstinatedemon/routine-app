@@ -4,9 +4,9 @@
 //
 // Each user's data lives under users/{uid}/{collection}/{id}, one document per
 // record, with the same fields as the local store (id, updatedAt, deleted).
-import { collection, doc, getDocs, onSnapshot, query, setDoc, where } from 'firebase/firestore';
+import { collection, doc, getDocs, onSnapshot, query, setDoc, where, writeBatch } from 'firebase/firestore';
 import { blockLogId } from 'data/model';
-import { ensureScheduleIn } from 'data/store';
+import { COLLECTIONS, ensureScheduleIn } from 'data/store';
 
 /** @typedef {import('data/store').Store} Store */
 /** @typedef {import('data/store').Collection} Collection */
@@ -98,6 +98,18 @@ export function createFirestoreStore(db, uid, { onError = defaultOnError } = {})
     async listDatedItems(from, to) {
       const q = query(col('items'), where('date', '>=', from), where('date', '<=', to));
       return live(await getDocs(q));
+    },
+    async deleteAll() {
+      // Deleting the account (RT-28): every document, in batches of up to 400.
+      // Waits for the server, so the account is only removed once its data is gone.
+      for (const c of COLLECTIONS) {
+        const snap = await getDocs(col(c));
+        for (let i = 0; i < snap.docs.length; i += 400) {
+          const batch = writeBatch(db);
+          snap.docs.slice(i, i + 400).forEach((d) => batch.delete(d.ref));
+          await batch.commit();
+        }
+      }
     },
     async listAllItems() {
       // Search (RT-22) reads every task once when its screen opens.

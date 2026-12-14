@@ -1,6 +1,9 @@
 import { createElement } from 'lwc';
 import Settings from 'app/settings';
 import { createLocalStore, setStore } from 'data/store';
+import { deleteAccount } from 'data/auth';
+
+jest.mock('data/auth', () => ({ deleteAccount: jest.fn() }));
 
 const flush = async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); };
 const $ = (el, sel) => el.shadowRoot.querySelector(sel);
@@ -276,7 +279,7 @@ describe('app-settings: folded sections (RT-94)', () => {
   it('starts with every section folded, and opens and folds one by its title', async () => {
     const el = await mount({ folded: true });
     const heads = [...el.shadowRoot.querySelectorAll('.sec-head')];
-    expect(heads.map((b) => b.textContent.replace(/[⌄⌃]/g, '').trim())).toEqual(['Reminders', 'Streaks', 'Categories', 'Time']);
+    expect(heads.map((b) => b.textContent.replace(/[⌄⌃]/g, '').trim())).toEqual(['Reminders', 'Streaks', 'Categories', 'Time', 'Account']);
     expect(heads.every((b) => b.getAttribute('aria-expanded') === 'false')).toBe(true);
     expect($(el, '.cats')).toBeNull();
     expect($(el, '.profile-card')).not.toBeNull(); // the profile card is not a section
@@ -288,5 +291,47 @@ describe('app-settings: folded sections (RT-94)', () => {
     heads[2].click();
     await flush();
     expect($(el, '.cats')).toBeNull();
+  });
+});
+
+describe('app-settings: delete the account (RT-28)', () => {
+  const type = async (el, value) => {
+    const input = $(el, '.delete-confirm');
+    input.value = value;
+    input.dispatchEvent(new CustomEvent('input'));
+    await flush();
+  };
+
+  it('deletes only after DELETE is typed, and Cancel backs out', async () => {
+    deleteAccount.mockReset().mockResolvedValue();
+    const el = await mount();
+    $(el, '.delete-start').click();
+    await flush();
+    expect($(el, '.delete-go').disabled).toBe(true);
+    await type(el, 'delete');
+    expect($(el, '.delete-go').disabled).toBe(true);
+    $(el, '.cat-actions .later').click();
+    await flush();
+    expect($(el, '.delete-confirm')).toBeNull();
+    $(el, '.delete-start').click();
+    await flush();
+    await type(el, ' DELETE ');
+    expect($(el, '.delete-go').disabled).toBe(false);
+    $(el, '.delete-go').click();
+    await flush();
+    expect(deleteAccount).toHaveBeenCalledTimes(1);
+  });
+
+  it('says so when the account could not be deleted', async () => {
+    deleteAccount.mockReset().mockRejectedValue(new Error('cancelled'));
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    const el = await mount();
+    $(el, '.delete-start').click();
+    await flush();
+    await type(el, 'DELETE');
+    $(el, '.delete-go').click();
+    await flush();
+    expect($(el, '[role="alert"]').textContent).toBe('Your account wasn’t deleted. Check your connection, confirm with Google, and try again.');
+    expect($(el, '.delete-go').textContent).toBe('Delete my account for good');
   });
 });

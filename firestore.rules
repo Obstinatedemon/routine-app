@@ -27,7 +27,8 @@ service cloud.firestore {
       allow create: if isOwner(uid) && isKnownCollection(collectionName) && hasBaseFields(id);
       allow update: if isOwner(uid) && isKnownCollection(collectionName) && hasBaseFields(id)
         && request.resource.data.updatedAt >= resource.data.updatedAt;
-      allow delete: if false;
+      // Only for deleting the account (RT-28); the app removes single records with a soft delete.
+      allow delete: if isOwner(uid) && isKnownCollection(collectionName);
     }
 
     // Anything else is closed.

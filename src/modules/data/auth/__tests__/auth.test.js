@@ -21,6 +21,7 @@ jest.mock('@capacitor-firebase/authentication', () => ({
 }));
 jest.mock('data/firebase', () => ({ firebaseAuth: () => 'AUTH', firestore: () => 'DB', isConfigured: jest.fn() }));
 jest.mock('data/firestoreStore', () => ({ createFirestoreStore: jest.fn() }));
+jest.mock('data/files', () => ({ deleteAllFiles: jest.fn() }));
 
 const flush = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
 
