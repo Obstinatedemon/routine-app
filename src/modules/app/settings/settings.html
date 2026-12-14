@@ -179,6 +179,26 @@
         </button>
       </h2>
       <template lwc:if={sec.account.open}>
+        <h3>Your data</h3>
+        <p class="hint">Save everything as one file, or bring a saved file back, for example into a new account. Photos and documents kept on this phone aren’t in the file.</p>
+        <div class="data-actions">
+          <button type="button" class="later export" disabled={exporting} onclick={handleExport}>Export all data</button>
+          <label class="later pick-file">
+            <span>Import a file</span>
+            <input class="sr-only import-file" type="file" accept="application/json,.json" onchange={handleImportFile} />
+          </label>
+        </div>
+        <p lwc:if={dataMessage} class="hint cat-message" role="status">{dataMessage}</p>
+        <p lwc:if={dataError} class="error" role="alert">{dataError}</p>
+        <template lwc:if={importing}>
+          <p class="hint import-preview">{importPreview}</p>
+          <div class="cat-actions">
+            <button type="button" class="later import-cancel" onclick={handleImportCancel}>Cancel</button>
+            <button type="button" class="save import-go" onclick={handleImportConfirm}>Import</button>
+          </div>
+        </template>
+
+        <h3>Delete account</h3>
         <p class="hint">Deleting your account removes your timetable, tasks, goals, history, settings and profile from every device and from our servers, and the photos and documents on this phone. It can’t be undone.</p>
         <template lwc:if={confirmingDelete}>
           <label class="field">

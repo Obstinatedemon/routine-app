@@ -99,6 +99,12 @@ export function createFirestoreStore(db, uid, { onError = defaultOnError } = {})
       const q = query(col('items'), where('date', '>=', from), where('date', '<=', to));
       return live(await getDocs(q));
     },
+    async listRecords(c) {
+      return live(await getDocs(col(c)));
+    },
+    async putRecords(c, records) {
+      records.forEach((r) => upsert(c, r));
+    },
     async deleteAll() {
       // Deleting the account (RT-28): every document, in batches of up to 400.
       // Waits for the server, so the account is only removed once its data is gone.

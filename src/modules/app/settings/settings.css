@@ -121,3 +121,9 @@ input.settings-search {
   min-height: 44px; width: 100%; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px;
   background: var(--card); color: var(--ink); font: 16px var(--font);
 }
+
+/* Export and import (RT-27). */
+.data-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.pick-file { display: inline-flex; align-items: center; cursor: pointer; }
+.pick-file:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

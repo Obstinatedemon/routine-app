@@ -200,6 +200,17 @@ describe('Firestore store', () => {
   });
 });
 
+describe('export and import (RT-27)', () => {
+  it('lists every live record and puts records back, which the rules accept', async () => {
+    const { db, store, errors } = storeFor('alice');
+    await store.putRecords('goals', [{ id: 'g1', updatedAt: 5, deleted: false, horizon: 'year', text: 'Run' }]);
+    await store.saveGoal({ id: 'g2', updatedAt: 1, deleted: true, horizon: 'year', text: 'Gone' });
+    await waitForPendingWrites(db);
+    expect((await store.listRecords('goals')).map((g) => g.id)).toEqual(['g1']);
+    expect(errors).toEqual([]);
+  });
+});
+
 describe('security rules', () => {
   it('stops a user reading or writing another user’s data', async () => {
     const alice = storeFor('alice');

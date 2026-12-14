@@ -1,7 +1,7 @@
 rules_version = '2';
 
 // Each user reads and writes only their own records, under users/{uid}.
-// Records are never hard-deleted (soft delete: deleted = true), and an older
+// Records are soft-deleted (deleted = true); only deleting the account removes them. An older
 // change can't overwrite a newer one: updatedAt must not go backwards.
 service cloud.firestore {
   match /databases/{database}/documents {

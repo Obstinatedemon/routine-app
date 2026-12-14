@@ -373,3 +373,49 @@ describe('app-settings: search (RT-96)', () => {
     expect($(el, '[role="status"].hint').textContent).toBe('No setting matches that.');
   });
 });
+
+describe('app-settings: export and import (RT-27)', () => {
+  const pick = async (el, text) => {
+    const input = $(el, '.import-file');
+    Object.defineProperty(input, 'files', { value: [{ text: async () => text }], configurable: true });
+    input.dispatchEvent(new CustomEvent('change'));
+    await flush();
+  };
+
+  it('exports everything to a file', async () => {
+    const backup = require('data/backup');
+    const save = jest.spyOn(backup, 'saveBackup').mockResolvedValue('Documents/routine-backup-x.json');
+    const el = await mount();
+    $(el, '.export').click();
+    await flush();
+    expect(save.mock.calls[0][0]).toMatch(/^routine-backup-\d{4}-\d\d-\d\d\.json$/);
+    expect(save.mock.calls[0][1]).toMatchObject({ app: 'routine', version: 1 });
+    expect($(el, '.cat-message').textContent).toBe('Saved to Documents/routine-backup-x.json.');
+    save.mockRejectedValueOnce(new Error('no'));
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    $(el, '.export').click();
+    await flush();
+    expect($(el, '[role="alert"]').textContent).toBe('Couldn’t export. Check your connection and try again.');
+  });
+
+  it('previews a file, imports it after confirming, and refuses a wrong file', async () => {
+    const el = await mount();
+    await pick(el, 'nope');
+    expect($(el, '[role="alert"]').textContent).toBe('That file isn’t a Routine export.');
+    const file = JSON.stringify({ app: 'routine', version: 1, data: {
+      goals: [{ id: 'g1', updatedAt: 1, deleted: false, horizon: 'year', text: 'Run' }],
+      settings: [{ id: 's', updatedAt: 1, deleted: false, streakThreshold: 60 }]
+    } });
+    await pick(el, file);
+    expect($(el, '.import-preview').textContent).toBe('This file has 0 timetable versions, 0 tasks, 1 goals, 0 done or skipped marks and 2 records in all. Importing adds them to this account and replaces any with the same id.');
+    $(el, '.import-cancel').click();
+    await flush();
+    expect(await store.listGoals('year')).toEqual([]);
+    await pick(el, file);
+    $(el, '.import-go').click();
+    await flush();
+    expect((await store.listGoals('year'))[0].text).toBe('Run');
+    expect((await store.getSettings()).streakThreshold).toBe(60);
+    expect($(el, '.cat-message').textContent).toBe('Imported 2 records.');
+  });
+});
