@@ -3,11 +3,15 @@ import Shell from 'app/shell';
 import { getStore } from 'data/store';
 import { applyChange } from 'data/model';
 import { watchUser } from 'data/auth';
-import { onReminderTap, syncReminders } from 'data/reminders';
+import { checkLaptopReminders, onReminderTap, syncReminders } from 'data/reminders';
 
 jest.mock('data/auth', () => ({ watchUser: jest.fn(), signOut: jest.fn(), signIn: jest.fn(), canSignIn: () => true }));
 jest.mock('data/reminders', () => ({
   syncReminders: jest.fn(() => Promise.resolve(0)),
+  checkLaptopReminders: jest.fn(() => Promise.resolve(0)),
+  laptopPermission: jest.fn(() => 'unsupported'),
+  allowLaptopReminders: jest.fn(),
+  remindersSupported: jest.fn(() => false),
   onReminderTap: jest.fn(() => () => {}),
   reminderState: jest.fn(() => Promise.resolve('unsupported')),
   enableReminders: jest.fn(),
@@ -153,5 +157,18 @@ describe('app-shell: reminders', () => {
     $(el, 'app-day-list').dispatchEvent(new CustomEvent('close'));
     await flush();
     expect($(el, 'h1').textContent).toBe('History');
+  });
+});
+
+describe('laptop reminders (RT-31)', () => {
+  it('checks every half minute while signed in', async () => {
+    await mount();
+    checkLaptopReminders.mockClear();
+    jest.advanceTimersByTime(29000);
+    expect(checkLaptopReminders).not.toHaveBeenCalled();
+    jest.advanceTimersByTime(1000); // 9:00:30
+    expect(checkLaptopReminders).toHaveBeenCalledTimes(1);
+    jest.advanceTimersByTime(30000);
+    expect(checkLaptopReminders).toHaveBeenCalledTimes(2);
   });
 });

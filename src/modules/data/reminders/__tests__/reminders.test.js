@@ -294,3 +294,70 @@ describe('planReminders with a later day start (RT-75)', () => {
     expect(planReminders([version('v', '2026-12-01', [late])], now, { days: 1 })).toEqual([]);
   });
 });
+
+describe('which devices remind (RT-32) and laptop reminders (RT-31)', () => {
+  const { remindsOn, checkLaptopReminders, laptopPermission, allowLaptopReminders } = require('data/reminders');
+  let store;
+  let shown;
+  beforeEach(async () => {
+    jest.clearAllMocks();
+    localStorage.clear();
+    store = createLocalStore('laptop');
+    await store.saveSchedule(version('v', '2026-12-01', [gym]));
+    shown = [];
+    global.Notification = Object.assign(jest.fn((title, o) => shown.push([title, o.body])), { permission: 'granted', requestPermission: jest.fn(async () => 'granted') });
+    Capacitor.isNativePlatform.mockReturnValue(false);
+  });
+  afterEach(() => { delete global.Notification; });
+
+  it('reminds on the devices chosen', () => {
+    expect([remindsOn(null, true), remindsOn(null, false)]).toEqual([true, true]);
+    expect([remindsOn({ remindOn: 'phone' }, true), remindsOn({ remindOn: 'phone' }, false)]).toEqual([true, false]);
+    expect([remindsOn({ remindOn: 'laptop' }, true), remindsOn({ remindOn: 'laptop' }, false)]).toEqual([false, true]);
+  });
+
+  it('the phone plans nothing, and takes back what it had, when only the laptop reminds', async () => {
+    Capacitor.isNativePlatform.mockReturnValue(true);
+    LocalNotifications.checkPermissions.mockResolvedValue({ display: 'granted' });
+    LocalNotifications.getPending.mockResolvedValue({ notifications: [{ id: 1 }] });
+    await store.saveSettings({ id: 's', updatedAt: 1, deleted: false, remindOn: 'laptop' });
+    expect(await syncReminders(store, now)).toBe(0);
+    expect(LocalNotifications.cancel).toHaveBeenCalledWith({ notifications: [{ id: 1 }] });
+    expect(LocalNotifications.schedule).not.toHaveBeenCalled();
+  });
+
+  it('shows a reminder that fell due on the laptop, once', async () => {
+    const t = new Date(2026, 11, 14, 8, 25, 30); // Gym in 5 minutes was due at 8:25
+    expect(await checkLaptopReminders(store, t)).toBe(1);
+    expect(shown).toEqual([['Gym in 5 minutes', '8:30 AM–10:30 AM · Gym']]);
+    expect(await checkLaptopReminders(store, new Date(2026, 11, 14, 8, 26))).toBe(0); // not twice
+    expect(await checkLaptopReminders(store, new Date(2026, 11, 14, 8, 30, 10))).toBe(1);
+    expect(shown[1][0]).toBe('Gym starts now');
+  });
+
+  it('shows nothing without permission, on the phone, or when only the phone reminds', async () => {
+    const t = new Date(2026, 11, 14, 8, 25, 30);
+    Notification.permission = 'denied';
+    expect(await checkLaptopReminders(store, t)).toBe(0);
+    Notification.permission = 'granted';
+    Capacitor.isNativePlatform.mockReturnValue(true);
+    expect(await checkLaptopReminders(store, t)).toBe(0);
+    Capacitor.isNativePlatform.mockReturnValue(false);
+    await store.saveSettings({ id: 's', updatedAt: 1, deleted: false, remindOn: 'phone' });
+    expect(await checkLaptopReminders(store, t)).toBe(0);
+    expect(shown).toEqual([]);
+  });
+
+  it('shows through the service worker when there is one, and asks the browser for permission', async () => {
+    const showNotification = jest.fn();
+    Object.defineProperty(navigator, 'serviceWorker', { value: { getRegistration: async () => ({ showNotification }) }, configurable: true });
+    await checkLaptopReminders(store, new Date(2026, 11, 14, 8, 25, 30));
+    expect(showNotification).toHaveBeenCalledWith('Gym in 5 minutes', expect.objectContaining({ icon: '/icon-192.png' }));
+    delete navigator.serviceWorker;
+    expect(laptopPermission()).toBe('granted');
+    expect(await allowLaptopReminders()).toBe('granted');
+    delete global.Notification;
+    expect(laptopPermission()).toBe('unsupported');
+    expect(await allowLaptopReminders()).toBe('unsupported');
+  });
+});

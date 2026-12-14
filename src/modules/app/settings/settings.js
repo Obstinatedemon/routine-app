@@ -7,6 +7,7 @@ import {
 import { MAX_CLOCKS, cityOf, clockInfo, homeZone, searchCities } from 'data/clocks';
 import { DEFAULT_STREAK_THRESHOLD, STREAK_THRESHOLDS } from 'data/streaks';
 import { deleteAccount } from 'data/auth';
+import { allowLaptopReminders, laptopPermission, remindersSupported } from 'data/reminders';
 import { backupName, exportData, importData, readBackup, saveBackup } from 'data/backup';
 
 /**
@@ -150,7 +151,7 @@ export default class Settings extends LightningElement {
   get settingWords() {
     return {
       profile: 'profile name email phone mobile number birth birthday age gender city time zone weight height photo picture',
-      reminders: 'reminders quiet hours notifications alarm silent do not disturb',
+      reminders: 'reminders quiet hours notifications alarm silent do not disturb phone laptop device remind',
       streaks: 'streaks day complete threshold percent goal',
       cat: `categories category colour color description ${this.categories.filter((c) => !c.deleted).map((c) => c.label).join(' ')}`,
       time: 'time extra clocks city time zone world clock',
@@ -195,6 +196,41 @@ export default class Settings extends LightningElement {
   handleSection(event) {
     const id = event.currentTarget.dataset.id;
     this.openSections = { ...this.openSections, [id]: !this.openSections[id] };
+  }
+
+  // ---- Which devices remind (RT-32), laptop permission (RT-31) ----
+
+  /** The browser's answer, read again after asking. */
+  laptopState = laptopPermission();
+
+  get remindOnOptions() {
+    const current = (this.settings && this.settings.remindOn) || 'both';
+    return [['both', 'Phone and laptop'], ['phone', 'Phone only'], ['laptop', 'Laptop only']]
+      .map(([value, label]) => ({ value, label, selected: value === current }));
+  }
+
+  handleRemindOn(event) {
+    this.save({ remindOn: event.target.value });
+  }
+
+  /** Only in a browser, and only when this laptop reminds. */
+  get showLaptopPermission() {
+    return !remindersSupported() && ((this.settings && this.settings.remindOn) || 'both') !== 'phone';
+  }
+
+  get canAskLaptop() {
+    return this.laptopState === 'default';
+  }
+
+  get laptopText() {
+    if (this.laptopState === 'granted') return 'This laptop shows reminders while Routine is open, or installed and running.';
+    if (this.laptopState === 'denied') return 'Notifications are blocked for Routine in this browser. Allow them in the browser’s site settings.';
+    if (this.laptopState === 'unsupported') return 'This browser can’t show notifications.';
+    return 'Allow notifications to get block reminders on this laptop.';
+  }
+
+  async handleAllowLaptop() {
+    this.laptopState = await allowLaptopReminders();
   }
 
   // ---- Export and import (RT-27) ----

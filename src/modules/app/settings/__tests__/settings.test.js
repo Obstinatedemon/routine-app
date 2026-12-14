@@ -359,6 +359,8 @@ describe('app-settings: search (RT-96)', () => {
     await search(el, 'delete');
     expect(heads(el)).toEqual(['Account']);
     await search(el, 'phone');
+    expect(heads(el)).toEqual(['Reminders']); // phone or laptop reminders (RT-32)
+    await search(el, 'weight');
     expect(heads(el)).toEqual([]);
     expect($(el, '.profile-card')).not.toBeNull();
     await search(el, '');
@@ -417,5 +419,37 @@ describe('app-settings: export and import (RT-27)', () => {
     expect((await store.listGoals('year'))[0].text).toBe('Run');
     expect((await store.getSettings()).streakThreshold).toBe(60);
     expect($(el, '.cat-message').textContent).toBe('Imported 2 records.');
+  });
+});
+
+describe('app-settings: which devices remind (RT-32, RT-31)', () => {
+  afterEach(() => { delete global.Notification; });
+
+  it('saves phone, laptop or both, and asks this laptop for permission', async () => {
+    global.Notification = { permission: 'default', requestPermission: jest.fn(async () => 'granted') };
+    const el = await mount();
+    const select = $(el, 'select[name="remindOn"]');
+    expect([...select.options].map((o) => o.textContent)).toEqual(['Phone and laptop', 'Phone only', 'Laptop only']);
+    expect($(el, '.laptop-state').textContent).toBe('Allow notifications to get block reminders on this laptop.');
+    $(el, '.allow-laptop').click();
+    await flush();
+    expect(Notification.requestPermission).toHaveBeenCalled();
+    expect($(el, '.laptop-state').textContent).toBe('This laptop shows reminders while Routine is open, or installed and running.');
+    expect($(el, '.allow-laptop')).toBeNull();
+    select.value = 'phone';
+    select.dispatchEvent(new CustomEvent('change'));
+    await flush();
+    expect((await store.getSettings()).remindOn).toBe('phone');
+    expect($(el, '.laptop-state')).toBeNull(); // the laptop doesn't remind
+  });
+
+  it('explains a blocked or missing permission', async () => {
+    global.Notification = { permission: 'denied' };
+    let el = await mount();
+    expect($(el, '.laptop-state').textContent).toBe('Notifications are blocked for Routine in this browser. Allow them in the browser’s site settings.');
+    document.body.replaceChildren();
+    delete global.Notification;
+    el = await mount();
+    expect($(el, '.laptop-state').textContent).toBe('This browser can’t show notifications.');
   });
 });

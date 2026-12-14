@@ -20,6 +20,18 @@
         </button>
       </h2>
       <template lwc:if={sec.reminders.open}>
+        <label class="field">
+          <span>Remind me on</span>
+          <select name="remindOn" onchange={handleRemindOn}>
+            <template for:each={remindOnOptions} for:item="o">
+              <option key={o.value} value={o.value} selected={o.selected}>{o.label}</option>
+            </template>
+          </select>
+        </label>
+        <template lwc:if={showLaptopPermission}>
+          <p class="hint laptop-state">{laptopText}</p>
+          <button lwc:if={canAskLaptop} type="button" class="later allow-laptop" onclick={handleAllowLaptop}>Allow notifications on this laptop</button>
+        </template>
         <button type="button" class="switch-row" role="switch" aria-checked={quietChecked} onclick={handleQuiet}>
           <span class="switch-text">
             <span>Quiet hours</span>
