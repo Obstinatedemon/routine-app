@@ -294,3 +294,98 @@ describe('before and after lists', () => {
     expect($(el, '.after-hint')).toBeNull();
   });
 });
+
+describe('remarks', () => {
+  const asking = { ...schedule, blocks: schedule.blocks.map((b) => (b.key === 'gym' ? { ...b, askRemark: true } : b)) };
+  async function at(sched, date = new Date(2026, 11, 14, 9, 30)) {
+    const el = mount(date);
+    el.schedule = sched;
+    await flush();
+    return el;
+  }
+  const panel = (el) => $(el, '.remark');
+  const logs = () => getStore().listBlockLogs('2026-12-14', '2026-12-14');
+  async function markDone(el) {
+    $(el, '.primary').click();
+    await flush();
+  }
+
+  it('asks for a remark after Mark done, with the field focused, and the block already done', async () => {
+    const el = await at(asking);
+    expect(panel(el)).toBeNull();
+    await markDone(el);
+    expect(panel(el).querySelector('strong').textContent).toBe('Any remarks?');
+    expect(el.shadowRoot.activeElement).toBe($(el, 'textarea[name="remark"]'));
+    expect($(el, '.saved')).toBeNull();
+    expect((await logs())[0].status).toBe('done');
+  });
+
+  it('keeps the block done after Not now, with no remark', async () => {
+    const el = await at(asking);
+    await markDone(el);
+    [...el.shadowRoot.querySelectorAll('.remark button')].find((b) => b.textContent === 'Not now').click();
+    await flush();
+    expect(panel(el)).toBeNull();
+    expect(text(el, '.status')).toBe('Done ✓');
+    const [log] = await logs();
+    expect(log.status).toBe('done');
+    expect(log).not.toHaveProperty('remark');
+  });
+
+  it('saves the remark and shows it on the status line', async () => {
+    const el = await at(asking);
+    await markDone(el);
+    $(el, 'textarea[name="remark"]').value = '  Felt strong, add 1 set ';
+    [...el.shadowRoot.querySelectorAll('.remark button')].find((b) => b.textContent === 'Save remark').click();
+    await flush();
+    expect(panel(el)).toBeNull();
+    expect(text(el, '.status')).toBe('Done ✓ · Remark: Felt strong, add 1 set');
+    expect((await logs())[0]).toMatchObject({ status: 'done', remark: 'Felt strong, add 1 set' });
+  });
+
+  it('just closes the panel when the remark is empty', async () => {
+    const el = await at(asking);
+    await markDone(el);
+    const spy = jest.spyOn(getStore(), 'setBlockStatus');
+    $(el, '.remark .primary').click();
+    await flush();
+    expect(panel(el)).toBeNull();
+    expect(spy).not.toHaveBeenCalled();
+    expect(text(el, '.status')).toBe('Done ✓');
+  });
+
+  it('drops the remark on Undo, and asks again on the next Mark done', async () => {
+    await getStore().setBlockStatus('2026-12-14', 'gym', 'done', 'Felt strong');
+    const el = await at(asking);
+    expect(text(el, '.status')).toBe('Done ✓ · Remark: Felt strong');
+    $(el, '.undo').click();
+    await flush();
+    expect(await logs()).toEqual([]);
+    await markDone(el);
+    expect(panel(el)).not.toBeNull();
+  });
+
+  it('does not ask when the switch is off, or when the block is skipped', async () => {
+    const off = await at(schedule);
+    await markDone(off);
+    expect(panel(off)).toBeNull();
+    expect(text(off, '.status')).toBe('Done ✓');
+    document.body.replaceChildren();
+    localStorage.clear();
+    const skipped = await at(asking);
+    $(skipped, '.secondary').click();
+    await flush();
+    expect(panel(skipped)).toBeNull();
+  });
+
+  it('shows an error when the remark can’t be saved', async () => {
+    const el = await at(asking);
+    await markDone(el);
+    jest.spyOn(getStore(), 'setBlockStatus').mockRejectedValue(new Error('offline'));
+    $(el, 'textarea[name="remark"]').value = 'Felt strong';
+    $(el, '.remark .primary').click();
+    await flush();
+    expect(text(el, '.error')).toBe('Couldn’t save that. Try again.');
+    expect(text(el, '.status')).toBe('Done ✓');
+  });
+});

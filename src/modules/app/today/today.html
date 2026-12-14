@@ -35,6 +35,19 @@
             <button type="button" class="primary" onclick={handleDone}>Mark done</button>
           </div>
         </template>
+        <template lwc:elseif={current.askingRemark}>
+          <div class="remark" role="group" aria-label="Any remarks?">
+            <strong>Any remarks?</strong>
+            <label class="remark-field">
+              <span>How it went, what to change next time</span>
+              <textarea name="remark" rows="2"></textarea>
+            </label>
+            <div class="actions">
+              <button type="button" class="secondary" onclick={handleRemarkSkip}>Not now</button>
+              <button type="button" class="primary" onclick={handleRemarkSave}>Save remark</button>
+            </div>
+          </div>
+        </template>
         <template lwc:else>
           <div class="saved">
             <span class="status">{current.statusLine}</span>

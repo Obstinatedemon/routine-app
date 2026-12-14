@@ -74,6 +74,15 @@ export default class BlockForm extends LightningElement {
     });
   }
 
+  get askRemarkChecked() {
+    return String(!!this.draft.askRemark);
+  }
+
+  handleAskRemark() {
+    this.draft = { ...this.draft, askRemark: !this.draft.askRemark };
+    this.confirmDelete = false;
+  }
+
   get optionalChecked() {
     return String(!!this.draft.optional);
   }
@@ -138,6 +147,7 @@ export default class BlockForm extends LightningElement {
     if (!block.end) block.end = null;
     if (!block.detail || !block.detail.trim()) delete block.detail;
     for (const k of ['objectives', 'before', 'after']) if (!block[k].length) delete block[k];
+    if (!block.askRemark) delete block.askRemark;
     this.dispatchEvent(new CustomEvent('save', { detail: block }));
   }
 

@@ -17,6 +17,7 @@ export default class DayList extends LightningElement {
   /** Today's marks: block key -> 'done' | 'skipped'. */
   statusByKey = {};
   checksByKey = {};
+  remarkByKey = {};
   loadedFor = '';
   /** 'all' or a category key. */
   filter = 'all';
@@ -52,6 +53,7 @@ export default class DayList extends LightningElement {
     const [logs, checks] = await Promise.all([getStore().listBlockLogs(date, date), getStore().listBlockChecks(date)]);
     if (date !== this.loadedFor) return;
     this.statusByKey = Object.fromEntries(logs.map((l) => [l.blockKey, l.status]));
+    this.remarkByKey = Object.fromEntries(logs.filter((l) => l.remark).map((l) => [l.blockKey, l.remark]));
     this.checksByKey = Object.fromEntries(checks.map((c) => [c.blockKey, c.checked]));
   }
 
@@ -85,6 +87,7 @@ export default class DayList extends LightningElement {
           meta: [b.range, length > 0 ? fmtMinutes(length) : '', label, b.optional ? 'optional' : '',
             objectiveSummary(b.objectives, this.checksByKey[b.key] || [])]
             .filter(Boolean).join(' · '),
+          remark: this.remarkByKey[b.key] ? `Remark: ${this.remarkByKey[b.key]}` : '',
           chip,
           cls,
           style: `--tint: ${tint}; --dot: ${color}`,

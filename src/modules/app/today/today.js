@@ -27,6 +27,11 @@ export default class Today extends LightningElement {
   _now = new Date();
   /** Today's marks: block key -> 'done' | 'skipped'. */
   statusByKey = {};
+  /** Today's remarks: block key -> text. */
+  remarkByKey = {};
+  /** Key of the block whose "Any remarks?" panel is open, or ''. */
+  remarkOpenFor = '';
+  focusRemark = false;
   /** Today's ticked objectives: block key -> ids. */
   checksByKey = {};
   /** dateKey() the marks were loaded for; a new day reloads them. */
@@ -66,6 +71,7 @@ export default class Today extends LightningElement {
     const [logs, checks] = await Promise.all([getStore().listBlockLogs(date, date), getStore().listBlockChecks(date)]);
     if (date !== this.loadedFor) return; // the day changed while loading
     this.statusByKey = Object.fromEntries(logs.map((l) => [l.blockKey, l.status]));
+    this.remarkByKey = Object.fromEntries(logs.filter((l) => l.remark).map((l) => [l.blockKey, l.remark]));
     this.checksByKey = Object.fromEntries(checks.map((c) => [c.blockKey, c.checked]));
   }
 
@@ -83,6 +89,12 @@ export default class Today extends LightningElement {
     if (status) next[b.key] = status;
     else delete next[b.key];
     this.statusByKey = next;
+    // Undo and Skip drop the remark with the done mark; Mark done asks again.
+    const remarks = { ...this.remarkByKey };
+    delete remarks[b.key];
+    this.remarkByKey = remarks;
+    this.remarkOpenFor = status === 'done' && b.askRemark ? b.key : '';
+    this.focusRemark = !!this.remarkOpenFor;
     this.error = '';
     this.announcement = `${b.title} ${spoken}`;
     try {
@@ -109,6 +121,38 @@ export default class Today extends LightningElement {
       this.error = 'Couldn’t save that. Try again.';
       this.announcement = this.error;
       await this.loadMarks();
+    }
+  }
+
+  /** Save the remark on today's done mark. The block is already done, so an empty remark just closes the panel. */
+  async handleRemarkSave() {
+    const b = this.currentBlock;
+    const field = this.template.querySelector('textarea[name="remark"]');
+    const text = field ? field.value.trim() : '';
+    this.remarkOpenFor = '';
+    if (!b || !text) return;
+    this.remarkByKey = { ...this.remarkByKey, [b.key]: text };
+    this.error = '';
+    this.announcement = 'Remark saved';
+    try {
+      await getStore().setBlockStatus(dateKey(this._now), b.key, 'done', text);
+    } catch (e) {
+      this.error = 'Couldn’t save that. Try again.';
+      this.announcement = this.error;
+      await this.loadMarks();
+    }
+  }
+
+  handleRemarkSkip() {
+    this.remarkOpenFor = '';
+  }
+
+  renderedCallback() {
+    if (!this.focusRemark) return;
+    const field = this.template.querySelector('textarea[name="remark"]');
+    if (field) {
+      field.focus();
+      this.focusRemark = false;
     }
   }
 
@@ -164,7 +208,8 @@ export default class Today extends LightningElement {
       return {
         isBlock: true,
         isPending: !status,
-        statusLine: STATUS_LINE[status] || '',
+        statusLine: (STATUS_LINE[status] || '') + (status === 'done' && this.remarkByKey[b.key] ? ` · Remark: ${this.remarkByKey[b.key]}` : ''),
+        askingRemark: status === 'done' && this.remarkOpenFor === b.key,
         title: b.title,
         time: `${b.range} · ${label}${b.optional ? ' · optional' : ''}`,
         left: `${fmtMinutes(Math.ceil(state.secondsLeft / 60))} left`,

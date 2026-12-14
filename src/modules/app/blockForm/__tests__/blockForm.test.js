@@ -213,3 +213,35 @@ describe('before and after lists', () => {
     expect(saved.key).toBe('gym');
   });
 });
+
+describe('remark switch', () => {
+  const remarkSwitch = (el) => $$(el, '[role="switch"]').find((s) => s.textContent.includes('Ask me for a remark'));
+  const save = (el) => {
+    const onSave = jest.fn();
+    el.addEventListener('save', onSave);
+    $(el, 'form').dispatchEvent(new CustomEvent('submit', { cancelable: true }));
+    return onSave.mock.calls[0][0].detail;
+  };
+
+  it('is off by default, and an off switch is not saved', () => {
+    const el = mount(gym);
+    expect(remarkSwitch(el).getAttribute('aria-checked')).toBe('false');
+    expect(save(el)).not.toHaveProperty('askRemark');
+  });
+
+  it('turns on and saves with the block', async () => {
+    const el = mount(gym);
+    remarkSwitch(el).click();
+    await flush();
+    expect(remarkSwitch(el).getAttribute('aria-checked')).toBe('true');
+    expect(save(el)).toMatchObject({ key: 'gym', askRemark: true });
+  });
+
+  it('shows a block’s saved setting and turns it off', async () => {
+    const el = mount({ ...gym, askRemark: true });
+    expect(remarkSwitch(el).getAttribute('aria-checked')).toBe('true');
+    remarkSwitch(el).click();
+    await flush();
+    expect(save(el)).not.toHaveProperty('askRemark');
+  });
+});

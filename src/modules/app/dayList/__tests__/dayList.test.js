@@ -113,3 +113,12 @@ describe('objective progress', () => {
     expect(rowFor(el, 'Lunch').querySelector('.meta').textContent).not.toContain('objectives');
   });
 });
+
+describe('remarks', () => {
+  it('shows a block’s remark for the day', async () => {
+    await getStore().setBlockStatus('2026-12-14', 'gym', 'done', 'Felt strong');
+    const el = await mount();
+    expect(rowFor(el, 'Gym').querySelector('.remark').textContent).toBe('Remark: Felt strong');
+    expect(rowFor(el, 'Lunch').querySelector('.remark')).toBeNull();
+  });
+});

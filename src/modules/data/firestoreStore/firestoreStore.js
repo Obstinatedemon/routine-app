@@ -53,10 +53,10 @@ export function createFirestoreStore(db, uid, { onError = defaultOnError } = {})
     async saveSchedule(v) {
       upsert('scheduleVersions', v);
     },
-    async setBlockStatus(date, blockKey, status) {
+    async setBlockStatus(date, blockKey, status, remark) {
       const id = blockLogId(date, blockKey);
       if (status === null) return this.remove('blockLogs', id);
-      upsert('blockLogs', { id, deleted: false, date, blockKey, status, at: Date.now() });
+      upsert('blockLogs', { id, deleted: false, date, blockKey, status, at: Date.now(), ...(remark ? { remark } : {}) });
     },
     async listBlockLogs(from, to) {
       const q = query(col('blockLogs'), where('date', '>=', from), where('date', '<=', to));
