@@ -317,7 +317,7 @@ describe('block objectives', () => {
   });
 
   it('summarises objectives only, and nothing for a block without any', () => {
-    expect(objectiveSummary(objectives, ['o1', 's1'])).toBe('1 of 2 objectives');
+    expect(objectiveSummary(objectives, ['o1', 's1'])).toBe('1 of 2 tasks');
     expect(objectiveSummary([], [])).toBe('');
     expect(objectiveSummary(undefined, [])).toBe('');
   });

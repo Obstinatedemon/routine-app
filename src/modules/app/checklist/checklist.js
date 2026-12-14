@@ -15,13 +15,13 @@ export default class Checklist extends LightningElement {
   /** Ticked ids, in tick mode. */
   @api checked = [];
   @api editable = false;
-  @api heading = 'Objectives';
+  @api heading = 'Tasks';
   /** In tick mode, objectives past this many fold behind "Show all". 0 = never. */
   @api maxVisible = 0;
   /** A plain list: no sub-steps (before and after lists). */
   @api flat = false;
-  @api addLabel = 'Add an objective';
-  @api emptyText = 'No objectives yet.';
+  @api addLabel = 'Add a task';
+  @api emptyText = 'No tasks yet.';
 
   expanded = {};
   showAll = false;

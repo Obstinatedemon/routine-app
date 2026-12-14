@@ -670,7 +670,7 @@ export function objectiveSummary(objectives, checked) {
   const list = objectives || [];
   if (!list.length) return '';
   const set = new Set(checked);
-  return `${list.filter((o) => set.has(o.id)).length} of ${list.length} objectives`;
+  return `${list.filter((o) => set.has(o.id)).length} of ${list.length} tasks`;
 }
 
 // ---------------------------------------------------------------------------

@@ -110,8 +110,8 @@ describe('objective progress', () => {
     el.now = monday930;
     document.body.appendChild(el);
     await flush();
-    expect(rowFor(el, 'Gym').querySelector('.meta').textContent).toContain('· 1 of 2 objectives');
-    expect(rowFor(el, 'Lunch').querySelector('.meta').textContent).not.toContain('objectives');
+    expect(rowFor(el, 'Gym').querySelector('.meta').textContent).toContain('· 1 of 2 tasks');
+    expect(rowFor(el, 'Lunch').querySelector('.meta').textContent).not.toContain('tasks');
   });
 });
 

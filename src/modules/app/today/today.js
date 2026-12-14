@@ -1,10 +1,13 @@
 import { LightningElement, api } from 'lwc';
 import { getStore } from 'data/store';
 import {
-  blocksForDate, blockNotes, categoryInfo, currentAndNext, dateKey, dayOf, todayKey, fmtClock, fmtMinutes, plansByDate, taskWhen, todaysTasks, upcomingBlocks
+  blocksForDate, blockNotes, categoryInfo, currentAndNext, dateKey, dayOf, todayKey, fmtClock, fmtMinutes, newTask, plansByDate, taskWhen, todaysTasks, upcomingBlocks
 } from 'data/model';
 import { inARowText, loadOwnStreaks } from 'data/streaks';
 import { clockInfo } from 'data/clocks';
+
+/** Checklist ids of today-only tasks start with this, so ticks know where to go. */
+const TODAY_TASK = 'task:';
 
 const STATUS_LINE = { done: 'Done ✓', skipped: 'Skipped' };
 
@@ -101,23 +104,29 @@ export default class Today extends LightningElement {
     return this.clockZones.length > 0;
   }
 
+  /** Tasks added to a block for today only (RT-78). */
+  blockItems = [];
+
   async loadTasks() {
     const date = todayKey(this._now);
     try {
       const [dated, day] = await Promise.all([getStore().listDatedItems(date, date), getStore().listItems('day', date)]);
       this.tasks = todaysTasks([...dated, ...day]);
+      this.blockItems = this.tasks.filter((t) => t.scope === 'block');
     } catch (e) {
       console.error('Tasks', e);
     }
   }
 
   get hasTasks() {
-    return this.tasks.length > 0;
+    return this.taskRows.length > 0;
   }
 
   /** All-day first, then by time; before-steps until done, after-steps once done. */
   get taskRows() {
-    return this.tasks.map((t) => ({
+    // The running block's own tasks are in its checklist on the Now card.
+    const running = this.currentBlock ? this.currentBlock.key : '';
+    return this.tasks.filter((t) => !(t.scope === 'block' && t.blockKey === running)).map((t) => ({
       id: t.id,
       text: t.text,
       done: t.done,
@@ -230,11 +239,15 @@ export default class Today extends LightningElement {
     }
   }
 
-  /** Tick or untick an objective of the block running now; saved for today only. */
+  /** Tick or untick a task of the block running now; saved for today only. */
   async handleCheck(event) {
     const b = this.currentBlock;
     if (!b) return;
     const id = event.detail.id;
+    if (id.startsWith(TODAY_TASK)) {
+      await this.toggleBlockItem(id.slice(TODAY_TASK.length));
+      return;
+    }
     const was = this.checksByKey[b.key] || [];
     const checked = was.includes(id) ? was.filter((x) => x !== id) : [...was, id];
     this.checksByKey = { ...this.checksByKey, [b.key]: checked };
@@ -245,6 +258,43 @@ export default class Today extends LightningElement {
       this.error = 'Couldn’t save that. Try again.';
       this.announcement = this.error;
       await this.loadMarks();
+    }
+  }
+
+  /** A today-only task of the running block, ticked or unticked. @param {string} itemId */
+  async toggleBlockItem(itemId) {
+    const item = this.blockItems.find((i) => i.id === itemId);
+    if (!item) return;
+    const changed = { ...item, done: !item.done, updatedAt: Date.now() };
+    this.blockItems = this.blockItems.map((i) => (i.id === itemId ? changed : i));
+    this.error = '';
+    try {
+      await getStore().saveItem(changed);
+    } catch (e) {
+      this.error = 'Couldn’t save that. Try again.';
+      this.announcement = this.error;
+      await this.loadTasks();
+    }
+  }
+
+  /** Adds a task to the running block for today only; the timetable stays as it is (RT-78). */
+  async handleBlockTaskAdd(event) {
+    event.preventDefault();
+    const b = this.currentBlock;
+    const input = event.currentTarget.querySelector('input');
+    const text = input.value.trim();
+    if (!b || !text) return;
+    const item = newTask({ scope: 'block', d: dayOf(this._now), text, category: b.category, blockKey: b.key });
+    this.blockItems = [...this.blockItems, item];
+    input.value = '';
+    this.announcement = `Added ${text} to ${b.title} for today`;
+    this.error = '';
+    try {
+      await getStore().saveItem(item);
+    } catch (e) {
+      this.error = 'Couldn’t save that. Try again.';
+      this.announcement = this.error;
+      await this.loadTasks();
     }
   }
 
@@ -328,6 +378,7 @@ export default class Today extends LightningElement {
       const { label, color } = categoryInfo(b.category);
       const pct = Math.round(state.progress * 100);
       const notes = blockNotes(this.schedule, this.now, b);
+      const mine = this.blockItems.filter((i) => i.blockKey === b.key);
       const status = this.statusByKey[b.key];
       return {
         isBlock: true,
@@ -341,14 +392,16 @@ export default class Today extends LightningElement {
         fillStyle: `width: ${Math.max(3, pct)}%`,
         dotStyle: `background: ${color}`,
         notes: notes.join(' · '),
-        objectives: b.objectives || [],
+        // One checklist (RT-78): tasks set in the timetable, then those added for today only.
+        objectives: [...(b.objectives || []), ...mine.map((i) => ({ id: TODAY_TASK + i.id, text: i.text }))],
+        addLabel: `Add a task to ${b.title} for today only`,
         after: b.after || [],
         afterLine: listLine(b.after),
         // The after list is a hint until the block is done, then a checklist.
         showAfterHint: !status && !!listLine(b.after),
         showAfter: status === 'done' && !!listLine(b.after),
-        hasObjectives: !!(b.objectives && b.objectives.length),
-        checked: this.checksByKey[b.key] || []
+        hasObjectives: !!((b.objectives && b.objectives.length) || mine.length),
+        checked: [...(this.checksByKey[b.key] || []), ...mine.filter((i) => i.done).map((i) => TODAY_TASK + i.id)]
       };
     }
     const next = this.upcomingList[0];

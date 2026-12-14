@@ -26,7 +26,7 @@ afterEach(() => document.body.replaceChildren());
 describe('app-checklist: ticking', () => {
   it('shows progress and ticked objectives, with sub-step counts', () => {
     const el = mount({ items, checked: ['o1', 's1'] });
-    expect($(el, '.title').textContent).toBe('Objectives · 1 of 5 done');
+    expect($(el, '.title').textContent).toBe('Tasks · 1 of 5 done');
     expect($$(el, '.row input')[0].checked).toBe(true);
     expect($$(el, '.row')[0].className).toContain('done');
     expect(texts(el, '.meta')).toEqual(['1/2 sub-steps']);
@@ -104,7 +104,7 @@ describe('app-checklist: editing', () => {
   it('has no checkboxes and says when the list is empty', () => {
     const el = mount({ items: [], editable: true });
     expect($$(el, 'input[type="checkbox"]')).toHaveLength(0);
-    expect($(el, '.empty').textContent).toBe('No objectives yet.');
+    expect($(el, '.empty').textContent).toBe('No tasks yet.');
     // The editor gives each list its own heading, so the checklist shows none.
     expect($(el, '.title')).toBeNull();
   });
