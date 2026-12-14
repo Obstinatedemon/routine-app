@@ -2,8 +2,15 @@ import { createElement } from 'lwc';
 import Settings from 'app/settings';
 import { createLocalStore, setStore } from 'data/store';
 import { deleteAccount } from 'data/auth';
+import { allowPhoneCalendars, listPhoneCalendars, phoneCalendarAccess, phoneCalendarsSupported } from 'data/calendars';
 
 jest.mock('data/auth', () => ({ deleteAccount: jest.fn() }));
+jest.mock('data/calendars', () => ({
+  phoneCalendarsSupported: jest.fn(() => false),
+  phoneCalendarAccess: jest.fn(),
+  allowPhoneCalendars: jest.fn(),
+  listPhoneCalendars: jest.fn()
+}));
 
 const flush = async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); };
 const $ = (el, sel) => el.shadowRoot.querySelector(sel);
@@ -279,16 +286,16 @@ describe('app-settings: folded sections (RT-94)', () => {
   it('starts with every section folded, and opens and folds one by its title', async () => {
     const el = await mount({ folded: true });
     const heads = [...el.shadowRoot.querySelectorAll('.sec-head')];
-    expect(heads.map((b) => b.textContent.replace(/[⌄⌃]/g, '').trim())).toEqual(['Reminders', 'Streaks', 'Categories', 'Time', 'Account']);
+    expect(heads.map((b) => b.textContent.replace(/[⌄⌃]/g, '').trim())).toEqual(['Reminders', 'Calendars', 'Streaks', 'Categories', 'Time', 'Account']);
     expect(heads.every((b) => b.getAttribute('aria-expanded') === 'false')).toBe(true);
     expect($(el, '.cats')).toBeNull();
     expect($(el, '.profile-card')).not.toBeNull(); // the profile card is not a section
-    heads[2].click();
+    heads[3].click();
     await flush();
-    expect(heads[2].getAttribute('aria-expanded')).toBe('true');
+    expect(heads[3].getAttribute('aria-expanded')).toBe('true');
     expect($(el, '.cats')).not.toBeNull();
     expect($(el, '.switch-row')).toBeNull(); // the others stay folded
-    heads[2].click();
+    heads[3].click();
     await flush();
     expect($(el, '.cats')).toBeNull();
   });
@@ -364,7 +371,7 @@ describe('app-settings: search (RT-96)', () => {
     expect(heads(el)).toEqual([]);
     expect($(el, '.profile-card')).not.toBeNull();
     await search(el, '');
-    expect(heads(el)).toEqual(['Reminders', 'Streaks', 'Categories', 'Time', 'Account']);
+    expect(heads(el)).toEqual(['Reminders', 'Calendars', 'Streaks', 'Categories', 'Time', 'Account']);
     expect($(el, '.switch-row')).toBeNull(); // folded again
   });
 
@@ -451,5 +458,56 @@ describe('app-settings: which devices remind (RT-32, RT-31)', () => {
     delete global.Notification;
     el = await mount();
     expect($(el, '.laptop-state').textContent).toBe('This browser can’t show notifications.');
+  });
+});
+
+describe('app-settings: phone calendars (RT-33)', () => {
+  const groups = [
+    { account: 'me@gmail.com', kind: 'Google', calendars: [{ id: '1', name: 'Personal', color: '#112233' }, { id: '2', name: 'Holidays', color: '#445566' }] },
+    { account: 'me@work.com', kind: 'Microsoft', calendars: [{ id: '7', name: 'Calendar', color: '#778899' }] }
+  ];
+  afterEach(() => phoneCalendarsSupported.mockReturnValue(false));
+
+  it('says on the web that calendars are chosen in the phone app', async () => {
+    const el = await mount();
+    expect($(el, '.web-cal')).not.toBeNull();
+    expect($(el, '.cal-group')).toBeNull();
+  });
+
+  it('asks for access, then lists calendars by account and saves the chosen ones', async () => {
+    phoneCalendarsSupported.mockReturnValue(true);
+    phoneCalendarAccess.mockResolvedValue('prompt');
+    allowPhoneCalendars.mockResolvedValue('granted');
+    listPhoneCalendars.mockResolvedValue(groups);
+    const el = await mount();
+    expect($(el, '.cal-state').textContent).toBe('Allow calendar access to show your meetings in Routine.');
+    phoneCalendarAccess.mockResolvedValue('granted');
+    $(el, '.allow-calendars').click();
+    await flush();
+    expect($(el, '.allow-calendars')).toBeNull();
+    const legends = [...el.shadowRoot.querySelectorAll('.cal-group legend')].map((l) => l.textContent);
+    expect(legends).toEqual(['Google · me@gmail.com', 'Microsoft · me@work.com']);
+    const boxes = [...el.shadowRoot.querySelectorAll('.cal-check')];
+    expect(boxes.map((b) => b.checked)).toEqual([false, false, false]);
+    boxes[0].checked = true;
+    boxes[0].dispatchEvent(new CustomEvent('change'));
+    boxes[2].checked = true;
+    boxes[2].dispatchEvent(new CustomEvent('change'));
+    await flush();
+    expect((await store.getSettings()).phoneCalendars).toEqual(['1', '7']);
+    boxes[0].checked = false;
+    boxes[0].dispatchEvent(new CustomEvent('change'));
+    await flush();
+    expect((await store.getSettings()).phoneCalendars).toEqual(['7']);
+  });
+
+  it('explains how to turn access back on when it was refused', async () => {
+    listPhoneCalendars.mockClear();
+    phoneCalendarsSupported.mockReturnValue(true);
+    phoneCalendarAccess.mockResolvedValue('denied');
+    const el = await mount();
+    expect($(el, '.cal-state').textContent).toMatch(/Android Settings › Apps › Routine › Permissions/);
+    expect($(el, '.allow-calendars')).toBeNull();
+    expect(listPhoneCalendars).not.toHaveBeenCalled();
   });
 });

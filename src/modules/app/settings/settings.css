@@ -17,6 +17,12 @@ input[type='time'], select {
 }
 .times { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .hint { margin: 0; font-size: 13px; line-height: 1.4; color: var(--muted); }
+/* Phone calendars (RT-33) */
+.cal-group { display: grid; gap: 2px; margin: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; }
+.cal-group legend { padding: 0 4px; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.cal-row { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 15px; }
+.cal-row input { width: 20px; height: 20px; accent-color: var(--accent); }
+.cal-dot { width: 10px; height: 10px; border-radius: 5px; flex-shrink: 0; }
 .error { margin: 0; color: var(--danger); }
 
 /* Switch row, as in the block editor. */
