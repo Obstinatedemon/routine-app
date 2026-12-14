@@ -1,6 +1,6 @@
 import { LightningElement, api } from 'lwc';
 import { getStore } from 'data/store';
-import { WEEK, DEFAULT_WEEK_START, weekOrder, applyChange, blocksForDay, dateRangeLabel, fmtDayDate } from 'data/model';
+import { WEEK, DEFAULT_WEEK_START, dayOf, weekOrder, applyChange, blocksForDay, dateRangeLabel, fmtDayDate } from 'data/model';
 
 /**
  * The timetable editor: pick a weekday, see its blocks in time order, and add,
@@ -14,7 +14,7 @@ export default class Timetable extends LightningElement {
   /** dateKey() of today: edits take effect from this date. */
   @api today;
 
-  selectedDay = new Date().getDay();
+  selectedDay = dayOf(new Date()).getDay();
   /** Every version, to find a change planned after today. */
   versions = [];
   /** Showing the next planned change instead of today's timetable. */

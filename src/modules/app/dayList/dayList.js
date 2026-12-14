@@ -1,6 +1,6 @@
 import { LightningElement, api } from 'lwc';
 import { getStore } from 'data/store';
-import { blocksForDate, categoryInfo, dateKey, fmtClock, fmtMinutes, objectiveSummary, swapInPlan } from 'data/model';
+import { blocksForDate, categoryInfo, dateKey, dayOf, daySeconds, todayKey, fmtClock, fmtMinutes, objectiveSummary, swapInPlan } from 'data/model';
 import { inARowText, loadOwnStreaks } from 'data/streaks';
 
 const CHIP = { done: 'Done ✓', skipped: 'Skipped' };
@@ -62,7 +62,7 @@ export default class DayList extends LightningElement {
   }
   set now(value) {
     this._now = value;
-    if (this.connected && !this._date && dateKey(value) !== this.loadedFor) this.loadMarks();
+    if (this.connected && !this._date && todayKey(value) !== this.loadedFor) this.loadMarks();
   }
 
   connectedCallback() {
@@ -85,7 +85,7 @@ export default class DayList extends LightningElement {
 
   /** Noon on the day shown. */
   get day() {
-    if (!this._date) return this._now;
+    if (!this._date) return dayOf(this._now);
     const [y, m, d] = this._date.split('-').map(Number);
     return new Date(y, m - 1, d, 12);
   }
@@ -134,7 +134,7 @@ export default class DayList extends LightningElement {
 
   get rows() {
     // Only today has a block running now.
-    const min = this._date ? -1 : this._now.getHours() * 60 + this._now.getMinutes();
+    const min = this._date ? -1 : Math.floor(daySeconds(this._now) / 60);
     return this.blocks
       .filter((b) => this.filter === 'all' || b.category === this.filter)
       .map((b) => {

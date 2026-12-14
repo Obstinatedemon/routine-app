@@ -1,7 +1,7 @@
 import { LightningElement, api } from 'lwc';
 import { getStore } from 'data/store';
 import {
-  blocksForDate, blockNotes, categoryInfo, currentAndNext, dateKey, fmtClock, fmtMinutes, plansByDate, taskWhen, todaysTasks, upcomingBlocks
+  blocksForDate, blockNotes, categoryInfo, currentAndNext, dateKey, dayOf, todayKey, fmtClock, fmtMinutes, plansByDate, taskWhen, todaysTasks, upcomingBlocks
 } from 'data/model';
 import { inARowText, loadOwnStreaks } from 'data/streaks';
 import { clockInfo } from 'data/clocks';
@@ -59,7 +59,7 @@ export default class Today extends LightningElement {
   }
   set now(value) {
     this._now = value;
-    if (this.connected && dateKey(value) !== this.loadedFor) this.loadMarks();
+    if (this.connected && todayKey(value) !== this.loadedFor) this.loadMarks();
   }
 
   connectedCallback() {
@@ -102,7 +102,7 @@ export default class Today extends LightningElement {
   }
 
   async loadTasks() {
-    const date = dateKey(this._now);
+    const date = todayKey(this._now);
     try {
       const [dated, day] = await Promise.all([getStore().listDatedItems(date, date), getStore().listItems('day', date)]);
       this.tasks = todaysTasks([...dated, ...day]);
@@ -153,7 +153,7 @@ export default class Today extends LightningElement {
   }
 
   async loadPlans() {
-    const d = this._now;
+    const d = dayOf(this._now);
     const tomorrow = dateKey(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 12));
     try {
       this.plans = plansByDate(await getStore().listDayPlans(dateKey(d), tomorrow));
@@ -168,7 +168,7 @@ export default class Today extends LightningElement {
   }
 
   async loadMarks() {
-    const date = dateKey(this._now);
+    const date = todayKey(this._now);
     this.loadedFor = date;
     this.loadPlans();
     this.loadTasks();
@@ -208,7 +208,7 @@ export default class Today extends LightningElement {
   async mark(status, spoken) {
     const b = this.currentBlock;
     if (!b) return;
-    const date = dateKey(this._now);
+    const date = todayKey(this._now);
     const next = { ...this.statusByKey };
     if (status) next[b.key] = status;
     else delete next[b.key];
@@ -240,7 +240,7 @@ export default class Today extends LightningElement {
     this.checksByKey = { ...this.checksByKey, [b.key]: checked };
     this.error = '';
     try {
-      await getStore().setBlockChecks(dateKey(this._now), b.key, checked);
+      await getStore().setBlockChecks(todayKey(this._now), b.key, checked);
     } catch (e) {
       this.error = 'Couldn’t save that. Try again.';
       this.announcement = this.error;
@@ -259,7 +259,7 @@ export default class Today extends LightningElement {
     this.error = '';
     this.announcement = 'Remark saved';
     try {
-      await getStore().setBlockStatus(dateKey(this._now), b.key, 'done', text);
+      await getStore().setBlockStatus(todayKey(this._now), b.key, 'done', text);
     } catch (e) {
       this.error = 'Couldn’t save that. Try again.';
       this.announcement = this.error;
@@ -313,7 +313,7 @@ export default class Today extends LightningElement {
   }
 
   get blocks() {
-    return this.schedule ? blocksForDate(this.schedule, this.now, this.plans.get(dateKey(this.now))) : [];
+    return this.schedule ? blocksForDate(this.schedule, dayOf(this.now), this.plans.get(todayKey(this.now))) : [];
   }
 
   get upcomingList() {

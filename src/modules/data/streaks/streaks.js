@@ -3,7 +3,7 @@
 // days in a row were complete (a set share of the day's blocks done, 80% by
 // default). Worked out from the marks and the timetable versions, so planned
 // changes and repeat dates count; nothing extra is stored.
-import { blockLogId, blocksForDate, dateKey } from 'data/model';
+import { blockLogId, blocksForDate, dateKey, dayOf } from 'data/model';
 
 export const DEFAULT_STREAK_THRESHOLD = 80;
 /** Choices offered in Settings, in percent. */
@@ -113,7 +113,8 @@ const cache = new WeakMap();
  * @param {number} [threshold]
  * @returns {Promise<Streaks>}
  */
-export async function loadStreaks(store, now, threshold = DEFAULT_STREAK_THRESHOLD) {
+export async function loadStreaks(store, at, threshold = DEFAULT_STREAK_THRESHOLD) {
+  const now = dayOf(at); // the owner's day, which may start after midnight (RT-75)
   const today = dateKey(now);
   const [versions, todayLogs] = await Promise.all([store.listSchedules(), store.listBlockLogs(today, today)]);
   const c = await pastMarks(store, now);
@@ -198,7 +199,8 @@ export const inARowText = (n) => (n && n >= 2 ? `${n} in a row` : '');
  * @param {Date} now
  * @param {string} from  a dateKey
  */
-export async function loadMarks(store, now, from) {
+export async function loadMarks(store, at, from) {
+  const now = dayOf(at);
   const today = dateKey(now);
   const [versions, todayLogs] = await Promise.all([store.listSchedules(), store.listBlockLogs(today, today)]);
   const c = await pastMarks(store, now);
@@ -224,7 +226,8 @@ export const HISTORY_WEEKS = 5;
  * @param {number} [weekStart]  0 = Sunday ... 6 = Saturday
  * @returns {Promise<DayScore[]>}
  */
-export async function loadDayScores(store, now, threshold = DEFAULT_STREAK_THRESHOLD, weekStart = 1) {
+export async function loadDayScores(store, at, threshold = DEFAULT_STREAK_THRESHOLD, weekStart = 1) {
+  const now = dayOf(at);
   const today = dateKey(now);
   // Rows run from the owner's first day of the week (RT-57).
   const sinceStart = (now.getDay() - weekStart + 7) % 7;

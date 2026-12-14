@@ -210,3 +210,20 @@ describe('loadDayScores with another week start (RT-57)', () => {
     expect(days[34].date).toBe('2026-12-19'); // the Saturday of this week
   });
 });
+
+describe('loadDayScores with a later day start (RT-75)', () => {
+  const { setDayStart } = require('data/model');
+  afterEach(() => setDayStart(null));
+  it('keeps 1 AM on the day before, so it is not yet a future day', async () => {
+    localStorage.clear();
+    const store = createLocalStore('day-start');
+    const oneAm = new Date(2026, 11, 15, 1, 0);
+    setDayStart('04:00');
+    const shifted = (await loadDayScores(store, oneAm)).filter((d) => d.future).map((d) => d.date);
+    expect(shifted[0]).toBe('2026-12-15');
+    setDayStart(null);
+    forgetStreakCache(store);
+    const plain = (await loadDayScores(store, oneAm)).filter((d) => d.future).map((d) => d.date);
+    expect(plain[0]).toBe('2026-12-16');
+  });
+});

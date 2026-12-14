@@ -477,3 +477,21 @@ describe('extra clocks (RT-57)', () => {
     expect($(el, '.extra-clocks li').getAttribute('aria-label')).toBe('New York 10:30 PM, Yesterday · 10 h 30 min behind');
   });
 });
+
+describe('a later day start (RT-75)', () => {
+  const { setDayStart } = require('data/model');
+  afterEach(() => setDayStart(null));
+  it('at 1:15 AM shows yesterday’s 1 AM block as now, and marks it on yesterday', async () => {
+    setDayStart('04:00');
+    const late = { id: 's', key: 'study', title: 'Late study', start: '01:00', end: '02:00', days: [1], category: 'learning' };
+    const el = createElement('app-today', { is: Today });
+    el.schedule = { ...schedule, blocks: [...schedule.blocks, late] };
+    el.now = new Date(2026, 11, 15, 1, 15);
+    document.body.appendChild(el);
+    await flush();
+    expect(text(el, '.now .title')).toBe('Late study');
+    $(el, '.primary').click();
+    await flush();
+    expect(await getStore().listBlockLogs('2026-12-14', '2026-12-14')).toMatchObject([{ blockKey: 'study', status: 'done' }]);
+  });
+});

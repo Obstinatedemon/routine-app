@@ -1,6 +1,6 @@
 import { LightningElement } from 'lwc';
 import { getStore } from 'data/store';
-import { DEFAULT_QUIET_HOURS, DEFAULT_WEEK_START, WEEK, fmtClock, newRecord, toMin } from 'data/model';
+import { DAY_STARTS, DEFAULT_DAY_START, DEFAULT_QUIET_HOURS, DEFAULT_WEEK_START, WEEK, fmtClock, newRecord, toMin } from 'data/model';
 import { MAX_CLOCKS, cityOf, clockInfo, homeZone, searchCities } from 'data/clocks';
 import { DEFAULT_STREAK_THRESHOLD, STREAK_THRESHOLDS } from 'data/streaks';
 
@@ -81,6 +81,15 @@ export default class Settings extends LightningElement {
   get weekStartOptions() {
     const current = this.settings && this.settings.weekStart != null ? this.settings.weekStart : DEFAULT_WEEK_START;
     return WEEK.map((w) => ({ value: String(w.day), label: w.long, selected: w.day === current }));
+  }
+
+  get dayStartOptions() {
+    const current = (this.settings && this.settings.dayStart) || DEFAULT_DAY_START;
+    return DAY_STARTS.map((t) => ({ value: t, label: t === '00:00' ? 'Midnight' : fmtClock(toMin(t)), selected: t === current }));
+  }
+
+  handleDayStart(event) {
+    this.save({ dayStart: event.target.value });
   }
 
   handleWeekStart(event) {

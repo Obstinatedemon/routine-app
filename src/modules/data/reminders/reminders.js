@@ -7,7 +7,7 @@
 // app's own BlockAlarms plugin (android/.../alarms).
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
-import { blocksForDate, blockLogId, categoryInfo, dateKey, inQuietHours, isTimedTask, plansByDate, taskWhen } from 'data/model';
+import { blocksForDate, blockLogId, categoryInfo, dateKey, dayOf, inQuietHours, isTimedTask, plansByDate, taskWhen } from 'data/model';
 
 /**
  * How long before a block its first reminder comes, in minutes. 0 = only when it
@@ -71,8 +71,9 @@ export function planReminders(versions, now, { days = PLAN_DAYS, marked = new Se
   const sorted = [...versions].sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom));
   /** @type {Reminder[]} */
   const out = [];
+  const first = dayOf(now);
   for (let i = 0; i < days; i++) {
-    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i, 12);
+    const day = new Date(first.getFullYear(), first.getMonth(), first.getDate() + i, 12);
     const date = dateKey(day);
     const version = sorted.filter((v) => v.effectiveFrom <= date).pop();
     if (!version) continue;
@@ -171,8 +172,9 @@ export async function syncReminders(store, now = new Date()) {
     await LocalNotifications.createChannel({ id: CHANNEL, name: 'Block reminders', importance: 4, visibility: 1 });
     channelReady = true;
   }
-  const today = dateKey(now);
-  const last = dateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + PLAN_DAYS - 1, 12));
+  const first = dayOf(now);
+  const today = dateKey(first);
+  const last = dateKey(new Date(first.getFullYear(), first.getMonth(), first.getDate() + PLAN_DAYS - 1, 12));
   const [versions, logs, settings, dayPlans, dated] = await Promise.all([
     store.listSchedules(), store.listBlockLogs(today, last), store.getSettings(), store.listDayPlans(today, last),
     store.listDatedItems(today, last)

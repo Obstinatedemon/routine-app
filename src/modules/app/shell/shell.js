@@ -2,7 +2,7 @@ import { LightningElement } from 'lwc';
 import { SEED } from 'data/seed';
 import { getStore } from 'data/store';
 import { signOut, watchUser } from 'data/auth';
-import { dateKey } from 'data/model';
+import { dateKey, dayOf, getDayStart, setDayStart, todayKey as dayKeyOf } from 'data/model';
 import { onReminderTap, syncReminders } from 'data/reminders';
 
 export default class Shell extends LightningElement {
@@ -56,7 +56,7 @@ export default class Shell extends LightningElement {
     document.addEventListener('visibilitychange', this.onVisible);
     this.timer = setInterval(() => {
       this.now = new Date(); // a new object -> LWC sees the change -> countdown updates
-      if (this.user && dateKey(this.now) !== this.loadedFor) this.load(); // past midnight: today's version
+      if (this.user && dayKeyOf(this.now) !== this.loadedFor) this.load(); // past midnight: today's version
     }, 1000);
   }
 
@@ -76,7 +76,8 @@ export default class Shell extends LightningElement {
     // Marking a block done or skipped cancels its remaining reminder.
     this.unsubscribeLogs = store.subscribe('blockLogs', () => this.queueReminderSync());
     // New quiet hours apply at once.
-    this.unsubscribeSettings = store.subscribe('settings', () => this.queueReminderSync());
+    this.unsubscribeSettings = store.subscribe('settings', () => this.applyDayStart());
+    this.applyDayStart();
     // A block swapped for one day (RT-54) reminds at its new time.
     this.unsubscribePlans = store.subscribe('dayPlans', () => this.queueReminderSync());
     // A task with times (RT-55) reminds too: plan again when tasks change.
@@ -116,14 +117,14 @@ export default class Shell extends LightningElement {
 
   /** First run saves the starter timetable; after that it reads what is stored. */
   async init(store) {
-    const today = dateKey(new Date());
+    const today = dayKeyOf(new Date());
     this.loadedFor = today;
     this.schedule = await store.ensureSchedule(today, SEED);
     this.queueReminderSync();
   }
 
   async load() {
-    const today = dateKey(new Date());
+    const today = dayKeyOf(new Date());
     this.loadedFor = today;
     this.schedule = await getStore().getSchedule(today);
     this.queueReminderSync();
@@ -204,7 +205,32 @@ export default class Shell extends LightningElement {
   }
 
   get todayKey() {
-    return dateKey(this.now);
+    return dayKeyOf(this.now);
+  }
+
+  /** When the owner's day starts (RT-75), as stored in Settings. */
+  dayStart = '00:00';
+
+  /** Reads the day start, then plans reminders again (quiet hours may have changed too). */
+  async applyDayStart() {
+    try {
+      const settings = await getStore().getSettings();
+      setDayStart(settings && settings.dayStart);
+      this.dayStart = (settings && settings.dayStart) || '00:00';
+      if (this.user && this.loadedFor && dayKeyOf(new Date()) !== this.loadedFor) this.load();
+    } catch (e) {
+      console.error('Day start', e);
+    }
+    this.queueReminderSync();
+  }
+
+  /**
+   * Now, for screens that only need the date: between midnight and the day
+   * start it is noon of the day before, so Tasks, Goals and History stay on it.
+   */
+  get dayNow() {
+    const n = this.now;
+    return this.dayStart && n.getHours() * 60 + n.getMinutes() < getDayStart() ? dayOf(n) : n;
   }
 
   get isToday() {
