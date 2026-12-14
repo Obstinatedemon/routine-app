@@ -8,6 +8,8 @@ import { clockInfo } from 'data/clocks';
 
 /** Checklist ids of today-only tasks start with this, so ticks know where to go. */
 const TODAY_TASK = 'task:';
+/** Ids of timetable tasks in Tasks today: "block:<blockKey>|<objectiveId>". */
+const BLOCK_TASK = 'block:';
 
 const STATUS_LINE = { done: 'Done ✓', skipped: 'Skipped' };
 /** How an earlier block stands (RT-83). */
@@ -129,11 +131,32 @@ export default class Today extends LightningElement {
     return this.taskRows.length > 0;
   }
 
-  /** All-day first, then by time; before-steps until done, after-steps once done. */
+  /**
+   * The same tasks as Tasks › Day: each block's timetable tasks and the ones
+   * added for today, in block order, then the extra tasks (RT-86).
+   */
   get taskRows() {
-    // The running block's own tasks are in its checklist on the Now card.
-    const running = this.currentBlock ? this.currentBlock.key : '';
-    return this.tasks.filter((t) => !(t.scope === 'block' && t.blockKey === running)).map((t) => ({
+    return [...this.blockTaskRows, ...this.extraRows];
+  }
+
+  get blockTaskRows() {
+    const seen = new Set();
+    const out = [];
+    this.blocks.filter((b) => b.id && !seen.has(b.key) && seen.add(b.key)).forEach((b) => {
+      const checked = this.checksByKey[b.key] || [];
+      const meta = `${b.title} · ${fmtClock(b.startMin)}`;
+      const row = (id, text, done) => ({
+        id, text, done, cls: done ? 'task-item done' : 'task-item', meta, beforeLine: '', afterLine: '', asking: false
+      });
+      (b.objectives || []).forEach((o) => out.push(row(`${BLOCK_TASK}${b.key}|${o.id}`, o.text, checked.includes(o.id))));
+      this.blockItems.filter((i) => i.blockKey === b.key).forEach((i) => out.push(row(i.id, i.text, Boolean(i.done))));
+    });
+    return out;
+  }
+
+  /** All-day first, then by time; before-steps until done, after-steps once done. */
+  get extraRows() {
+    return this.tasks.filter((t) => t.scope !== 'block').map((t) => ({
       id: t.id,
       text: t.text,
       done: t.done,
@@ -146,7 +169,17 @@ export default class Today extends LightningElement {
   }
 
   async handleTaskToggle(event) {
-    const task = this.tasks.find((t) => t.id === event.target.dataset.id);
+    const id = event.target.dataset.id;
+    if (id.startsWith(BLOCK_TASK)) {
+      const [key, objectiveId] = id.slice(BLOCK_TASK.length).split('|');
+      await this.toggleCheck(key, objectiveId);
+      return;
+    }
+    if (this.blockItems.some((i) => i.id === id)) {
+      await this.toggleBlockItem(id);
+      return;
+    }
+    const task = this.tasks.find((t) => t.id === id);
     if (!task) return;
     const changed = { ...task, done: event.target.checked };
     this.tasks = this.tasks.map((t) => (t.id === task.id ? changed : t));
@@ -256,12 +289,17 @@ export default class Today extends LightningElement {
       await this.toggleBlockItem(id.slice(TODAY_TASK.length));
       return;
     }
-    const was = this.checksByKey[b.key] || [];
+    await this.toggleCheck(b.key, id);
+  }
+
+  /** Ticks or unticks one of a block's timetable tasks for today. */
+  async toggleCheck(key, id) {
+    const was = this.checksByKey[key] || [];
     const checked = was.includes(id) ? was.filter((x) => x !== id) : [...was, id];
-    this.checksByKey = { ...this.checksByKey, [b.key]: checked };
+    this.checksByKey = { ...this.checksByKey, [key]: checked };
     this.error = '';
     try {
-      await getStore().setBlockChecks(todayKey(this._now), b.key, checked);
+      await getStore().setBlockChecks(todayKey(this._now), key, checked);
     } catch (e) {
       this.error = 'Couldn’t save that. Try again.';
       this.announcement = this.error;
