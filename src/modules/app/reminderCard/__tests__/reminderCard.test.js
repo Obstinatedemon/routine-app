@@ -1,11 +1,13 @@
 import { createElement } from 'lwc';
 import ReminderCard from 'app/reminderCard';
-import { allowExactReminders, enableReminders, reminderState } from 'data/reminders';
+import { allowExactReminders, allowFullScreenAlarms, enableReminders, reminderState } from 'data/reminders';
+import { getStore } from 'data/store';
 
 jest.mock('data/reminders', () => ({
   reminderState: jest.fn(),
   enableReminders: jest.fn(),
-  allowExactReminders: jest.fn()
+  allowExactReminders: jest.fn(),
+  allowFullScreenAlarms: jest.fn()
 }));
 
 const flush = async () => { for (let i = 0; i < 5; i++) await Promise.resolve(); };
@@ -58,6 +60,18 @@ describe('app-reminder-card', () => {
     expect($(el, 'h2').textContent).toBe('Reminders are off');
     expect($(el, 'p').textContent).toContain('Apps › Routine › Notifications');
     expect($(el, '.primary')).toBeNull();
+  });
+
+  it('asks for full-screen alarms when a block rings as one, checking against the store', async () => {
+    const el = await mount('fullscreen');
+    expect(reminderState).toHaveBeenCalledWith(getStore());
+    expect($(el, 'h2').textContent).toBe('Alarms can’t fill the screen');
+    allowFullScreenAlarms.mockResolvedValue('on');
+    $(el, '.primary').click();
+    await flush();
+    expect(allowFullScreenAlarms).toHaveBeenCalledWith(getStore());
+    expect(enableReminders).not.toHaveBeenCalled();
+    expect($(el, '.card')).toBeNull();
   });
 
   it('hides for now on Not now', async () => {
