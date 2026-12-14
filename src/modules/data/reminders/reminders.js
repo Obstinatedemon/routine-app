@@ -179,14 +179,16 @@ export async function syncReminders(store, now = new Date()) {
     store.listSchedules(), store.listBlockLogs(today, last), store.getSettings(), store.listDayPlans(today, last),
     store.listDatedItems(today, last)
   ]);
-  const plan = planReminders(versions, now, {
+  // Laptop only (RT-32): the phone plans nothing, which also takes back what it had planned.
+  const here = remindsOn(settings, true);
+  const plan = here ? planReminders(versions, now, {
     marked: new Set(logs.map((l) => l.id)),
     quiet: settings && settings.quietHours,
     plans: plansByDate(dayPlans)
-  });
+  }) : [];
 
   const notes = plan.filter((r) => !r.alarm)
-    .concat(planTaskReminders(dated, now, { quiet: settings && settings.quietHours }));
+    .concat(here ? planTaskReminders(dated, now, { quiet: settings && settings.quietHours }) : []);
   // Always sent, even empty: it also takes back alarms no longer planned.
   await BlockAlarms.schedule({
     alarms: plan.filter((r) => r.alarm).map((r) => ({ id: r.id, at: r.at, title: r.title, body: r.body }))
@@ -292,4 +294,77 @@ export async function recordFired(store, now) {
   }
   if (fired.length) rememberScheduled(list.filter((r) => r.at > now.getTime()));
   return fired.length;
+}
+
+// ---- Which devices remind (RT-32) ----
+
+/** Where reminders come: phone and laptop, phone only, or laptop only. */
+export const REMIND_ON = /** @type {const} */ (['both', 'phone', 'laptop']);
+
+/**
+ * Whether this device reminds.
+ * @param {{ remindOn?: string } | null | undefined} settings
+ * @param {boolean} phone  true on the phone app, false in a browser
+ */
+export function remindsOn(settings, phone) {
+  const on = (settings && settings.remindOn) || 'both';
+  return on === 'both' || on === (phone ? 'phone' : 'laptop');
+}
+
+// ---- Laptop reminders (RT-31) ----
+// The web app shows reminders while it is open or installed and running; it
+// checks every half minute. With the browser closed nothing comes: that would
+// need a push server (Firebase Cloud Messaging and Cloud Functions, Blaze plan).
+
+/** What the browser allows: 'granted', 'denied', 'default', or 'unsupported'. */
+export function laptopPermission() {
+  return typeof Notification === 'undefined' ? 'unsupported' : Notification.permission;
+}
+
+/** Asks the browser once; returns the answer. */
+export async function allowLaptopReminders() {
+  if (typeof Notification === 'undefined') return 'unsupported';
+  return Notification.requestPermission();
+}
+
+const SHOWN_KEY = 'routine:shownReminders';
+
+/**
+ * Shows the reminders that fell due since the last check (at most two minutes
+ * back), each once. Returns how many it showed.
+ * @param {import('data/store').Store} store
+ * @param {Date} now
+ */
+export async function checkLaptopReminders(store, now = new Date()) {
+  if (Capacitor.isNativePlatform() || laptopPermission() !== 'granted') return 0;
+  const today = dateKey(dayOf(now));
+  const [versions, logs, settings, dayPlans, dated] = await Promise.all([
+    store.listSchedules(), store.listBlockLogs(today, today), store.getSettings(), store.listDayPlans(today, today),
+    store.listDatedItems(today, today)
+  ]);
+  if (!remindsOn(settings, false)) return 0;
+  const quiet = settings && settings.quietHours;
+  const from = now.getTime() - 2 * 60000;
+  const since = new Date(from);
+  const due = planReminders(versions, since, { days: 1, marked: new Set(logs.map((l) => l.id)), quiet, plans: plansByDate(dayPlans) })
+    .concat(planTaskReminders(dated, since, { quiet }))
+    .filter((r) => r.at > from && r.at <= now.getTime());
+  let shown = [];
+  try {
+    shown = JSON.parse(localStorage.getItem(SHOWN_KEY) || '[]');
+  } catch {
+    shown = [];
+  }
+  const fresh = due.filter((r) => !shown.includes(`${r.id}@${r.at}`));
+  for (const r of fresh) await showNotice(r.title, r.body);
+  const keep = shown.concat(fresh.map((r) => `${r.id}@${r.at}`)).slice(-200);
+  localStorage.setItem(SHOWN_KEY, JSON.stringify(keep));
+  return fresh.length;
+}
+
+/** Through the service worker when there is one, so it works in the installed app. */
+async function showNotice(title, body) {
+  const reg = navigator.serviceWorker && (await navigator.serviceWorker.getRegistration());
+  if (reg) await reg.showNotification(title, { body, icon: '/icon-192.png', tag: `${title}|${body}` });
+  else new Notification(title, { body, icon: '/icon-192.png' }); // eslint-disable-line no-new
 }

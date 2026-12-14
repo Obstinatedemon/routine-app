@@ -3,7 +3,7 @@ import { SEED } from 'data/seed';
 import { getStore } from 'data/store';
 import { signOut, watchUser } from 'data/auth';
 import { dateKey, setCategories, todayKey as dayKeyOf } from 'data/model';
-import { onReminderTap, syncReminders } from 'data/reminders';
+import { checkLaptopReminders, onReminderTap, syncReminders } from 'data/reminders';
 import { leaveApp, onBackButton } from 'data/device';
 
 /** A swipe right from the left edge this far opens the menu (RT-77). */
@@ -66,6 +66,8 @@ export default class Shell extends LightningElement {
     this.timer = setInterval(() => {
       this.now = new Date(); // a new object -> LWC sees the change -> countdown updates
       if (this.user && dayKeyOf(this.now) !== this.loadedFor) this.load(); // past midnight: today's version
+      // Laptop reminders (RT-31): a check every half minute while the web app runs.
+      if (this.user && this.now.getSeconds() % 30 === 0) checkLaptopReminders(getStore(), this.now).catch((e) => console.error('Laptop reminders', e));
     }, 1000);
   }
 
