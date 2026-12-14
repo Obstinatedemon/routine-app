@@ -463,3 +463,17 @@ describe('app-today: one-day swaps (RT-54)', () => {
     expect(text(el, '.now .title')).toBe('Gym');
   });
 });
+
+describe('extra clocks (RT-57)', () => {
+  it('shows nothing until clocks are added, then each city with its time and day', async () => {
+    const el = mount(new Date(2026, 11, 14, 9, 0));
+    await flush();
+    expect($(el, '.extra-clocks')).toBeNull();
+    await getStore().saveSettings({ id: 's', updatedAt: 1, deleted: false, clocks: ['America/New_York', 'Asia/Tokyo'] });
+    await flush();
+    expect(all(el, '.extra-clocks .city')).toEqual(['New York', 'Tokyo']);
+    expect(all(el, '.zone-time')).toEqual(['10:30 PM', '12:30 PM']);
+    expect(all(el, '.zone-day')).toEqual(['Yesterday']);
+    expect($(el, '.extra-clocks li').getAttribute('aria-label')).toBe('New York 10:30 PM, Yesterday · 10 h 30 min behind');
+  });
+});

@@ -1,6 +1,6 @@
 import { LightningElement, api } from 'lwc';
 import { getStore } from 'data/store';
-import { WEEK, applyChange, blocksForDay, dateRangeLabel, fmtDayDate } from 'data/model';
+import { WEEK, DEFAULT_WEEK_START, weekOrder, applyChange, blocksForDay, dateRangeLabel, fmtDayDate } from 'data/model';
 
 /**
  * The timetable editor: pick a weekday, see its blocks in time order, and add,
@@ -19,11 +19,28 @@ export default class Timetable extends LightningElement {
   versions = [];
   /** Showing the next planned change instead of today's timetable. */
   viewingNext = false;
+  /** The first day chip (RT-57). */
+  weekStart = DEFAULT_WEEK_START;
   unsubscribe;
 
   connectedCallback() {
-    this.unsubscribe = getStore().subscribe('scheduleVersions', () => this.loadVersions());
+    const store = getStore();
+    const offs = [
+      store.subscribe('scheduleVersions', () => this.loadVersions()),
+      store.subscribe('settings', () => this.loadWeekStart())
+    ];
+    this.unsubscribe = () => offs.forEach((off) => off());
     this.loadVersions();
+    this.loadWeekStart();
+  }
+
+  async loadWeekStart() {
+    try {
+      const settings = await getStore().getSettings();
+      this.weekStart = settings && settings.weekStart != null ? settings.weekStart : DEFAULT_WEEK_START;
+    } catch (e) {
+      console.error('Week start', e);
+    }
   }
 
   disconnectedCallback() {
@@ -68,7 +85,7 @@ export default class Timetable extends LightningElement {
   message = '';
 
   get days() {
-    return WEEK.map((w) => {
+    return weekOrder(this.weekStart).map((w) => {
       const on = w.day === this.selectedDay;
       return { ...w, pressed: String(on), cls: on ? 'chip on' : 'chip' };
     });

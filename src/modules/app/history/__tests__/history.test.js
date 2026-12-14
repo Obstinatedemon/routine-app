@@ -90,3 +90,17 @@ describe('app-history', () => {
     expect($(el, '.sub').textContent).toBe('2 of 25 days complete');
   });
 });
+
+describe('app-history: week start (RT-57)', () => {
+  const heads = (el) => $$(el, '.weekdays span').map((s) => s.textContent).join('');
+  it('heads the columns from Monday, or from the day picked in Settings', async () => {
+    const el = await mount();
+    expect(heads(el)).toBe('MTWTFSS');
+    expect($$(el, '.cells button')[0].dataset.date).toBe('2026-11-16');
+    await store.saveSettings({ id: 's', updatedAt: 1, deleted: false, weekStart: 0 });
+    await settle();
+    await settle();
+    expect(heads(el)).toBe('SMTWTFS');
+    expect($$(el, '.cells button')[0].dataset.date).toBe('2026-11-15');
+  });
+});
