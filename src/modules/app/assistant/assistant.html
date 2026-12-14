@@ -1,0 +1,99 @@
+<template>
+  <div class="assistant">
+    <div class="tabs" role="tablist" aria-label="Assistant">
+      <button type="button" role="tab" class={chatTabClass} data-tab="chat" aria-selected={chatSelected} onclick={handleTab}>Chat</button>
+      <button type="button" role="tab" class={logTabClass} data-tab="log" aria-selected={logSelected} onclick={handleTab}>Activity</button>
+    </div>
+
+    <template lwc:if={isChat}>
+      <section lwc:if={isOff} class="card off">
+        <p>The assistant is off. Turn it on and choose what it may read in Settings › AI assistant.</p>
+        <button type="button" class="primary open-settings" onclick={handleOpenSettings}>Open Settings</button>
+      </section>
+
+      <label class="who">
+        <span>AI for this chat</span>
+        <select class="chat-provider" onchange={handleProvider}>
+          <template for:each={providerOptions} for:item="o">
+            <option key={o.value} value={o.value} selected={o.selected}>{o.label}</option>
+          </template>
+        </select>
+      </label>
+
+      <p lwc:if={hasMessages} class="sr-only" aria-live="polite">{messages.length} messages</p>
+      <ol class="msgs">
+        <template for:each={shownMessages} for:item="m">
+          <li key={m.id} class={m.cls}>
+            <span class="who-said">{m.who}</span>
+            <p class="text">{m.text}</p>
+            <ul lwc:if={m.hasApplied} class="applied" aria-label="Done straight away">
+              <template for:each={m.applied} for:item="a">
+                <li key={a}>{a}</li>
+              </template>
+            </ul>
+            <template for:each={m.proposals} for:item="p">
+              <div key={p.id} class="proposal" data-key={m.id} data-prop={p.id}>
+                <strong class="p-title">{p.title}</strong>
+                <p lwc:if={p.before} class="p-before"><span>Before:</span> {p.before}</p>
+                <p class="p-after"><span>After:</span> {p.after}</p>
+                <template lwc:if={p.open}>
+                  <label lwc:if={p.hasMain} class="p-field">
+                    <span>Edit</span>
+                    <input class="prop-main" value={p.mainValue} />
+                  </label>
+                  <div lwc:if={p.isBlock} class="p-times">
+                    <label class="p-field"><span>Start</span><input type="time" class="prop-start" value={p.startValue} /></label>
+                    <label class="p-field"><span>End</span><input type="time" class="prop-end" value={p.endValue} /></label>
+                  </div>
+                  <div class="p-actions">
+                    <button type="button" class="primary approve" data-msg={m.id} data-prop={p.id} onclick={handleApprove}>Approve</button>
+                    <button type="button" class="ghost reject" data-msg={m.id} data-prop={p.id} onclick={handleReject}>Reject</button>
+                  </div>
+                </template>
+                <p lwc:else class="p-state">{p.stateText}</p>
+              </div>
+            </template>
+            <button lwc:if={m.canReport} type="button" class="link report" data-msg={m.id} onclick={handleReport}>Report</button>
+            <div lwc:if={m.reporting} class="report-box">
+              <label class="p-field">
+                <span>What’s wrong?</span>
+                <select class="report-reason" onchange={handleReason}>
+                  <template for:each={reasons} for:item="r">
+                    <option key={r.value} value={r.value} selected={r.selected}>{r.label}</option>
+                  </template>
+                </select>
+              </label>
+              <div class="p-actions">
+                <button type="button" class="primary send-report" onclick={handleReportSend}>Send report</button>
+                <button type="button" class="ghost" onclick={handleReportCancel}>Cancel</button>
+              </div>
+            </div>
+          </li>
+        </template>
+      </ol>
+
+      <p lwc:if={error} class="error" role="alert">{error}</p>
+      <form class="ask" onsubmit={handleAsk}>
+        <label class="sr-only" for="ask-input">Ask the assistant</label>
+        <textarea id="ask-input" class="ask-input" rows="2" placeholder="Ask about your routine…"></textarea>
+        <button type="submit" class="primary send" disabled={busy}>Send</button>
+      </form>
+    </template>
+
+    <template lwc:else>
+      <p class="hint">Every time an AI read your data or changed something, newest first. The AI can’t edit or delete this list.</p>
+      <p lwc:if={hasLog} class="sr-only">Activity</p>
+      <p lwc:else class="hint empty-log">Nothing yet.</p>
+      <ul class="log">
+        <template for:each={log} for:item="e">
+          <li key={e.id} class="entry">
+            <span class="when">{e.when}</span>
+            <span class="what">{e.summary}</span>
+            <button lwc:if={e.canUndo} type="button" class="ghost undo" data-id={e.id} onclick={handleUndo}>Undo</button>
+            <span lwc:if={e.undoneText} class="undone">{e.undoneText}</span>
+          </li>
+        </template>
+      </ul>
+    </template>
+  </div>
+</template>
