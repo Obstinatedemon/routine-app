@@ -1,6 +1,12 @@
 import { LightningElement, api } from 'lwc';
 import { getStore } from 'data/store';
-import { blocksForDate, categoryInfo, dateKey, dayOf, daySeconds, todayKey, fmtClock, fmtMinutes, objectiveSummary, swapInPlan } from 'data/model';
+import {
+  addToPlan, blocksForDate, categoryInfo, dateKey, dayOf, daySeconds, editInPlan, isAddedInPlan, moveInPlan, newTask,
+  removeFromPlan, todayKey, fmtClock, fmtMinutes, objectiveSummary, swapInPlan
+} from 'data/model';
+
+/** The form is adding a block rather than changing one (RT-79). */
+const NEW_BLOCK = '__new';
 import { inARowText, loadOwnStreaks } from 'data/streaks';
 
 const CHIP = { done: 'Done ✓', skipped: 'Skipped' };
@@ -47,9 +53,19 @@ export default class DayList extends LightningElement {
   /** The row whose actions are showing, the block being swapped, the last change. */
   openKey = '';
   pickKey = '';
+  /** List or calendar (RT-79); the calendar is for today only. */
+  view = 'list';
+  /** The block being changed for today, NEW_BLOCK to add one, or '' with no form open. */
+  formKey = '';
+  /** Today's tasks added to blocks (RT-78), for the form. */
+  dayItems = [];
 
   /** Back (RT-76): stops picking a block to swap with, or closes a row's actions. Returns whether it did. */
   @api back() {
+    if (this.formKey) {
+      this.formKey = '';
+      return true;
+    }
     if (this.pickKey || this.openKey) {
       this.pickKey = '';
       this.openKey = '';
@@ -82,7 +98,8 @@ export default class DayList extends LightningElement {
       store.subscribe('blockLogs', () => this.loadMarks()),
       store.subscribe('blockChecks', () => this.loadMarks()),
       store.subscribe('settings', () => this.refreshStreaks()),
-      store.subscribe('dayPlans', () => this.loadMarks())
+      store.subscribe('dayPlans', () => this.loadMarks()),
+      store.subscribe('items', () => this.loadItems())
     ];
     this.unsubscribe = () => offs.forEach((off) => off());
     this.loadDay();
@@ -117,6 +134,133 @@ export default class DayList extends LightningElement {
     this.remarkByKey = Object.fromEntries(logs.filter((l) => l.remark).map((l) => [l.blockKey, l.remark]));
     this.checksByKey = Object.fromEntries(checks.map((c) => [c.blockKey, c.checked]));
     this.refreshStreaks();
+    this.loadItems();
+  }
+
+  async loadItems() {
+    if (this._date) return;
+    try {
+      this.dayItems = await getStore().listBlockItems(dateKey(this.day));
+    } catch (e) {
+      console.error('Block tasks', e);
+    }
+  }
+
+  // ---- Calendar view and today-only changes (RT-79) ----
+
+  get isCalendar() {
+    return this.editable && this.view === 'calendar';
+  }
+
+  get isList() {
+    return !this.isCalendar;
+  }
+
+  get viewTabs() {
+    return ['list', 'calendar'].map((v) => ({
+      id: v, label: v === 'list' ? 'List' : 'Calendar', pressed: String(this.view === v), cls: this.view === v ? 'tab on' : 'tab'
+    }));
+  }
+
+  handleView(event) {
+    this.view = event.currentTarget.dataset.view;
+    this.formKey = '';
+  }
+
+  get nowMin() {
+    return Math.floor(daySeconds(this._now) / 60);
+  }
+
+  get formOpen() {
+    return Boolean(this.formKey);
+  }
+
+  get formBlock() {
+    return this.formKey === NEW_BLOCK ? null : this.blocks.find((b) => b.key === this.formKey) || null;
+  }
+
+  get formTasks() {
+    return this.dayItems.filter((i) => i.blockKey === this.formKey && !i.deleted);
+  }
+
+  get formRemovable() {
+    return isAddedInPlan(this.plan, this.formKey);
+  }
+
+  /** Whether today differs from the weekly timetable, so it can be reset. */
+  get canReset() {
+    const p = this.plan;
+    return Boolean(this.editable && p && !p.deleted
+      && (Object.keys(p.times || {}).length || (p.added || []).length || Object.keys(p.edits || {}).length));
+  }
+
+  /** Saves a new plan for today, with Undo back to the one before. */
+  async changePlan(after, text) {
+    const before = this.plan;
+    this.plan = after;
+    this.announce(text, () => getStore().saveDayPlan(before && !before.deleted ? before : { ...after, deleted: true }));
+    await this.run(() => getStore().saveDayPlan(after));
+  }
+
+  async handleCalMove(event) {
+    const { key, startMin, endMin } = event.detail;
+    const after = moveInPlan(this.plan, dateKey(this.day), key, startMin, endMin);
+    await this.changePlan(after, `${this.titleOf(key)} moved to ${fmtClock(startMin)} for ${this.shortDate} only.`);
+  }
+
+  handleCalOpen(event) {
+    this.formKey = event.detail.key;
+  }
+
+  handleCalAdd() {
+    this.formKey = NEW_BLOCK;
+  }
+
+  handleFormCancel() {
+    this.formKey = '';
+  }
+
+  async handleFormSave(event) {
+    const date = dateKey(this.day);
+    const change = event.detail;
+    if (this.formKey === NEW_BLOCK) {
+      const { plan } = addToPlan(this.plan, date, change);
+      this.formKey = '';
+      await this.changePlan(plan, `${change.title} added for ${this.shortDate} only.`);
+      return;
+    }
+    const key = this.formKey;
+    this.formKey = '';
+    await this.changePlan(editInPlan(this.plan, date, key, change), `${change.title} changed for ${this.shortDate} only.`);
+  }
+
+  async handleFormRemove() {
+    const key = this.formKey;
+    const title = this.titleOf(key);
+    this.formKey = '';
+    await this.changePlan(removeFromPlan(this.plan, key), `${title} removed from ${this.shortDate}.`);
+  }
+
+  async handleFormAddTask(event) {
+    const b = this.formBlock;
+    if (!b) return;
+    const item = newTask({ scope: 'block', d: this.day, text: event.detail.text, category: b.category, blockKey: b.key });
+    this.dayItems = [...this.dayItems, item];
+    await this.run(() => getStore().saveItem(item));
+  }
+
+  async handleFormRemoveTask(event) {
+    const id = event.detail.id;
+    this.dayItems = this.dayItems.filter((i) => i.id !== id);
+    await this.run(() => getStore().remove('items', id));
+  }
+
+  async handleReset() {
+    const before = this.plan;
+    if (!before) return;
+    this.plan = null;
+    this.announce(`${this.shortDate} is back to your weekly timetable.`, () => getStore().saveDayPlan({ ...before, updatedAt: Date.now() }));
+    await this.run(() => getStore().saveDayPlan({ ...before, deleted: true, updatedAt: Date.now() }));
   }
 
   /** Block streaks (RT-15) are extra: if counting fails, the list carries on without them. */

@@ -2,6 +2,30 @@
   <div class="page">
     <button type="button" class="back" onclick={handleBack}>{backLabel}</button>
 
+    <div lwc:if={editable} class="tabs" role="group" aria-label="View">
+      <template for:each={viewTabs} for:item="t">
+        <button key={t.id} type="button" class={t.cls} aria-pressed={t.pressed} data-view={t.id} onclick={handleView}>{t.label}</button>
+      </template>
+    </div>
+
+    <template lwc:if={formOpen}>
+      <app-day-block-form block={formBlock} tasks={formTasks} removable={formRemovable}
+        onsave={handleFormSave} oncancel={handleFormCancel} onremove={handleFormRemove}
+        onaddtask={handleFormAddTask} onremovetask={handleFormRemoveTask}></app-day-block-form>
+    </template>
+
+    <div lwc:if={showBanner} class="bar banner" role="status">
+      <span>{banner}</span>
+      <button type="button" class="bar-btn" onclick={handleUndo}>Undo</button>
+    </div>
+    <button lwc:if={canReset} type="button" class="reset" onclick={handleReset}>Reset today to my weekly timetable</button>
+
+    <template lwc:if={isCalendar}>
+      <app-day-calendar blocks={blocks} status-by-key={statusByKey} now-min={nowMin}
+        onmove={handleCalMove} onopen={handleCalOpen} onadd={handleCalAdd}></app-day-calendar>
+    </template>
+
+    <template lwc:else>
     <label class="filter">
       <span>Category</span>
       <select name="category" onchange={handleFilter}>
@@ -16,11 +40,6 @@
       <span>Pick a block to swap with <strong>{pickTitle}</strong></span>
       <button type="button" class="bar-btn" onclick={handleCancelPick}>Cancel</button>
     </div>
-    <div lwc:if={showBanner} class="bar banner" role="status">
-      <span>{banner}</span>
-      <button type="button" class="bar-btn" onclick={handleUndo}>Undo</button>
-    </div>
-
     <p lwc:if={isEmpty} class="empty">{emptyText}</p>
     <ul class="list" aria-label="Today's blocks">
       <template for:each={rows} for:item="r">
@@ -48,5 +67,6 @@
         </li>
       </template>
     </ul>
+    </template>
   </div>
 </template>

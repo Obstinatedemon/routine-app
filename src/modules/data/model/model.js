@@ -219,7 +219,10 @@ export const blockLogId = (/** @type {string} */ date, /** @type {string} */ key
  * One day's changes to the timetable (RT-54): blocks swapped on that date get
  * each other's times. The weekly timetable and other days are untouched.
  * id is dayPlanId(date), so a day has one record.
- * @typedef {Base & { date: string, times: Record<string, { start: string, end?: string }> }} DayPlan
+ * RT-79 adds blocks for that day only (added) and changes to a block's title or
+ * category for that day only (edits). The weekly timetable never changes.
+ * @typedef {Base & { date: string, times: Record<string, { start: string, end?: string }>,
+ *   added?: Block[], edits?: Record<string, { title?: string, category?: string }> }} DayPlan
  */
 
 /**
@@ -240,10 +243,14 @@ export const dayPlanId = (/** @type {string} */ date) => `day_${date}`;
  */
 export function blocksForDate(version, d, plan) {
   const key = dateKey(d);
-  const times = plan && !plan.deleted && plan.date === key ? plan.times || {} : {};
+  const live = plan && !plan.deleted && plan.date === key ? plan : null;
+  const times = (live && live.times) || {};
+  const edits = (live && live.edits) || {};
   const blocks = version.blocks
     .filter((b) => inDateRange(b, key))
-    .map((b) => (times[b.key] ? { ...b, ...times[b.key] } : b));
+    // Blocks added for this day only (RT-79) run whatever the weekday.
+    .concat(((live && live.added) || []).map((b) => ({ ...b, days: [d.getDay()] })))
+    .map((b) => ({ ...b, ...(edits[b.key] || {}), ...(times[b.key] || {}) }));
   return blocksForDay(blocks, d.getDay());
 }
 
@@ -268,6 +275,76 @@ export function swapInPlan(plan, dayBlocks, date, a, b) {
   const times = { ...base.times, [a]: { start: hhmm(B.startMin), end: hhmm(B.endMin) }, [b]: { start: hhmm(A.startMin), end: hhmm(A.endMin) } };
   return { ...base, deleted: false, times };
 }
+
+/** The date's plan to change: the stored one, or a new empty one. @param {DayPlan | null} plan @param {string} date */
+function planFor(plan, date) {
+  return plan && !plan.deleted
+    ? plan
+    : /** @type {DayPlan} */ ({ id: dayPlanId(date), updatedAt: Date.now(), deleted: false, date, times: {} });
+}
+
+/**
+ * The plan with a block at a new time for that day only (RT-79). Minutes may
+ * run past 24:00 for a block after midnight; they are stored as clock times.
+ * @param {DayPlan | null} plan
+ * @param {string} date
+ * @param {string} key
+ * @param {number} startMin
+ * @param {number} endMin
+ * @returns {DayPlan}
+ */
+export function moveInPlan(plan, date, key, startMin, endMin) {
+  const base = planFor(plan, date);
+  return { ...base, deleted: false, updatedAt: Date.now(), times: { ...base.times, [key]: { start: hhmm(startMin), end: hhmm(endMin) } } };
+}
+
+/**
+ * The plan with a block changed for that day only: title, category, start and end.
+ * A block added for the day is changed in place.
+ * @param {DayPlan | null} plan
+ * @param {string} date
+ * @param {string} key
+ * @param {{ title: string, category: string, start: string, end: string }} change
+ * @returns {DayPlan}
+ */
+export function editInPlan(plan, date, key, { title, category, start, end }) {
+  const base = planFor(plan, date);
+  const added = base.added || [];
+  if (added.some((b) => b.key === key)) {
+    return {
+      ...base, deleted: false, updatedAt: Date.now(),
+      added: added.map((b) => (b.key === key ? { ...b, title, category, start, end } : b))
+    };
+  }
+  return {
+    ...base, deleted: false, updatedAt: Date.now(),
+    edits: { ...(base.edits || {}), [key]: { title, category } },
+    times: { ...base.times, [key]: { start, end } }
+  };
+}
+
+/**
+ * The plan with a new block for that day only. Its key is new and never changes.
+ * @param {DayPlan | null} plan
+ * @param {string} date
+ * @param {{ title: string, category: string, start: string, end: string }} block
+ * @returns {{ plan: DayPlan, key: string }}
+ */
+export function addToPlan(plan, date, { title, category, start, end }) {
+  const base = planFor(plan, date);
+  const block = /** @type {Block} */ ({ id: crypto.randomUUID(), key: newBlockKey(), title, category, start, end, days: [] });
+  return { plan: { ...base, deleted: false, updatedAt: Date.now(), added: [...(base.added || []), block] }, key: block.key };
+}
+
+/** The plan without a block added for that day. @param {DayPlan} plan @param {string} key @returns {DayPlan} */
+export function removeFromPlan(plan, key) {
+  const times = { ...plan.times };
+  delete times[key];
+  return { ...plan, updatedAt: Date.now(), times, added: (plan.added || []).filter((b) => b.key !== key) };
+}
+
+/** Whether a block was added for that day only. @param {DayPlan | null} plan @param {string} key */
+export const isAddedInPlan = (plan, key) => Boolean(plan && !plan.deleted && (plan.added || []).some((b) => b.key === key));
 
 /** Plans by date, for looking one up while walking days. @param {DayPlan[]} plans */
 export const plansByDate = (plans) => new Map((plans || []).filter((p) => !p.deleted).map((p) => [p.date, p]));

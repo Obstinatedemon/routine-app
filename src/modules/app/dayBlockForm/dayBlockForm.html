@@ -1,0 +1,52 @@
+<template>
+  <section class="sheet" aria-labelledby="day-form-h">
+    <h2 id="day-form-h">{heading}</h2>
+    <p class="hint">Only today changes. Your weekly timetable stays the same.</p>
+    <form class="fields" onsubmit={handleSave} novalidate>
+      <label class="field">
+        <span>Name</span>
+        <input type="text" name="title" value={draft.title} autocomplete="off" onchange={handleField}>
+      </label>
+      <div class="times">
+        <label class="field">
+          <span>Start</span>
+          <input type="time" name="start" value={draft.start} onchange={handleField}>
+        </label>
+        <label class="field">
+          <span>End</span>
+          <input type="time" name="end" value={draft.end} onchange={handleField}>
+        </label>
+      </div>
+      <label class="field">
+        <span>Category</span>
+        <select name="category" onchange={handleField}>
+          <template for:each={categoryOptions} for:item="o">
+            <option key={o.value} value={o.value} selected={o.selected}>{o.label}</option>
+          </template>
+        </select>
+      </label>
+      <p lwc:if={error} class="error" role="alert">{error}</p>
+      <div class="buttons">
+        <button type="button" class="secondary" onclick={handleCancel}>Cancel</button>
+        <button type="submit" class="primary">Save for today</button>
+      </div>
+    </form>
+
+    <template lwc:if={block}>
+      <h3>Tasks for today</h3>
+      <ul lwc:if={hasTasks} class="tasks">
+        <template for:each={taskRows} for:item="t">
+          <li key={t.id}>
+            <span>{t.text}</span>
+            <button type="button" class="remove-task" data-id={t.id} aria-label={t.removeLabel} onclick={handleTaskRemove}>×</button>
+          </li>
+        </template>
+      </ul>
+      <form class="task-add" onsubmit={handleTaskAdd}>
+        <input type="text" name="task" placeholder="Add a task for today only" aria-label="Add a task for today only" autocomplete="off">
+        <button type="submit" class="secondary">Add</button>
+      </form>
+      <button lwc:if={removable} type="button" class="danger" onclick={handleRemove}>Remove from today</button>
+    </template>
+  </section>
+</template>
