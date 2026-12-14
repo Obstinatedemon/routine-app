@@ -20,3 +20,19 @@ export function onBackButton(cb) {
 export function leaveApp() {
   if (Capacitor.isNativePlatform()) App.minimizeApp();
 }
+
+/**
+ * In a browser, registers the service worker that makes the web app
+ * installable on Windows and opens it offline (RT-30). The phone app needs none.
+ * @returns {Promise<boolean>} whether it was registered
+ */
+export async function registerWebApp() {
+  if (Capacitor.isNativePlatform() || !('serviceWorker' in navigator)) return false;
+  try {
+    await navigator.serviceWorker.register('/sw.js');
+    return true;
+  } catch (e) {
+    console.error('Service worker', e);
+    return false;
+  }
+}

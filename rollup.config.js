@@ -1,7 +1,7 @@
 // Build pipeline: src/main.js -> dist/app.js (+ dist/index.html).
 // Capacitor later copies the whole dist/ folder into the Android app.
 import path from 'node:path';
-import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import lwc from '@lwc/rollup-plugin';
 import replace from '@rollup/plugin-replace';
 import resolve from '@rollup/plugin-node-resolve';
@@ -15,7 +15,7 @@ const watching = !!process.env.ROLLUP_WATCH;
 // but can't sign in, which is fine for CI.
 const firebaseConfig = existsSync('firebase.config.json') ? readFileSync('firebase.config.json', 'utf8') : 'null';
 
-// Tiny inline plugin: copy the HTML shell next to the bundle.
+// Tiny inline plugin: copy public/ (the HTML shell and web app files) next to the bundle.
 const copyHtml = () => ({
   name: 'copy-html',
   buildStart() {
@@ -23,7 +23,8 @@ const copyHtml = () => ({
   },
   writeBundle() {
     mkdirSync('dist', { recursive: true });
-    copyFileSync('public/index.html', 'dist/index.html');
+    // index.html plus the web app's manifest, icons and service worker (RT-30).
+    readdirSync('public').forEach((f) => copyFileSync(`public/${f}`, `dist/${f}`));
   }
 });
 

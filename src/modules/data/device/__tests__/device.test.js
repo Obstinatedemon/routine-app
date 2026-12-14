@@ -33,3 +33,34 @@ describe('data/device (RT-76)', () => {
     expect(App.minimizeApp).toHaveBeenCalled();
   });
 });
+
+describe('registerWebApp (RT-30)', () => {
+  const { registerWebApp } = require('data/device');
+  const { Capacitor } = require('@capacitor/core');
+  afterEach(() => { delete navigator.serviceWorker; });
+
+  it('registers the service worker in a browser only', async () => {
+    const register = jest.fn().mockResolvedValue({});
+    Object.defineProperty(navigator, 'serviceWorker', { value: { register }, configurable: true });
+    jest.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(false);
+    await expect(registerWebApp()).resolves.toBe(true);
+    expect(register).toHaveBeenCalledWith('/sw.js');
+    jest.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(true);
+    await expect(registerWebApp()).resolves.toBe(false);
+    expect(register).toHaveBeenCalledTimes(1);
+  });
+
+  it('carries on when it cannot register, or the browser has no service workers', async () => {
+    jest.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(false);
+    await expect(registerWebApp()).resolves.toBe(false);
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    Object.defineProperty(navigator, 'serviceWorker', { value: { register: jest.fn().mockRejectedValue(new Error('no')) }, configurable: true });
+    await expect(registerWebApp()).resolves.toBe(false);
+  });
+
+  it('ships a manifest that Windows can install', () => {
+    const manifest = JSON.parse(require('fs').readFileSync('public/manifest.webmanifest', 'utf8'));
+    expect(manifest).toMatchObject({ name: 'Routine', start_url: '/', display: 'standalone' });
+    expect(manifest.icons.map((i) => i.sizes)).toEqual(['192x192', 'any']);
+  });
+});
