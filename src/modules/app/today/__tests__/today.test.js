@@ -281,7 +281,7 @@ describe('before and after lists', () => {
     expect(afterList(el).checked).toEqual(['a1']);
     expect((await getStore().listBlockChecks('2026-12-14'))[0].checked).toEqual(['a1']);
     const gymBlock = withLists.blocks.find((b) => b.key === 'gym');
-    expect(objectiveSummary(gymBlock.objectives, ['a1'])).toBe('0 of 1 objectives');
+    expect(objectiveSummary(gymBlock.objectives, ['a1'])).toBe('0 of 1 tasks');
     await getStore().setBlockStatus('2026-12-15', 'gym', 'done');
     el.now = new Date(2026, 11, 15, 9, 30);
     await flush();
@@ -493,5 +493,61 @@ describe('a later day start (RT-75)', () => {
     $(el, '.primary').click();
     await flush();
     expect(await getStore().listBlockLogs('2026-12-14', '2026-12-14')).toMatchObject([{ blockKey: 'study', status: 'done' }]);
+  });
+});
+
+describe('one task checklist in the running block (RT-78)', () => {
+  const gymTime = new Date(2026, 11, 14, 9, 30); // Gym runs 8:30–10:30
+  const base = { updatedAt: 1, deleted: false, kind: 'task', done: false, scope: 'block', date: '2026-12-14' };
+  const list = (el) => $(el, '.now app-checklist');
+  const add = async (el, value) => {
+    const form = $(el, '.block-add');
+    form.querySelector('input').value = value;
+    form.dispatchEvent(new CustomEvent('submit', { cancelable: true }));
+    await flush();
+  };
+
+  it('adds a task to the running block for today only, shown in its checklist', async () => {
+    const el = mount(gymTime);
+    await flush();
+    expect($(el, '.block-add input').getAttribute('aria-label')).toBe('Add a task to Gym for today only');
+    await add(el, '  Stretch hamstrings ');
+    expect(list(el).heading).toBe('Tasks');
+    expect(list(el).items.map((i) => i.text)).toContain('Stretch hamstrings');
+    expect($(el, '.block-add input').value).toBe('');
+    const saved = await getStore().listBlockItems('2026-12-14');
+    expect(saved).toMatchObject([{ text: 'Stretch hamstrings', blockKey: 'gym', category: 'gym', date: '2026-12-14', done: false }]);
+    expect(await getStore().listSchedules()).toEqual([]); // the timetable is untouched
+  });
+
+  it('ignores an empty add', async () => {
+    const el = mount(gymTime);
+    await flush();
+    await add(el, '   ');
+    expect(await getStore().listBlockItems('2026-12-14')).toEqual([]);
+  });
+
+  it('puts today-only tasks after the timetable’s, and ticks them on the task itself', async () => {
+    await getStore().saveItem({ ...base, id: 'i1', scopeKey: '2026-12-14|gym', blockKey: 'gym', category: 'gym', text: 'Foam roll' });
+    const el = mount(gymTime);
+    await flush();
+    const items = list(el).items;
+    expect(items[items.length - 1]).toEqual({ id: 'task:i1', text: 'Foam roll' });
+    expect(list(el).checked).not.toContain('task:i1');
+    list(el).dispatchEvent(new CustomEvent('toggle', { detail: { id: 'task:i1' } }));
+    await flush();
+    expect(list(el).checked).toContain('task:i1');
+    expect((await getStore().listBlockItems('2026-12-14'))[0].done).toBe(true);
+    expect(await getStore().listBlockChecks('2026-12-14')).toEqual([]); // not stored as a timetable tick
+  });
+
+  it('shows the running block’s tasks only in the block, and other blocks’ in Tasks today', async () => {
+    await getStore().saveItem({ ...base, id: 'i1', scopeKey: '2026-12-14|gym', blockKey: 'gym', category: 'gym', text: 'Foam roll' });
+    await getStore().saveItem({ ...base, id: 'i2', scopeKey: '2026-12-14|lunch', blockKey: 'lunch', category: 'meal', text: 'Pack salad' });
+    const el = mount(gymTime);
+    await flush();
+    const cardTasks = all(el, '.task-item .task-title');
+    expect(cardTasks.join(' ')).toContain('Pack salad');
+    expect(cardTasks.join(' ')).not.toContain('Foam roll');
   });
 });

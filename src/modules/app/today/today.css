@@ -121,3 +121,15 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .task-remark-actions button { min-height: 44px; padding: 0 14px; border-radius: 12px; font: 600 15px var(--font); }
 .task-remark-actions .later { border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
 .task-remark-actions .save { border: 0; background: var(--accent); color: #fff; }
+
+/* Add a task to the running block for today only (RT-78). */
+.block-add { display: flex; gap: 8px; }
+.block-add input {
+  flex-grow: 1; min-width: 0; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line);
+  border-radius: 12px; background: var(--bg); color: var(--ink); font: 15px var(--font);
+}
+.block-add input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.block-add-btn {
+  min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--bg); color: var(--accent-ink); font: 600 15px var(--font);
+}
