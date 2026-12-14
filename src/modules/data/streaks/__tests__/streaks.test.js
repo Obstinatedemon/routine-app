@@ -59,6 +59,37 @@ describe('computeStreaks', () => {
     expect(computeStreaks([fresh], marks(doneEvery('read', 1, 10)), now)).toMatchObject({ day: 2, blocks: { read: 2 }, reachedFrom: null });
   });
 
+  describe('optional blocks (RT-14)', () => {
+    const temple = { id: 't', key: 'temple', title: 'Temple', start: '10:55', end: '11:15', days: [0, 1, 2, 3, 4, 5, 6], category: 'routine', optional: true };
+    const v = version('vo', '2026-01-01', [read, temple]);
+
+    it('skipping one leaves its own streak as it was; leaving it unmarked still ends it', () => {
+      const m = marks([[1, 'temple', 'done'], [2, 'temple', 'skipped'], [3, 'temple', 'done'], [4, 'temple', 'skipped'], [5, 'temple', 'done']]);
+      expect(computeStreaks([v], m, now).blocks.temple).toBe(3);
+      const gap = marks([[1, 'temple', 'done'], [3, 'temple', 'done']]); // Sat 12 unmarked
+      expect(computeStreaks([v], gap, now).blocks.temple).toBe(1);
+    });
+
+    it('never counts towards a complete day, skipped, unmarked or done', () => {
+      // Read done Sun 13 to Wed 9; temple skipped, unmarked or done in between.
+      const m = marks([...doneEvery('read', 1, 5), [1, 'temple', 'skipped'], [3, 'temple', 'done']]);
+      expect(computeStreaks([v], m, now).day).toBe(5);
+    });
+
+    it('can’t make up for a required block that wasn’t done', () => {
+      // Sun 13: Read skipped, temple done. Only Read counts: 0 of 1, not complete.
+      expect(computeStreaks([v], marks([[1, 'read', 'skipped'], [1, 'temple', 'done'], [2, 'read', 'done']]), now).day).toBe(0);
+    });
+
+    it('skips a day that has only optional blocks', () => {
+      const sundayTemple = { ...temple, days: [0] };
+      const readWeekdays = { ...read, days: [1, 2, 3, 4, 5, 6] };
+      const w = version('vw', '2026-01-01', [readWeekdays, sundayTemple]);
+      // Sun 13 has only the temple, left unmarked: Sat 12 and Fri 11 still count.
+      expect(computeStreaks([w], marks(doneEvery('read', 2, 3)), now).day).toBe(2);
+    });
+  });
+
   it('says how far back a streak still runs when the marks stop', () => {
     const s = computeStreaks([v1], marks(doneEvery('read', 1, 40)), now, { from: day(30) });
     expect(s.blocks.read).toBe(30);

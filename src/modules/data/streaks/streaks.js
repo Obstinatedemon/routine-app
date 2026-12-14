@@ -27,6 +27,10 @@ const dayBefore = (/** @type {Date} */ now, /** @type {number} */ back) =>
  * the day, once the threshold is met), and never break a streak. Every earlier
  * occurrence that isn't done breaks the block's streak, and every earlier day
  * below the threshold breaks the day streak. Days with no blocks are skipped.
+ *
+ * Optional blocks (RT-14) never break a streak: skipping one leaves its own
+ * streak as it was (left unmarked, it still ends it), and they don't count
+ * towards a complete day, so a day with only optional blocks is skipped.
  * @param {import('data/model').ScheduleVersion[]} versions
  * @param {Map<string, 'done' | 'skipped'>} statusById  blockLogId(date, key) -> status
  * @param {Date} now
@@ -56,19 +60,21 @@ export function computeStreaks(versions, statusById, now, { threshold = DEFAULT_
     if (!version) break; // before the first timetable
     const today = back === 0;
     const list = blocksForDate(version, d);
+    const required = list.filter((b) => !b.optional);
     let done = 0;
     for (const b of list) {
       const status = statusById.get(blockLogId(date, b.key));
-      if (status === 'done') done++;
+      if (status === 'done' && !b.optional) done++;
       if (ended.has(b.key)) continue;
       if (status === 'done') blocks[b.key] = (blocks[b.key] || 0) + 1;
+      else if (status === 'skipped' && b.optional) continue;
       else if (!(today && !status)) {
         ended.add(b.key);
         blocks[b.key] = blocks[b.key] || 0;
       }
     }
-    if (!dayEnded && list.length) {
-      const complete = done * 100 >= threshold * list.length;
+    if (!dayEnded && required.length) {
+      const complete = done * 100 >= threshold * required.length;
       if (complete) day++;
       else if (!today) dayEnded = true;
     }
