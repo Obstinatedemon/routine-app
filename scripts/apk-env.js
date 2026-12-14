@@ -3,6 +3,8 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
 export const APK = join('android', 'app', 'build', 'outputs', 'apk', 'debug', 'app-debug.apk');
+/** The copy to share or install, named after the app. */
+export const NAMED_APK = join('android', 'app', 'build', 'outputs', 'apk', 'debug', 'Routine.apk');
 
 /**
  * The environment for Gradle: what is set wins; otherwise Android Studio's

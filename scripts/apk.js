@@ -4,7 +4,8 @@
 import { spawnSync } from 'node:child_process';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { APK, gradleEnv } from './apk-env.js';
+import { copyFileSync } from 'node:fs';
+import { APK, NAMED_APK, gradleEnv } from './apk-env.js';
 
 /** One command line, run in a shell so npm, npx and gradlew.bat work on Windows. */
 function run(line, opts) {
@@ -26,7 +27,8 @@ function main() {
   run('npx cap sync android', { cwd: root });
   const gradlew = join(root, 'android', process.platform === 'win32' ? 'gradlew.bat' : 'gradlew');
   run(`"${gradlew}" assembleDebug`, { cwd: join(root, 'android'), env });
-  const apk = join(root, APK);
+  const apk = join(root, NAMED_APK);
+  copyFileSync(join(root, APK), apk);
   console.log(`\n✓ APK ready: ${apk}`);
   const folder = join(apk, '..');
   if (process.platform === 'win32') spawnSync('explorer', [folder]);

@@ -1,7 +1,7 @@
 // RT-99: npm run apk finds Java and the Android SDK when they aren't set.
 import fs from 'fs';
 import { join } from 'path';
-import { APK, gradleEnv } from '../../../../../scripts/apk-env.js';
+import { APK, NAMED_APK, gradleEnv } from '../../../../../scripts/apk-env.js';
 
 describe('npm run apk (RT-99)', () => {
   it('is a package script', () => {
@@ -20,7 +20,8 @@ describe('npm run apk (RT-99)', () => {
     expect(gradleEnv({ HOME: '/h' }, 'linux', () => false).JAVA_HOME).toBeUndefined();
   });
 
-  it('points at the debug APK', () => {
+  it('points at the debug APK and names the copy Routine.apk', () => {
     expect(APK).toBe(join('android', 'app', 'build', 'outputs', 'apk', 'debug', 'app-debug.apk'));
+    expect(NAMED_APK).toBe(join('android', 'app', 'build', 'outputs', 'apk', 'debug', 'Routine.apk'));
   });
 });
