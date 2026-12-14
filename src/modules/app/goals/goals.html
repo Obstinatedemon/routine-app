@@ -31,11 +31,40 @@
             <input type="text" name="unit" value={form.unit} placeholder="glasses" maxlength="20" onchange={handleField} />
           </label>
         </div>
-        <label class="field">
-          <span>{progressLabel}</span>
-          <input type="number" name="progress" value={form.progress} min="0" step="any" inputmode="decimal" onchange={handleField} />
-        </label>
-        <p class="hint">Target 1 with no unit makes a yes/no goal with a checkbox.</p>
+        <button type="button" class="switch-row" role="switch" aria-checked={fromBlocksChecked} onclick={handleFromBlocks}>
+          <span class="switch-text">
+            <span>Fill in from blocks</span>
+            <small>Counts blocks you mark done, and takes them back if you undo.</small>
+          </span>
+          <span class="track" aria-hidden="true"><span class="knob"></span></span>
+        </button>
+        <template lwc:if={form.fromBlocks}>
+          <div class="pair">
+            <label class="field">
+              <span>Blocks</span>
+              <select name="category" onchange={handleField}>
+                <template for:each={categoryOptions} for:item="o">
+                  <option key={o.value} value={o.value} selected={o.selected}>{o.label}</option>
+                </template>
+              </select>
+            </label>
+            <label class="field">
+              <span>Count</span>
+              <select name="measure" onchange={handleField}>
+                <template for:each={measureOptions} for:item="o">
+                  <option key={o.value} value={o.value} selected={o.selected}>{o.label}</option>
+                </template>
+              </select>
+            </label>
+          </div>
+        </template>
+        <template lwc:else>
+          <label class="field">
+            <span>{progressLabel}</span>
+            <input type="number" name="progress" value={form.progress} min="0" step="any" inputmode="decimal" onchange={handleField} />
+          </label>
+          <p class="hint">Target 1 with no unit makes a yes/no goal with a checkbox.</p>
+        </template>
         <p lwc:if={formError} class="error" role="alert">{formError}</p>
         <div class="actions">
           <button type="button" class="secondary" onclick={handleCancel}>Cancel</button>
@@ -65,6 +94,7 @@
                   </template>
                   <button type="button" class="edit" aria-label={g.editLabel} data-id={g.id} onclick={handleEdit}>Edit</button>
                 </div>
+                <p lwc:if={g.source} class="source">{g.source}</p>
                 <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow={g.pct} aria-label={g.title}>
                   <div class="fill" style={g.fillStyle}></div>
                 </div>

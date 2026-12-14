@@ -1,7 +1,12 @@
 import { LightningElement, api } from 'lwc';
 import { getStore } from 'data/store';
+import { CATEGORIES, categoryInfo, dateKey } from 'data/model';
 import {
   HORIZONS,
+  MEASURES,
+  autoText,
+  loadAutoProgress,
+  periodFor,
   currentProgress,
   isCheckGoal,
   newGoal,
@@ -23,20 +28,35 @@ export default class Goals extends LightningElement {
 
   /** @type {import('data/model').Goal[]} */
   goals = [];
+  /** Progress of goals filled in from blocks (RT-19), by id. */
+  autoValues = new Map();
   loaded = false;
   error = '';
   /** The form: null when closed, else the values being edited. */
   form = null;
   formError = '';
   unsubscribe;
+  unsubscribeLogs;
 
   connectedCallback() {
     this.load();
     this.unsubscribe = getStore().subscribe('goals', () => this.load());
+    // A block marked or undone moves the goals filled in from blocks.
+    this.unsubscribeLogs = getStore().subscribe('blockLogs', () => this.loadAuto());
   }
 
   disconnectedCallback() {
     if (this.unsubscribe) this.unsubscribe();
+    if (this.unsubscribeLogs) this.unsubscribeLogs();
+  }
+
+  async loadAuto() {
+    try {
+      this.autoValues = await loadAutoProgress(getStore(), this.goals, this.now);
+    } catch (e) {
+      console.error('Goals', e);
+      this.error = 'Couldn’t read your blocks for goals. Check your connection and try again.';
+    }
   }
 
   async load() {
@@ -44,6 +64,7 @@ export default class Goals extends LightningElement {
       const lists = await Promise.all(HORIZONS.map((h) => getStore().listGoals(h.value)));
       this.goals = lists.flat();
       this.error = '';
+      await this.loadAuto();
     } catch (e) {
       console.error('Goals', e);
       this.error = 'Couldn’t load your goals. Check your connection and try again.';
@@ -65,9 +86,13 @@ export default class Goals extends LightningElement {
       goals: this.goals
         .filter((g) => g.horizon === h.value)
         .sort((a, b) => (a.title || '').localeCompare(b.title || ''))
-        .map((g) => {
+        .map((stored) => {
+          // A goal filled in from blocks shows the value worked out from them.
+          const g = stored.auto
+            ? { ...stored, progress: this.autoValues.get(stored.id) || 0, period: periodFor(stored.horizon, now) }
+            : stored;
           const pct = percentDone(g, now);
-          const check = isCheckGoal(g);
+          const check = !g.auto && isCheckGoal(g);
           const done = currentProgress(g, now) >= 1;
           return {
             id: g.id,
@@ -75,7 +100,8 @@ export default class Goals extends LightningElement {
             text: progressText(g, now),
             pct,
             check,
-            counter: !check,
+            counter: !check && !g.auto,
+            source: autoText(g),
             checked: String(done),
             className: `goal${pct >= 100 ? ' reached' : ''}`,
             fillStyle: `width: ${pct}%`,
@@ -144,16 +170,50 @@ export default class Goals extends LightningElement {
   }
 
   handleAdd() {
-    this.form = { id: '', horizon: 'daily', title: '', target: 1, unit: '', progress: 0 };
+    this.form = { id: '', horizon: 'daily', title: '', target: 1, unit: '', progress: 0, fromBlocks: false, category: 'learning', measure: 'hours' };
     this.formError = '';
   }
 
   handleEdit(event) {
     const goal = this.find(event.currentTarget.dataset.id);
     if (!goal) return;
-    const { id, horizon, title, target, unit } = goal;
-    this.form = { id, horizon, title, target, unit, progress: currentProgress(goal, this.now) };
+    const { id, horizon, title, target, unit, auto } = goal;
+    this.form = {
+      id, horizon, title, target, unit,
+      progress: currentProgress(goal, this.now),
+      fromBlocks: Boolean(auto),
+      category: auto ? auto.category : 'learning',
+      measure: auto ? auto.measure : 'hours'
+    };
     this.formError = '';
+  }
+
+  get fromBlocksChecked() {
+    return String(Boolean(this.form && this.form.fromBlocks));
+  }
+
+  get categoryOptions() {
+    const current = this.form && this.form.category;
+    return CATEGORIES.map((c) => ({ value: c, label: categoryInfo(c).label, selected: c === current }));
+  }
+
+  get measureOptions() {
+    const current = this.form && this.form.measure;
+    return MEASURES.map((m) => ({ value: m.value, label: m.label, selected: m.value === current }));
+  }
+
+  handleFromBlocks() {
+    const on = !this.form.fromBlocks;
+    // Hours of blocks: suggest the unit, as an empty one would make a yes/no goal.
+    const unit = on && !this.form.unit && this.form.measure === 'hours' ? 'hours' : this.form.unit;
+    this.form = { ...this.form, fromBlocks: on, unit };
+  }
+
+  /** The link to blocks to save: keeps `since` while the category stays the same. */
+  autoFor(f, old) {
+    if (!f.fromBlocks) return null;
+    const same = old && old.auto && old.auto.category === f.category;
+    return { category: f.category, measure: f.measure, since: same ? old.auto.since : dateKey(this.now) };
   }
 
   handleField(event) {
@@ -168,12 +228,13 @@ export default class Goals extends LightningElement {
     if (this.formError) return;
     if (f.id) {
       const old = this.find(f.id);
-      const edited = { ...old, horizon: f.horizon, title: f.title.trim(), unit: (f.unit || '').trim(), target: Number(f.target) };
+      const edited = { ...old, horizon: f.horizon, title: f.title.trim(), unit: (f.unit || '').trim(), target: Number(f.target), auto: this.autoFor(f, old) };
       this.save(withProgress(edited, f.progress, this.now));
     } else {
-      this.save(newGoal(f, this.now));
+      this.save({ ...newGoal(f, this.now), auto: this.autoFor(f, null) });
     }
     this.form = null;
+    this.loadAuto();
   }
 
   handleCancel() {

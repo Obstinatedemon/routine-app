@@ -86,8 +86,11 @@
  *   horizon: 'daily' | 'monthly' | 'long',
  *   title: string, unit: string, target: number, progress: number,
  *   period: string | null,
- *   auto?: { category: string, measure: 'hours' | 'count' } | null
+ *   auto?: { category: string, measure: 'hours' | 'count', since: string } | null
  * }} Goal
+ * auto (RT-19): progress comes from done blocks of that category instead of
+ * by hand: their planned hours, or how many. A long-term goal counts from
+ * `since` (the dateKey the link was made).
  */
 
 /**

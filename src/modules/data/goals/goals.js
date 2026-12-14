@@ -1,4 +1,5 @@
-import { dateKey, monthKey, newRecord } from 'data/model';
+import { blockLogId, blocksForDate, categoryInfo, dateKey, monthKey, newRecord, toMin } from 'data/model';
+import { MAX_STREAK_DAYS, loadMarks } from 'data/streaks';
 
 /**
  * Goals (RT-17, RT-18): daily, monthly and long-term targets with progress set
@@ -82,4 +83,71 @@ export function newGoal(
     })
   );
   return withProgress(goal, fields.progress || 0, d);
+}
+
+// ---- Progress from blocks (RT-19) ----
+
+/** What an auto goal counts: hours of done blocks, or how many. */
+export const MEASURES = /** @type {const} */ ([
+  { value: 'hours', label: 'Hours' },
+  { value: 'count', label: 'Times done' }
+]);
+
+/** "From Learning blocks" for a goal filled in from blocks, else ''. */
+export const autoText = (/** @type {Goal} */ goal) =>
+  goal.auto ? `From ${categoryInfo(goal.auto.category).label} blocks` : '';
+
+const noon = (/** @type {string} */ key) => {
+  const [y, m, day] = key.split('-').map(Number);
+  return new Date(y, m - 1, day, 12);
+};
+
+/** First day an auto goal counts on d: today, the 1st of the month, or since it was linked (a year at most). */
+export function autoFrom(/** @type {Goal} */ goal, /** @type {Date} */ d) {
+  if (goal.horizon === 'daily') return dateKey(d);
+  if (goal.horizon === 'monthly') return `${monthKey(d)}-01`;
+  const oldest = dateKey(new Date(d.getFullYear(), d.getMonth(), d.getDate() - (MAX_STREAK_DAYS - 1), 12));
+  const since = (goal.auto && goal.auto.since) || dateKey(d);
+  return since > oldest ? since : oldest;
+}
+
+/**
+ * An auto goal's progress on d, worked out from the marks every time, so
+ * undoing a block takes back what it added: its planned hours, or 1 per block.
+ * @param {Goal} goal
+ * @param {import('data/model').ScheduleVersion[]} versions
+ * @param {Map<string, string>} marks  blockLog id -> status
+ * @param {Date} d
+ */
+export function autoProgress(goal, versions, marks, d) {
+  if (!goal.auto) return 0;
+  const { category, measure } = goal.auto;
+  const sorted = [...versions].sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom));
+  const today = dateKey(d);
+  let total = 0;
+  for (let day = noon(autoFrom(goal, d)); dateKey(day) <= today; day.setDate(day.getDate() + 1)) {
+    const date = dateKey(day);
+    const version = sorted.filter((v) => v.effectiveFrom <= date).pop();
+    if (!version) continue;
+    for (const b of blocksForDate(version, day)) {
+      if (b.category !== category || marks.get(blockLogId(date, b.key)) !== 'done') continue;
+      total += measure === 'count' ? 1 : b.end ? (toMin(b.end) - toMin(b.start)) / 60 : 0;
+    }
+  }
+  return tidy(total);
+}
+
+/**
+ * Progress of every auto goal, by goal id, reading marks once for all of them.
+ * @param {import('data/store').Store} store
+ * @param {Goal[]} goals
+ * @param {Date} d
+ * @returns {Promise<Map<string, number>>}
+ */
+export async function loadAutoProgress(store, goals, d) {
+  const autos = goals.filter((g) => g.auto);
+  if (!autos.length) return new Map();
+  const from = autos.map((g) => autoFrom(g, d)).sort()[0];
+  const { versions, marks } = await loadMarks(store, d, from);
+  return new Map(autos.map((g) => [g.id, autoProgress(g, versions, marks, d)]));
 }
