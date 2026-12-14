@@ -1,6 +1,6 @@
 <template>
   <div class="checklist">
-    <span class="title">{title}</span>
+    <span lwc:if={showTitle} class="title">{title}</span>
     <ul class="list">
       <template for:each={rows} for:item="o">
         <li key={o.id} class="item">
@@ -46,10 +46,10 @@
         </li>
       </template>
     </ul>
-    <p lwc:if={isEmpty} class="empty">No objectives yet.</p>
+    <p lwc:if={isEmpty} class="empty">{emptyText}</p>
     <button lwc:if={hasMore} type="button" class="more" onclick={handleMore}>{moreLabel}</button>
     <form lwc:if={editable} class="add" onsubmit={handleAdd}>
-      <input type="text" name="text" aria-label="Add an objective" placeholder="Add an objective" autocomplete="off">
+      <input type="text" name="text" aria-label={addLabel} placeholder={addLabel} autocomplete="off">
       <button type="submit">Add</button>
     </form>
   </div>

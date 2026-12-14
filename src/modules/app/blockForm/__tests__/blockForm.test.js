@@ -181,3 +181,35 @@ describe('objectives', () => {
     expect(onSave.mock.calls[0][0].detail).not.toHaveProperty('objectives');
   });
 });
+
+describe('before and after lists', () => {
+  const before = [{ id: 'b1', text: 'Banana eaten' }];
+  const after = [{ id: 'a1', text: 'Drink water' }];
+  const lists = (el) => Object.fromEntries($$(el, 'app-checklist').map((c) => [c.dataset.list, c]));
+
+  it('edits both lists as plain lists with their own labels', () => {
+    const el = mount({ ...gym, before, after });
+    const { before: b, after: a } = lists(el);
+    expect([b.flat, b.editable, b.items, b.addLabel, b.emptyText]).toEqual([true, true, before, 'Add a prerequisite', 'Nothing needed first.']);
+    expect([a.flat, a.items, a.addLabel, a.emptyText]).toEqual([true, after, 'Add an after-step', 'No follow-up steps.']);
+    expect(lists(el).objectives.flat).toBeFalsy();
+    const text = el.shadowRoot.textContent;
+    expect(text).toContain('Shown on Today when Gym is up next.');
+    expect(text).toContain('Follow-up steps, ticked off once Gym is marked done.');
+  });
+
+  it('saves each list it changed, and leaves out empty ones', async () => {
+    const el = mount({ ...gym, objectives: [{ id: 'o1', text: 'Warm-up' }], before, after });
+    lists(el).after.dispatchEvent(new CustomEvent('update', { detail: { items: [...after, { id: 'a2', text: 'Log it' }] } }));
+    lists(el).before.dispatchEvent(new CustomEvent('update', { detail: { items: [] } }));
+    await flush();
+    const onSave = jest.fn();
+    el.addEventListener('save', onSave);
+    $(el, 'form').dispatchEvent(new CustomEvent('submit', { cancelable: true }));
+    const saved = onSave.mock.calls[0][0].detail;
+    expect(saved.after.map((i) => i.text)).toEqual(['Drink water', 'Log it']);
+    expect(saved.objectives).toEqual([{ id: 'o1', text: 'Warm-up' }]);
+    expect(saved).not.toHaveProperty('before');
+    expect(saved.key).toBe('gym');
+  });
+});

@@ -11,6 +11,9 @@ const IDLE_COLOR = '#c8c8c3';
 
 const pad = (n) => String(n).padStart(2, '0');
 
+/** A before or after list as one line: "Banana eaten · Gym bag packed". */
+const listLine = (list) => (list || []).map((i) => i.text).join(' · ');
+
 /**
  * Today, as on the ClockToday screen: a live clock, the block running now with
  * time left and progress, and the next two blocks. The shell loads the schedule
@@ -170,6 +173,11 @@ export default class Today extends LightningElement {
         dotStyle: `background: ${color}`,
         notes: notes.join(' · '),
         objectives: b.objectives || [],
+        after: b.after || [],
+        afterLine: listLine(b.after),
+        // The after list is a hint until the block is done, then a checklist.
+        showAfterHint: !status && !!listLine(b.after),
+        showAfter: status === 'done' && !!listLine(b.after),
         hasObjectives: !!(b.objectives && b.objectives.length),
         checked: this.checksByKey[b.key] || []
       };
@@ -201,6 +209,8 @@ export default class Today extends LightningElement {
         time: u.range,
         inText: u.tomorrow ? `Tomorrow · ${fmtClock(u.startMin)}` : `in ${fmtMinutes(Math.ceil(u.secondsUntil / 60))}`,
         taskLine: [label + (u.optional ? ' · optional' : '')].concat(notes).join(' · '),
+        beforeLine: listLine(u.before),
+        afterLine: listLine(u.after),
         dotStyle: `background: ${color}`,
         cls: i === 0 ? 'up divided' : 'up'
       };

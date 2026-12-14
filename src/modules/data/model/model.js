@@ -23,7 +23,8 @@
  *   id: string, key: string, title: string, detail?: string,
  *   start: string, end?: string | null,
  *   days: number[], optional?: boolean, category: string,
- *   objectives?: Objective[]
+ *   objectives?: Objective[],
+ *   before?: ListItem[], after?: ListItem[]
  * }} Block
  */
 
@@ -31,6 +32,12 @@
  * Something to do every time a block repeats. Ids are stable, so a day's
  * ticks (BlockChecks) still match after the text is edited.
  * @typedef {{ id: string, text: string, subs?: { id: string, text: string }[] }} Objective
+ */
+
+/**
+ * One line of a block's "Before you start" or "After you finish" list.
+ * After-steps are ticked per day in the same BlockChecks record as objectives.
+ * @typedef {{ id: string, text: string }} ListItem
  */
 
 /**
@@ -256,7 +263,7 @@ export function dayDetails(version, d) {
 
 /** The fields a block row stores. Anything else (startMin, range...) is derived. */
 const BLOCK_FIELDS = /** @type {const} */ ([
-  'id', 'key', 'title', 'detail', 'start', 'end', 'days', 'optional', 'category', 'objectives'
+  'id', 'key', 'title', 'detail', 'start', 'end', 'days', 'optional', 'category', 'objectives', 'before', 'after'
 ]);
 
 /** Categories offered in the editor. Existing blocks may use others. */
