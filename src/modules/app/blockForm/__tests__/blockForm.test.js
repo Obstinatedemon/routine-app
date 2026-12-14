@@ -484,3 +484,12 @@ describe('reminder', () => {
     expect(save(el)).not.toHaveProperty('remind');
   });
 });
+
+describe('optional fields left empty (RT-74)', () => {
+  it('shows empty boxes, never "undefined", for a block without them', () => {
+    const el = mount({ id: 'r1', key: 'run', title: 'Run', start: '17:00', end: '18:00', days: [1, 4], category: 'run' });
+    for (const name of ['detail', 'startDate', 'endDate', 'repeatCount']) {
+      expect([name, $(el, `input[name="${name}"]`).value]).toEqual([name, '']);
+    }
+  });
+});

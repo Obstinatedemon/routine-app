@@ -114,6 +114,13 @@ export default class BlockForm extends LightningElement {
     });
   }
 
+  /** Text the inputs show: an unset field is an empty box, not "undefined". */
+  get shown() {
+    const d = this.draft;
+    const text = (/** @type {unknown} */ v) => (v === undefined || v === null ? '' : String(v));
+    return { title: text(d.title), detail: text(d.detail), startDate: text(d.startDate), endDate: text(d.endDate), repeatCount: text(d.repeatCount) };
+  }
+
   get askRemarkChecked() {
     return String(!!this.draft.askRemark);
   }
