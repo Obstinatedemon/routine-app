@@ -93,3 +93,73 @@ describe('app-nav-drawer', () => {
     expect(el.shadowRoot.activeElement).toBe(last);
   });
 });
+
+describe('app-nav-drawer: swipe left to close (RT-77)', () => {
+  const pointer = async (el, type, x, y = 300, target = '.panel') => {
+    const e = new CustomEvent(type, { bubbles: true, composed: true });
+    e.clientX = x;
+    e.clientY = y;
+    $(el, target).dispatchEvent(e);
+    await flush();
+  };
+  const panelStyle = (el) => $(el, '.panel').getAttribute('style') || '';
+
+  it('follows the finger, and closes after a long enough swipe left', async () => {
+    const el = await mount();
+    const close = jest.fn();
+    el.addEventListener('close', close);
+    await pointer(el, 'pointerdown', 250);
+    await pointer(el, 'pointermove', 200);
+    expect(panelStyle(el)).toContain('translateX(-50px)');
+    expect($(el, '.scrim').getAttribute('style')).toContain('opacity: 0.84');
+    await pointer(el, 'pointermove', 150);
+    await pointer(el, 'pointerup', 150);
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(panelStyle(el)).toBe('');
+  });
+
+  it('springs back after a short swipe, and a swipe right does not move it', async () => {
+    const el = await mount();
+    const close = jest.fn();
+    el.addEventListener('close', close);
+    await pointer(el, 'pointerdown', 250);
+    await pointer(el, 'pointermove', 200);
+    await pointer(el, 'pointerup', 200);
+    expect(close).not.toHaveBeenCalled();
+    expect(panelStyle(el)).toBe('');
+    await pointer(el, 'pointerdown', 100);
+    await pointer(el, 'pointermove', 220);
+    expect(panelStyle(el)).toBe('');
+  });
+
+  it('leaves up-and-down drags to scrolling, and taps still work', async () => {
+    const el = await mount();
+    const nav = jest.fn();
+    el.addEventListener('navigate', nav);
+    await pointer(el, 'pointerdown', 250, 300);
+    await pointer(el, 'pointermove', 200, 420);
+    expect(panelStyle(el)).toBe('');
+    await pointer(el, 'pointerup', 200, 420);
+    $(el, '[data-id="goals"]').click();
+    expect(nav).toHaveBeenCalledWith(expect.objectContaining({ detail: { screen: 'goals' } }));
+  });
+
+  it('does not count the click that ends a swipe as a tap', async () => {
+    const el = await mount();
+    const nav = jest.fn();
+    el.addEventListener('navigate', nav);
+    await pointer(el, 'pointerdown', 250, 300, '[data-id="goals"]');
+    await pointer(el, 'pointermove', 220, 300, '[data-id="goals"]');
+    await pointer(el, 'pointerup', 220, 300, '[data-id="goals"]');
+    $(el, '[data-id="goals"]').click();
+    expect(nav).not.toHaveBeenCalled();
+  });
+
+  it('stops following when the touch is cancelled', async () => {
+    const el = await mount();
+    await pointer(el, 'pointerdown', 250);
+    await pointer(el, 'pointermove', 200);
+    await pointer(el, 'pointercancel', 200);
+    expect(panelStyle(el)).toBe('');
+  });
+});

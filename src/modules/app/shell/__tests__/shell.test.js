@@ -320,3 +320,45 @@ describe('Android Back button (RT-76)', () => {
     expect($(el, 'h1').textContent).toBe('Today');
   });
 });
+
+describe('swipe from the left edge (RT-77)', () => {
+  const edge = async (el, type, x, y = 400) => {
+    const e = new CustomEvent(type);
+    e.clientX = x;
+    e.clientY = y;
+    $(el, '.app').dispatchEvent(e);
+    await flush();
+  };
+
+  it('opens the menu after a swipe right that starts near the left edge', async () => {
+    const el = await mount();
+    await edge(el, 'pointerdown', 30);
+    await edge(el, 'pointermove', 60);
+    expect(drawer(el)).toBeNull();
+    await edge(el, 'pointermove', 75);
+    expect(drawer(el)).not.toBeNull();
+  });
+
+  it('leaves swipes that start further in, or while the menu is open, alone', async () => {
+    const el = await mount();
+    await edge(el, 'pointerdown', 90);
+    await edge(el, 'pointermove', 200);
+    expect(drawer(el)).toBeNull();
+    await openMenu(el);
+    const opened = drawer(el);
+    await edge(el, 'pointerdown', 10);
+    await edge(el, 'pointermove', 100);
+    expect(drawer(el)).toBe(opened);
+  });
+
+  it('ignores a mostly vertical drag and a lift before the distance', async () => {
+    const el = await mount();
+    await edge(el, 'pointerdown', 4, 400);
+    await edge(el, 'pointermove', 50, 520);
+    expect(drawer(el)).toBeNull();
+    await edge(el, 'pointerup', 50, 520);
+    await edge(el, 'pointermove', 90, 400); // after the lift, a sideways move is not a swipe
+
+    expect(drawer(el)).toBeNull();
+  });
+});

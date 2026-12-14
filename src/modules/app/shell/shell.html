@@ -3,7 +3,8 @@
   <template lwc:elseif={isSignedOut}>
     <app-sign-in></app-sign-in>
   </template>
-  <div lwc:else class="app">
+  <div lwc:else class="app" onpointerdown={handleEdgeDown} onpointermove={handleEdgeMove}
+    onpointerup={handleEdgeEnd} onpointercancel={handleEdgeEnd}>
     <header class="top">
       <button type="button" class="icon menu" aria-label="Open menu" aria-haspopup="dialog"
         aria-expanded={menuExpanded} onclick={handleMenu}>

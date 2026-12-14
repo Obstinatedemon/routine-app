@@ -26,6 +26,13 @@ const ITEMS = [
   { id: 'settings', label: 'Settings' }
 ];
 
+/** Panel width used to fade the scrim while dragging. */
+const PANEL_PX = 304;
+/** Movement before a touch counts as a swipe rather than a tap. */
+const SLOP = 10;
+/** A swipe left this far closes the menu; less springs back. */
+const CLOSE_PX = 80;
+
 /**
  * The side menu (RT-56), shown by the shell only while open.
  * Fires `navigate` with { screen }, `close` and `signout`.
@@ -37,6 +44,12 @@ export default class NavDrawer extends LightningElement {
   @api user;
 
   focused = false;
+  /** A swipe in progress (RT-77): where it started, and whether it is sideways. */
+  swipe = null;
+  /** How far the panel has been dragged left, in px (0 or less). */
+  dragX = 0;
+  /** A swipe just ended: the click that follows it is not a tap. */
+  swiped = false;
 
   get items() {
     return ITEMS.map((it) => {
@@ -70,11 +83,55 @@ export default class NavDrawer extends LightningElement {
   }
 
   handleItem(event) {
+    if (this.swiped) return;
     this.dispatchEvent(new CustomEvent('navigate', { detail: { screen: event.currentTarget.dataset.id } }));
   }
 
   handleClose() {
+    if (this.swiped) return;
     this.dispatchEvent(new CustomEvent('close'));
+  }
+
+  // ---- Swipe left to close (RT-77) ----
+
+  get panelStyle() {
+    return this.dragX ? `transform: translateX(${this.dragX}px); transition: none;` : '';
+  }
+
+  get scrimStyle() {
+    return this.dragX ? `opacity: ${Math.max(0, 1 + this.dragX / PANEL_PX).toFixed(2)};` : '';
+  }
+
+  handlePointerDown(event) {
+    this.swiped = false;
+    this.swipe = { x: event.clientX, y: event.clientY, sideways: null };
+  }
+
+  handlePointerMove(event) {
+    const s = this.swipe;
+    if (!s) return;
+    const dx = event.clientX - s.x;
+    const dy = event.clientY - s.y;
+    if (s.sideways === null) {
+      if (Math.abs(dx) < SLOP && Math.abs(dy) < SLOP) return;
+      s.sideways = Math.abs(dx) > Math.abs(dy); // up and down scrolls the menu instead
+    }
+    if (s.sideways) this.dragX = Math.min(0, dx);
+  }
+
+  handlePointerUp(event) {
+    const s = this.swipe;
+    this.swipe = null;
+    if (!s || !s.sideways) return;
+    this.swiped = true;
+    const dx = event.clientX - s.x;
+    this.dragX = 0;
+    if (dx <= -CLOSE_PX) this.dispatchEvent(new CustomEvent('close'));
+  }
+
+  handlePointerCancel() {
+    this.swipe = null;
+    this.dragX = 0;
   }
 
   handleSignOut() {
@@ -85,7 +142,7 @@ export default class NavDrawer extends LightningElement {
   handleKeydown(event) {
     if (event.key === 'Escape') {
       event.preventDefault();
-      this.handleClose();
+      this.dispatchEvent(new CustomEvent('close'));
       return;
     }
     if (event.key !== 'Tab') return;
