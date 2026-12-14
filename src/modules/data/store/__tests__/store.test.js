@@ -248,3 +248,31 @@ describe('local store: listSchedules', () => {
     expect((await store.listSchedules()).map((x) => x.id)).toEqual(['a', 'b']);
   });
 });
+
+describe('local store: settings', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('has none at first, then returns the newest saved record', async () => {
+    const store = createLocalStore('s');
+    expect(await store.getSettings()).toBeNull();
+    const nowSpy = jest.spyOn(Date, 'now');
+    nowSpy.mockReturnValue(1000);
+    await store.saveSettings({ id: 'a', deleted: false, updatedAt: 0, quietHours: { on: true, from: '22:00', to: '07:00' } });
+    nowSpy.mockReturnValue(2000);
+    await store.saveSettings({ id: 'b', deleted: false, updatedAt: 0, quietHours: { on: false, from: '23:00', to: '06:00' } });
+    nowSpy.mockRestore();
+    expect(await store.getSettings()).toMatchObject({ id: 'b', updatedAt: 2000, quietHours: { on: false } });
+  });
+
+  it('tells subscribers, and is copied into the account on first sign-in', async () => {
+    const device = createLocalStore('device');
+    const account = createLocalStore('account');
+    const cb = jest.fn();
+    device.subscribe('settings', cb);
+    await device.ensureSchedule('2026-12-20', SEED);
+    await device.saveSettings({ id: 'a', deleted: false, updatedAt: 0, quietHours: { on: true, from: '22:00', to: '07:00' } });
+    expect(cb).toHaveBeenCalledTimes(1);
+    expect(await moveLocalInto(account, 'device')).toBe(true);
+    expect((await account.getSettings()).quietHours).toEqual({ on: true, from: '22:00', to: '07:00' });
+  });
+});

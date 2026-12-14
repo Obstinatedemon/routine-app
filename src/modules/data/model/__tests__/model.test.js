@@ -5,6 +5,7 @@ import {
   yearKey, itemScopeKey, newTask, shiftPeriod, periodTitle,
   newObjective, objectiveProgress, objectiveSummary,
   applyChange, fmtDayDate,
+  inQuietHours, DEFAULT_QUIET_HOURS,
   inDateRange, rangesMeet, daysSummary, nthOccurrence, countOccurrences, resolveRepeat, repeatMode, dateRangeLabel
 } from 'data/model';
 import { SEED } from 'data/seed';
@@ -526,5 +527,25 @@ describe('applyChange: timetable changes from a chosen date', () => {
 
   it('formats a day as "Mon 21 Dec"', () => {
     expect(fmtDayDate('2026-12-21')).toBe('Mon 21 Dec');
+  });
+});
+
+describe('inQuietHours', () => {
+  const m = (h, min = 0) => h * 60 + min;
+  it('is never quiet while switched off or with no setting', () => {
+    expect(inQuietHours(m(23), DEFAULT_QUIET_HOURS)).toBe(false);
+    expect(inQuietHours(m(23), null)).toBe(false);
+  });
+
+  it('runs across midnight: from inside, to outside', () => {
+    const q = { on: true, from: '22:00', to: '07:00' };
+    expect([m(21, 59), m(22), m(23, 30), m(0), m(6, 59), m(7), m(12)].map((x) => inQuietHours(x, q)))
+      .toEqual([false, true, true, true, true, false, false]);
+  });
+
+  it('works within one day, and the same start and end means none', () => {
+    const q = { on: true, from: '13:00', to: '14:30' };
+    expect([m(12, 59), m(13), m(14, 29), m(14, 30)].map((x) => inQuietHours(x, q))).toEqual([false, true, true, false]);
+    expect(inQuietHours(m(13), { on: true, from: '13:00', to: '13:00' })).toBe(false);
   });
 });

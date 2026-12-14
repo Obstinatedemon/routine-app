@@ -45,6 +45,21 @@ describe('planReminders', () => {
     expect(ten[0]).toMatchObject({ title: 'Gym in 10 minutes', at: at(2026, 11, 14, 8, 20) });
   });
 
+  it('gives none for a block with reminders switched off', () => {
+    const plan = planReminders([version('v', '2026-12-01', [{ ...gym, remind: false }, run])], now, { days: 1 });
+    expect(plan.map((r) => r.title)).toEqual(['Run in 1 hour', 'Run starts now']);
+  });
+
+  it('drops every reminder inside quiet hours, across midnight too', () => {
+    const late = { id: 'l', key: 'late', title: 'Wind down', start: '22:05', end: '22:30', days: [1], category: 'sleep' };
+    const early = { id: 'e', key: 'early', title: 'Wake', start: '07:00', end: '07:30', days: [2], category: 'sleep' };
+    const v = [version('v', '2026-12-01', [late, early])];
+    const quiet = { on: true, from: '22:00', to: '07:00' };
+    // 22:00 and 22:05 are quiet; 06:55 is quiet; 07:00 (the end) is not.
+    expect(planReminders(v, now, { days: 2, quiet }).map((r) => r.title)).toEqual(['Wake starts now']);
+    expect(planReminders(v, now, { days: 2, quiet: { ...quiet, on: false } })).toHaveLength(4);
+  });
+
   it('skips reminders already in the past', () => {
     const plan = planReminders([version('v', '2026-12-01', [gym])], new Date(2026, 11, 14, 8, 27), { days: 1 });
     expect(plan.map((r) => r.title)).toEqual(['Gym starts now']);
@@ -114,6 +129,13 @@ describe('syncReminders and permissions', () => {
     LocalNotifications.checkPermissions.mockResolvedValue({ display: 'granted' });
     await store.setBlockStatus('2026-12-14', 'gym', 'done');
     expect(await syncReminders(store, now)).toBe(10);
+  });
+
+  it('follows the quiet hours saved in settings', async () => {
+    LocalNotifications.checkPermissions.mockResolvedValue({ display: 'granted' });
+    await store.saveSettings({ id: 's', deleted: false, updatedAt: 0, quietHours: { on: true, from: '08:28', to: '09:00' } });
+    // Only the 8:25 "in 5 minutes" of each day is left; the 8:30 start is quiet.
+    expect(await syncReminders(store, now)).toBe(6);
   });
 
   it('never schedules, and so never prompts, before the user turned reminders on', async () => {
