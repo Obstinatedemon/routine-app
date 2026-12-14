@@ -105,6 +105,31 @@ describe('app-checklist: editing', () => {
     const el = mount({ items: [], editable: true });
     expect($$(el, 'input[type="checkbox"]')).toHaveLength(0);
     expect($(el, '.empty').textContent).toBe('No objectives yet.');
-    expect($(el, '.title').textContent).toBe('Objectives');
+    // The editor gives each list its own heading, so the checklist shows none.
+    expect($(el, '.title')).toBeNull();
+  });
+});
+
+describe('app-checklist: flat lists', () => {
+  const steps = [{ id: 'a1', text: 'Drink water' }, { id: 'a2', text: 'Log the workout' }];
+
+  it('adds items without sub-steps, with its own labels', () => {
+    const el = mount({ items: [], editable: true, flat: true, addLabel: 'Add an after-step', emptyText: 'No follow-up steps.' });
+    const onUpdate = jest.fn();
+    el.addEventListener('update', onUpdate);
+    expect($(el, '.empty').textContent).toBe('No follow-up steps.');
+    const form = $(el, 'form.add');
+    expect(form.elements.text.getAttribute('aria-label')).toBe('Add an after-step');
+    form.elements.text.value = 'Stretch';
+    form.dispatchEvent(new CustomEvent('submit', { cancelable: true }));
+    expect(onUpdate.mock.calls[0][0].detail.items).toEqual([{ id: expect.any(String), text: 'Stretch' }]);
+  });
+
+  it('offers no way to open items, in either mode', () => {
+    const edit = mount({ items: steps, editable: true, flat: true });
+    expect($$(edit, '[aria-expanded]')).toHaveLength(0);
+    const tick = mount({ items: steps, checked: ['a2'], flat: true, heading: 'After you finish' });
+    expect($$(tick, '[aria-expanded]')).toHaveLength(0);
+    expect($(tick, '.title').textContent).toBe('After you finish · 1 of 2 done');
   });
 });

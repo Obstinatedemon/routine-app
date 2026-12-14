@@ -5,6 +5,7 @@
 .title { font-size: 14px; font-weight: 600; color: var(--muted); }
 .list { margin: 0; padding: 0; list-style: none; }
 .item { border-bottom: 1px solid var(--line); }
+.item:last-child { border-bottom: 0; }
 .row, .sub { display: flex; align-items: center; gap: 6px; min-height: 48px; }
 .sub { min-height: 40px; }
 .subs { display: grid; padding: 0 0 8px 30px; }

@@ -49,6 +49,16 @@ h2 {
 .up .when { flex-shrink: 0; white-space: nowrap; font-size: 14px; color: var(--muted); }
 .task { padding-left: 20px; font-size: 14px; line-height: 1.4; }
 
+/* Before you start (on the cards ahead) and After you finish (on Now) */
+.before {
+  display: grid; gap: 2px; margin: 4px 0 0 20px; padding: 8px 10px;
+  border-radius: 10px; background: var(--bg); font-size: 14px; line-height: 1.4;
+}
+.before strong { font-size: 13px; letter-spacing: 0.6px; text-transform: uppercase; color: var(--accent-ink); }
+.after-hint { margin: 0; font-size: 14px; line-height: 1.4; }
+.after-hint strong { color: var(--accent-ink); }
+.after-box { padding: 10px 12px; border: 2px solid var(--accent); border-radius: 14px; }
+
 /* Skip / Mark done, then Done ✓ with Undo, as on the design */
 .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .primary, .secondary {

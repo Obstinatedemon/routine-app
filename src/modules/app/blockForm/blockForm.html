@@ -58,7 +58,17 @@
 
       <h3>Objectives</h3>
       <p class="hint">These come back every time {blockName} repeats. Open one to add sub-steps.</p>
-      <app-checklist editable items={draft.objectives} onupdate={handleObjectives}></app-checklist>
+      <app-checklist editable items={draft.objectives} data-list="objectives" onupdate={handleList}></app-checklist>
+
+      <h3>Before you start</h3>
+      <p class="hint">Shown on Today when {blockName} is up next.</p>
+      <app-checklist editable flat items={draft.before} data-list="before" add-label="Add a prerequisite"
+        empty-text="Nothing needed first." onupdate={handleList}></app-checklist>
+
+      <h3>After you finish</h3>
+      <p class="hint">Follow-up steps, ticked off once {blockName} is marked done.</p>
+      <app-checklist editable flat items={draft.after} data-list="after" add-label="Add an after-step"
+        empty-text="No follow-up steps." onupdate={handleList}></app-checklist>
 
       <h3>Repeat</h3>
       <fieldset class="field">

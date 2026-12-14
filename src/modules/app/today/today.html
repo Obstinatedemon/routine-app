@@ -41,6 +41,11 @@
             <button type="button" class="undo" onclick={handleUndo}>Undo</button>
           </div>
         </template>
+        <p lwc:if={current.showAfterHint} class="after-hint"><strong>After you finish:</strong> {current.afterLine}</p>
+        <div lwc:if={current.showAfter} class="after-box">
+          <app-checklist flat heading="After you finish" items={current.after} checked={current.checked}
+            ontoggle={handleCheck}></app-checklist>
+        </div>
         <p lwc:if={error} class="error">{error}</p>
       </template>
       <p class="sr-only" role="status">{announcement}</p>
@@ -59,6 +64,11 @@
             <span class="when">{u.time}</span>
           </div>
           <span class="task">{u.taskLine}</span>
+          <div lwc:if={u.beforeLine} class="before">
+            <strong>Before you start</strong>
+            <span>{u.beforeLine}</span>
+          </div>
+          <span lwc:if={u.afterLine} class="task"><strong>After:</strong> {u.afterLine}</span>
         </div>
       </template>
     </section>

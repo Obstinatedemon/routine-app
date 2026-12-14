@@ -18,6 +18,10 @@ export default class Checklist extends LightningElement {
   @api heading = 'Objectives';
   /** In tick mode, objectives past this many fold behind "Show all". 0 = never. */
   @api maxVisible = 0;
+  /** A plain list: no sub-steps (before and after lists). */
+  @api flat = false;
+  @api addLabel = 'Add an objective';
+  @api emptyText = 'No objectives yet.';
 
   expanded = {};
   showAll = false;
@@ -31,7 +35,7 @@ export default class Checklist extends LightningElement {
     const limit = !this.editable && this.max > 0 && !this.showAll ? this.max : this.list.length;
     return this.list.slice(0, limit).map((o) => {
       const subs = o.subs || [];
-      const canExpand = this.editable || subs.length > 0;
+      const canExpand = !this.flat && (this.editable || subs.length > 0);
       const open = canExpand && !!this.expanded[o.id];
       const subDone = subs.filter((s) => done.has(s.id)).length;
       return {
@@ -66,6 +70,11 @@ export default class Checklist extends LightningElement {
     if (this.editable || !this.list.length) return this.heading;
     const done = new Set(this.checked || []);
     return `${this.heading} · ${this.list.filter((o) => done.has(o.id)).length} of ${this.list.length} done`;
+  }
+
+  /** The editor names each list in its own heading, so only tick mode shows one. */
+  get showTitle() {
+    return !this.editable;
   }
 
   get isEmpty() {
@@ -105,7 +114,9 @@ export default class Checklist extends LightningElement {
     const text = input.value.trim();
     if (!text) return;
     input.value = '';
-    this.update([...this.list, newObjective(text)]);
+    const item = newObjective(text);
+    if (this.flat) delete item.subs;
+    this.update([...this.list, item]);
   }
 
   handleAddSub(event) {

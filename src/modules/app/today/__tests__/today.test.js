@@ -1,7 +1,7 @@
 import { createElement } from 'lwc';
 import Today from 'app/today';
 import { SEED } from 'data/seed';
-import { ensureBlockIds } from 'data/model';
+import { ensureBlockIds, objectiveSummary } from 'data/model';
 import { getStore } from 'data/store';
 
 // Stored timetables always have row ids; the seed gets them on first save.
@@ -209,5 +209,88 @@ describe('objectives on the Now card', () => {
   it('shows no checklist for a block without objectives', () => {
     const el = mount(new Date(2026, 11, 14, 9, 30));
     expect(list(el)).toBeNull();
+  });
+});
+
+describe('before and after lists', () => {
+  const lists = {
+    before: [{ id: 'b1', text: 'Banana eaten' }, { id: 'b2', text: 'Gym bag packed' }],
+    after: [{ id: 'a1', text: 'Drink water' }, { id: 'a2', text: 'Log the workout' }]
+  };
+  const withLists = {
+    ...schedule,
+    blocks: schedule.blocks.map((b) => (b.key === 'gym'
+      ? { ...b, ...lists, objectives: [{ id: 'o1', text: 'Warm-up' }] } : b))
+  };
+  async function at(date) {
+    const el = mount(date);
+    el.schedule = withLists;
+    await flush();
+    return el;
+  }
+  const afterList = (el) => $(el, '.after-box app-checklist');
+  const cards = (el) => [...el.shadowRoot.querySelectorAll('.up')];
+
+  it('shows the before list on the card of the block coming up, and its after steps', async () => {
+    const el = await at(new Date(2026, 11, 14, 8, 25)); // Monday, gym at 8:30 is up next
+    const [next, later] = cards(el);
+    expect(next.querySelector('.label').textContent).toBe('Up next');
+    expect(next.querySelector('.before strong').textContent).toBe('Before you start');
+    expect(next.querySelector('.before span').textContent).toBe('Banana eaten · Gym bag packed');
+    expect(next.textContent).toContain('After: Drink water · Log the workout');
+    expect(later.querySelector('.before')).toBeNull();
+  });
+
+  it('shows the before list on After that too', async () => {
+    const el = await at(new Date(2026, 11, 14, 8, 15)); // Leave for gym next, then gym
+    const later = cards(el)[1];
+    expect(later.querySelector('.label').textContent).toBe('After that');
+    expect(later.querySelector('.before span').textContent).toBe('Banana eaten · Gym bag packed');
+  });
+
+  it('hints at the after list until done, then turns it into a checklist; Undo hides it', async () => {
+    const el = await at(new Date(2026, 11, 14, 9, 30));
+    expect(text(el, '.after-hint')).toBe('After you finish: Drink water · Log the workout');
+    expect(afterList(el)).toBeNull();
+    $(el, '.primary').click();
+    await flush();
+    expect($(el, '.after-hint')).toBeNull();
+    expect(afterList(el).items).toEqual(lists.after);
+    expect(afterList(el).heading).toBe('After you finish');
+    expect(afterList(el).flat).toBe(true);
+    $(el, '.undo').click();
+    await flush();
+    expect(afterList(el)).toBeNull();
+    expect(text(el, '.after-hint')).toBe('After you finish: Drink water · Log the workout');
+  });
+
+  it('shows no after list for a skipped block', async () => {
+    const el = await at(new Date(2026, 11, 14, 9, 30));
+    $(el, '.secondary').click();
+    await flush();
+    expect(afterList(el)).toBeNull();
+    expect($(el, '.after-hint')).toBeNull();
+  });
+
+  it('ticks after-steps for today only, without changing the objective count', async () => {
+    await getStore().setBlockStatus('2026-12-14', 'gym', 'done');
+    const el = await at(new Date(2026, 11, 14, 9, 30));
+    afterList(el).dispatchEvent(new CustomEvent('toggle', { detail: { id: 'a1' } }));
+    await flush();
+    expect(afterList(el).checked).toEqual(['a1']);
+    expect((await getStore().listBlockChecks('2026-12-14'))[0].checked).toEqual(['a1']);
+    const gymBlock = withLists.blocks.find((b) => b.key === 'gym');
+    expect(objectiveSummary(gymBlock.objectives, ['a1'])).toBe('0 of 1 objectives');
+    await getStore().setBlockStatus('2026-12-15', 'gym', 'done');
+    el.now = new Date(2026, 11, 15, 9, 30);
+    await flush();
+    expect(afterList(el).checked).toEqual([]);
+  });
+
+  it('shows neither list for a block without them', async () => {
+    const el = mount(new Date(2026, 11, 14, 8, 25));
+    await flush();
+    expect($(el, '.before')).toBeNull();
+    expect($(el, '.after-hint')).toBeNull();
   });
 });

@@ -24,7 +24,8 @@ export default class BlockForm extends LightningElement {
   }
   set block(value) {
     this._block = value || {};
-    this.draft = { ...this._block, days: [...(this._block.days || [])], objectives: [...(this._block.objectives || [])] };
+    this.draft = { ...this._block, days: [...(this._block.days || [])], objectives: [...(this._block.objectives || [])],
+      before: [...(this._block.before || [])], after: [...(this._block.after || [])] };
     this.errors = {};
     this.confirmDelete = false;
   }
@@ -113,8 +114,9 @@ export default class BlockForm extends LightningElement {
     this.confirmDelete = false;
   }
 
-  handleObjectives(event) {
-    this.draft = { ...this.draft, objectives: event.detail.items };
+  /** Objectives, before and after lists: data-list names which one changed. */
+  handleList(event) {
+    this.draft = { ...this.draft, [event.currentTarget.dataset.list]: event.detail.items };
     this.confirmDelete = false;
   }
 
@@ -135,7 +137,7 @@ export default class BlockForm extends LightningElement {
     const block = { ...this.draft, title: this.draft.title.trim(), optional: !!this.draft.optional };
     if (!block.end) block.end = null;
     if (!block.detail || !block.detail.trim()) delete block.detail;
-    if (!block.objectives.length) delete block.objectives;
+    for (const k of ['objectives', 'before', 'after']) if (!block[k].length) delete block[k];
     this.dispatchEvent(new CustomEvent('save', { detail: block }));
   }
 
