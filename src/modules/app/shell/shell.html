@@ -15,6 +15,10 @@
         <p lwc:if={showDate} class="date">{dateLabel}</p>
         <h1>{title}</h1>
       </div>
+      <button lwc:if={isToday} type="button" class="icon search" aria-label="Search" title="Search" onclick={handleSearch}>
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 1 0 0-14M16 16l4 4"></path></svg>
+      </button>
       <button lwc:if={isToday} type="button" class="icon bell" aria-label={bellLabel} title="Notifications" onclick={handleBell}>
         <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
           stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"></path></svg>

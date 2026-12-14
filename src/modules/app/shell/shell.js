@@ -307,6 +307,11 @@ export default class Shell extends LightningElement {
     return this.unreadCount ? `Notifications, ${this.unreadCount} unread` : 'Notifications';
   }
 
+  /** Search opens from its icon on Today (RT-89). */
+  handleSearch() {
+    this.screen = 'search';
+  }
+
   handleBell() {
     this.screen = 'notifications';
   }
