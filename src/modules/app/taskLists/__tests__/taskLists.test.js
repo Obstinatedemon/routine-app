@@ -62,9 +62,9 @@ describe('app-task-lists', () => {
     expect($(el, '.card form.add input').getAttribute('aria-label')).toBe('Add a task for this day');
   });
 
-  it('has five levels: Blocks, Day, Month, Year and Anytime', async () => {
+  it('has four levels: Day, Month, Year and Anytime, with no Blocks level (RT-84)', async () => {
     const el = await mount();
-    expect($$(el, '.level').map((b) => b.textContent)).toEqual(['Blocks', 'Day', 'Month', 'Year', 'Anytime']);
+    expect($$(el, '.level').map((b) => b.textContent)).toEqual(['Day', 'Month', 'Year', 'Anytime']);
   });
 
   it('adds a task to the day on show and saves it at that level', async () => {
@@ -179,38 +179,6 @@ describe('app-task-lists', () => {
     expect(saved.find((t) => t.text === 'Order protein powder').category).toBe('gym');
   });
 
-  it('lists today’s blocks and adds a task to one, for today only', async () => {
-    const el = await mount();
-    await level(el, 'blocks');
-    const titles = $$(el, '.block h2').map((h) => h.textContent);
-    const schedule = await getStore().getSchedule('2026-12-14');
-    expect(titles.length).toBe(new Set(blocksForDate(schedule, NOW).map((b) => b.key)).size);
-    expect(titles).toContain('Gym');
-
-    const gym = $$(el, '.block').find((s) => s.querySelector('h2').textContent === 'Gym');
-    gym.querySelector('.add-open').click();
-    await flush();
-    expect(el.shadowRoot.activeElement).toBe(gym.querySelector('form input'));
-    await add(el, 'Stretch hamstrings', 'form[data-key="gym"]');
-
-    expect(texts(el)).toEqual(['Stretch hamstrings']);
-    const [saved] = await getStore().listBlockItems('2026-12-14');
-    expect(saved).toMatchObject({ scope: 'block', scopeKey: '2026-12-14|gym', date: '2026-12-14', blockKey: 'gym', category: 'gym' });
-    await level(el, 'day');
-    expect(texts(el)).toEqual([]);
-  });
-
-  it('filters the blocks by category', async () => {
-    const el = await mount();
-    await level(el, 'blocks');
-    await chip(el, 'gym');
-    expect($$(el, '.block h2').map((h) => h.textContent)).toEqual(['Gym']);
-    await chip(el, 'sleep');
-    await chip(el, 'personal');
-    expect($$(el, '.block')).toHaveLength(0);
-    expect($(el, '.empty').textContent).toBe('No Personal blocks today.');
-  });
-
   it('says so when a save fails, and shows what is stored', async () => {
     const el = await mount();
     const save = jest.spyOn(getStore(), 'saveItem').mockRejectedValueOnce(new Error('offline'));
@@ -226,5 +194,119 @@ describe('app-task-lists', () => {
     el.addEventListener('close', close);
     $(el, '.back').click();
     expect(close).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('app-task-lists: a day shows its block tasks too (RT-84)', () => {
+  const btexts = (el) => $$(el, '.btask .text').map((n) => n.firstChild.textContent);
+  const lines = (el) => $$(el, '.btask .when').map((n) => n.textContent);
+  const item = (id, date, blockKey, text, over = {}) => ({ id, updatedAt: 1, deleted: false, kind: 'task', done: false, scope: 'block',
+    scopeKey: `${date}|${blockKey}`, date, blockKey, category: 'gym', text, ...over });
+
+  async function mountWithTasks() {
+    const v = await getStore().ensureSchedule('2026-12-14', SEED);
+    const withTasks = { ...v, blocks: v.blocks.map((b) => (b.key === 'gym'
+      ? { ...b, objectives: [{ id: 'o1', text: 'Warm-up', subs: [] }, { id: 'o2', text: 'Stretching', subs: [] }] } : b)) };
+    await getStore().saveSchedule(withTasks);
+    const el = createElement('app-task-lists', { is: TaskLists });
+    el.schedule = withTasks;
+    el.now = NOW;
+    document.body.appendChild(el);
+    await flush();
+    return el;
+  }
+
+  it('lists the timetable’s tasks and the ones added for the day, by block, above the extra tasks', async () => {
+    await getStore().saveItem(item('i1', '2026-12-14', 'gym', 'Foam roll', { done: true }));
+    await getStore().saveItem(item('i2', '2026-12-15', 'gym', 'Tomorrow only'));
+    const el = await mountWithTasks();
+    await add(el, 'Pay bills', '.card:not(.block-tasks) form.add');
+    expect($(el, '.block-tasks .card-title').textContent).toBe('From your timetable');
+    expect(btexts(el)).toEqual(['Warm-up', 'Stretching', 'Foam roll']);
+    expect(lines(el)).toEqual(['Gym · 8:30 AM', 'Gym · 8:30 AM', 'Gym · 8:30 AM']);
+    expect(texts(el)).toEqual(['Pay bills']); // the extra tasks, in their own card
+    expect($$(el, '.card-title').map((h) => h.textContent)).toEqual(['From your timetable', 'Extra tasks']);
+    expect($(el, '.period-text span').textContent).toBe('1 of 4 done');
+    // Only a task added for the day can be deleted here; the timetable's stay.
+    expect($$(el, '.btask .delete').map((b) => b.getAttribute('aria-label'))).toEqual(['Delete Foam roll']);
+  });
+
+  it('ticks a timetable task for that day, and an added one on itself; deletes an added one', async () => {
+    await getStore().saveItem(item('i1', '2026-12-14', 'gym', 'Foam roll'));
+    const el = await mountWithTasks();
+    const box = (i) => $$(el, '.btask input')[i];
+    box(1).checked = true;
+    box(1).dispatchEvent(new Event('change'));
+    await flush();
+    expect(await getStore().listBlockChecks('2026-12-14')).toMatchObject([{ blockKey: 'gym', checked: ['o2'] }]);
+    box(1).checked = false;
+    box(1).dispatchEvent(new Event('change'));
+    await flush();
+    expect((await getStore().listBlockChecks('2026-12-14'))[0].checked).toEqual([]);
+    box(2).checked = true;
+    box(2).dispatchEvent(new Event('change'));
+    await flush();
+    expect((await getStore().listBlockItems('2026-12-14'))[0].done).toBe(true);
+    expect($$(el, '.btask')[2].classList.contains('done')).toBe(true);
+    $(el, '.btask .delete').click();
+    await flush();
+    expect(btexts(el)).toEqual(['Warm-up', 'Stretching']);
+    expect(await getStore().listBlockItems('2026-12-14')).toEqual([]);
+  });
+
+  it('moves only extra tasks to the next day; block tasks stay with their block', async () => {
+    await getStore().saveItem(item('i1', '2026-12-14', 'gym', 'Foam roll'));
+    const el = await mountWithTasks();
+    await add(el, 'Pay bills', '.card:not(.block-tasks) form.add');
+    expect($(el, '.carry').textContent).toBe('Move 1 open task to tomorrow');
+    $(el, '.carry').click();
+    await flush();
+    expect(btexts(el)).toEqual(['Warm-up', 'Stretching', 'Foam roll']);
+    expect((await getStore().listBlockItems('2026-12-14')).map((i) => i.text)).toEqual(['Foam roll']);
+    expect((await getStore().listItems('day', '2026-12-15')).map((t) => t.text)).toEqual(['Pay bills']);
+    expect($(el, '.empty').textContent).toBe('No extra tasks. Only these can move to the next day.');
+  });
+
+  it('another day shows its own block tasks, with that day’s changes', async () => {
+    await getStore().saveItem(item('i2', '2026-12-15', 'gym', 'Tomorrow only'));
+    await getStore().saveDayPlan({ id: 'p1', updatedAt: 1, deleted: false, date: '2026-12-15', times: { gym: { start: '09:00', end: '11:00' } } });
+    const el = await mountWithTasks();
+    $(el, '[aria-label="Next day"]').click();
+    await flush();
+    expect(btexts(el)).toEqual(['Warm-up', 'Stretching', 'Tomorrow only']);
+    expect(lines(el)[0]).toBe('Gym · 9:00 AM');
+    // Sunday has no gym in the timetable.
+    $(el, '[aria-label="Previous day"]').click();
+    $(el, '[aria-label="Previous day"]').click();
+    await flush();
+    expect($(el, '.block-tasks')).toBeNull();
+  });
+
+  it('a day under a later timetable version shows that version’s tasks', async () => {
+    const el = await mountWithTasks();
+    const today = await getStore().getSchedule('2026-12-14');
+    await getStore().saveSchedule({ ...today, id: 'v2', effectiveFrom: '2026-12-15',
+      blocks: today.blocks.map((b) => (b.key === 'gym' ? { ...b, objectives: [{ id: 'n1', text: 'Deadlifts', subs: [] }] } : b)) });
+    $(el, '[aria-label="Next day"]').click();
+    await flush();
+    expect(btexts(el)).toEqual(['Deadlifts']);
+  });
+
+  it('filters block tasks by category and counts them on the chips', async () => {
+    const el = await mountWithTasks();
+    await add(el, 'Pay bills', '.card:not(.block-tasks) form.add');
+    const count = (id) => $(el, `.chip[data-id="${id}"] .count`).textContent;
+    expect([count('all'), count('gym'), count('personal')]).toEqual(['3', '2', '1']);
+    await chip(el, 'personal');
+    expect($(el, '.block-tasks')).toBeNull();
+    await chip(el, 'gym');
+    expect(btexts(el)).toEqual(['Warm-up', 'Stretching']);
+  });
+
+  it('shows no block tasks on a month, year or Anytime', async () => {
+    const el = await mountWithTasks();
+    await level(el, 'month');
+    expect($(el, '.block-tasks')).toBeNull();
+    expect($(el, '.card-title')).toBeNull();
   });
 });
