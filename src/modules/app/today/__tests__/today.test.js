@@ -521,14 +521,39 @@ describe('one task checklist in the running block (RT-78)', () => {
     expect(await getStore().listBlockChecks('2026-12-14')).toEqual([]); // not stored as a timetable tick
   });
 
-  it('shows the running block’s tasks only in the block, and other blocks’ in Tasks today', async () => {
+  const withWarmup = {
+    ...schedule,
+    blocks: schedule.blocks.map((b) => (b.key === 'gym' ? { ...b, objectives: [{ id: 'o1', text: 'Warm-up' }] } : b))
+  };
+  const extra = { updatedAt: 1, deleted: false, kind: 'task', done: false, scope: 'day', scopeKey: '2026-12-14', category: 'study', text: 'Call bank' };
+
+  it('lists the same tasks as Tasks › Day: every block’s, the running one too, then extras (RT-86)', async () => {
     await getStore().saveItem({ ...base, id: 'i1', scopeKey: '2026-12-14|gym', blockKey: 'gym', category: 'gym', text: 'Foam roll' });
     await getStore().saveItem({ ...base, id: 'i2', scopeKey: '2026-12-14|lunch', blockKey: 'lunch', category: 'meal', text: 'Pack salad' });
+    await getStore().saveItem({ ...extra, id: 'x1' });
     const el = mount(gymTime);
+    el.schedule = withWarmup;
     await flush();
-    const cardTasks = all(el, '.task-item .task-title');
-    expect(cardTasks.join(' ')).toContain('Pack salad');
-    expect(cardTasks.join(' ')).not.toContain('Foam roll');
+    expect(all(el, '.task-item .task-title')).toEqual(['Warm-up', 'Foam roll', 'Pack salad', 'Call bank']);
+    expect(all(el, '.task-item .task-meta')[0]).toBe('Gym · 8:30 AM');
+  });
+
+  it('ticks a timetable task and a block task from Tasks today where they are stored (RT-86)', async () => {
+    await getStore().saveItem({ ...base, id: 'i1', scopeKey: '2026-12-14|gym', blockKey: 'gym', category: 'gym', text: 'Foam roll' });
+    const el = mount(gymTime);
+    el.schedule = withWarmup;
+    await flush();
+    const boxes = [...el.shadowRoot.querySelectorAll('.task-item input')];
+    boxes[0].checked = true;
+    boxes[0].dispatchEvent(new CustomEvent('change'));
+    await flush();
+    boxes[1].checked = true;
+    boxes[1].dispatchEvent(new CustomEvent('change'));
+    await flush();
+    expect(await getStore().listBlockChecks('2026-12-14')).toMatchObject([{ blockKey: 'gym', checked: ['o1'] }]);
+    expect((await getStore().listBlockItems('2026-12-14'))[0].done).toBe(true);
+    expect(list(el).checked).toEqual(['o1', 'task:i1']); // the Now card agrees
+    expect(all(el, '.task-item.done .task-title')).toEqual(['Warm-up', 'Foam roll']);
   });
 });
 
