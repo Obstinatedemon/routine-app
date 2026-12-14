@@ -9,6 +9,7 @@ import { DEFAULT_STREAK_THRESHOLD, STREAK_THRESHOLDS } from 'data/streaks';
 import { deleteAccount } from 'data/auth';
 import { allowLaptopReminders, laptopPermission, remindersSupported } from 'data/reminders';
 import { backupName, exportData, importData, readBackup, saveBackup } from 'data/backup';
+import { allowPhoneCalendars, listPhoneCalendars, phoneCalendarAccess, phoneCalendarsSupported } from 'data/calendars';
 
 /**
  * Settings: quiet hours for reminders (RT-24) and when a day counts as complete
@@ -26,6 +27,7 @@ export default class Settings extends LightningElement {
 
   connectedCallback() {
     this.load();
+    this.loadCalendars();
     // Another device, or this screen, saved: show the stored values.
     this.unsubscribe = getStore().subscribe('settings', () => this.load());
   }
@@ -152,6 +154,7 @@ export default class Settings extends LightningElement {
     return {
       profile: 'profile name email phone mobile number birth birthday age gender city time zone weight height photo picture',
       reminders: 'reminders quiet hours notifications alarm silent do not disturb phone laptop device remind',
+      calendars: 'calendars calendar meetings events google microsoft outlook teams gmail',
       streaks: 'streaks day complete threshold percent goal',
       cat: `categories category colour color description ${this.categories.filter((c) => !c.deleted).map((c) => c.label).join(' ')}`,
       time: 'time extra clocks city time zone world clock',
@@ -173,7 +176,7 @@ export default class Settings extends LightningElement {
 
   get sec() {
     const out = {};
-    ['reminders', 'streaks', 'cat', 'time', 'account'].forEach((id) => {
+    ['reminders', 'calendars', 'streaks', 'cat', 'time', 'account'].forEach((id) => {
       // While searching, the sections that match show already open.
       const open = this.searching || Boolean(this.openSections[id]);
       out[id] = { show: this.matchesSetting(id), open, expanded: String(open), chevron: open ? '⌃' : '⌄' };
@@ -196,6 +199,63 @@ export default class Settings extends LightningElement {
   handleSection(event) {
     const id = event.currentTarget.dataset.id;
     this.openSections = { ...this.openSections, [id]: !this.openSections[id] };
+  }
+
+  // ---- Phone calendars (RT-33) ----
+
+  calendarsSupported = phoneCalendarsSupported();
+  /** @type {'granted' | 'denied' | 'prompt' | 'unsupported'} */
+  calendarAccess = 'unsupported';
+  /** @type {import('data/calendars').CalendarAccountGroup[]} */
+  calendarList = [];
+  calendarError = '';
+
+  async loadCalendars() {
+    if (!this.calendarsSupported) return;
+    try {
+      this.calendarAccess = await phoneCalendarAccess();
+      this.calendarList = this.calendarAccess === 'granted' ? await listPhoneCalendars() : [];
+      this.calendarError = '';
+    } catch (e) {
+      console.error('Calendars', e);
+      this.calendarError = 'Couldn’t read the phone’s calendars. Try again.';
+    }
+  }
+
+  async handleAllowCalendars() {
+    this.calendarAccess = await allowPhoneCalendars();
+    await this.loadCalendars();
+  }
+
+  get canAskCalendars() {
+    return this.calendarAccess === 'prompt';
+  }
+
+  get calendarText() {
+    if (this.calendarAccess === 'granted') {
+      return this.calendarList.length
+        ? 'Choose the calendars whose meetings show in Routine. Routine only reads them.'
+        : 'No calendars on this phone yet.';
+    }
+    if (this.calendarAccess === 'denied') return 'Calendar access is off. Turn it on in Android Settings › Apps › Routine › Permissions.';
+    return 'Allow calendar access to show your meetings in Routine.';
+  }
+
+  get calendarGroups() {
+    const on = new Set((this.settings && this.settings.phoneCalendars) || []);
+    return this.calendarList.map((g) => ({
+      key: `${g.kind}|${g.account}`,
+      title: `${g.kind} · ${g.account}`,
+      calendars: g.calendars.map((c) => ({ id: c.id, name: c.name, on: on.has(c.id), dotStyle: `background: ${c.color}` }))
+    }));
+  }
+
+  handleCalendarToggle(event) {
+    const id = event.target.dataset.id;
+    const on = new Set((this.settings && this.settings.phoneCalendars) || []);
+    if (event.target.checked) on.add(id);
+    else on.delete(id);
+    this.save({ phoneCalendars: [...on] });
   }
 
   // ---- Which devices remind (RT-32), laptop permission (RT-31) ----

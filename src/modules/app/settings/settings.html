@@ -56,6 +56,35 @@
       </template>
     </section>
 
+    <section lwc:if={sec.calendars.show} class="card" aria-labelledby="calendars-heading">
+      <h2 id="calendars-heading">
+        <button type="button" class="sec-head" data-id="calendars" aria-expanded={sec.calendars.expanded} onclick={handleSection}>
+          <span>Calendars</span><span class="chev" aria-hidden="true">{sec.calendars.chevron}</span>
+        </button>
+      </h2>
+      <template lwc:if={sec.calendars.open}>
+        <template lwc:if={calendarsSupported}>
+          <p class="hint cal-state">{calendarText}</p>
+          <button lwc:if={canAskCalendars} type="button" class="later allow-calendars" onclick={handleAllowCalendars}>Allow calendar access</button>
+          <p lwc:if={calendarError} class="error" role="alert">{calendarError}</p>
+          <template for:each={calendarGroups} for:item="g">
+            <fieldset key={g.key} class="cal-group">
+              <legend>{g.title}</legend>
+              <template for:each={g.calendars} for:item="c">
+                <label key={c.id} class="cal-row">
+                  <input type="checkbox" class="cal-check" data-id={c.id} checked={c.on} onchange={handleCalendarToggle} />
+                  <span class="cal-dot" style={c.dotStyle} aria-hidden="true"></span>
+                  <span>{c.name}</span>
+                </label>
+              </template>
+            </fieldset>
+          </template>
+          <p class="hint">To add a Google or Outlook account, add it in your phone’s Settings › Accounts (for Outlook, turn on “Sync calendars” in the Outlook app).</p>
+        </template>
+        <p lwc:else class="hint web-cal">Choose calendars in the Routine phone app. Connecting Google and Microsoft accounts on the web comes next.</p>
+      </template>
+    </section>
+
     <section lwc:if={sec.streaks.show} class="card" aria-labelledby="streaks-heading">
       <h2 id="streaks-heading">
         <button type="button" class="sec-head" data-id="streaks" aria-expanded={sec.streaks.expanded} onclick={handleSection}>

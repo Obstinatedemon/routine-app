@@ -63,4 +63,6 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Meetings from the phone's calendars, read-only (RT-33) -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
 </manifest>
