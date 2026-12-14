@@ -148,6 +148,22 @@ export async function openFile(ref) {
   return true;
 }
 
+/**
+ * The file's bytes as base64, or '' when it isn't on this device.
+ * Used only to send a photo to the AI the owner chose (RT-68).
+ * @param {FileRef} ref
+ * @returns {Promise<string>}
+ */
+export async function fileBase64(ref) {
+  try {
+    if (native()) return String((await Filesystem.readFile({ path: pathOf(ref), directory: Directory.Data })).data || '');
+    const kept = await idb('readonly', (s) => s.get(ref.id));
+    return kept ? await readBlob(new Blob([kept.bytes], { type: kept.type }), 'base64') : '';
+  } catch {
+    return '';
+  }
+}
+
 /** Deletes the file from this device, if it is here. @param {FileRef} ref */
 export async function deleteFile(ref) {
   try {

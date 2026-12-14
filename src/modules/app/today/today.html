@@ -19,6 +19,12 @@
       <p lwc:if={dayStreak} class="streak">{dayStreak}</p>
     </section>
 
+    <section lwc:if={checkin} class="checkin" aria-label="Check-in">
+      <strong class="c-title">{checkin.title}</strong>
+      <p class="c-body">{checkin.body}</p>
+      <button type="button" class="open-chat" onclick={handleOpenChat}>Open chat</button>
+    </section>
+
     <section lwc:if={noTimetable} class="first-block" aria-label="Your timetable">
       <p>Your timetable is empty. Add the blocks of your day to see them here.</p>
       <button type="button" class="add-first" onclick={handleAddFirst}>Add your first block</button>

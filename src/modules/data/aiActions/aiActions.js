@@ -183,6 +183,35 @@ export async function reportReply(store, { provider, reply, reason }) {
   return log(store, { provider, kind: 'report', summary: `Reported a reply: ${reason}` });
 }
 
+export const GYM_NOTE = 'Photos can’t measure body fat or muscle precisely. This is only a rough visual comparison, not a medical or fitness assessment.';
+
+/**
+ * Compare gym progress photos (RT-68). Only with "Analyse with AI" on; the
+ * photos go to the chosen AI for this one comparison, and the answer always
+ * says that photos can't measure body fat or muscle.
+ * @param {import('data/store').Store} store
+ * @param {{ provider?: import('data/ai').AiProvider, older: string, newer: string, images: { mimeType: string, data: string }[] }} q
+ * @param {Date} [now]
+ * @returns {Promise<{ reply: string, blocked?: boolean }>}
+ */
+export async function compareGymPhotos(store, { provider, older, newer, images }, now = new Date()) {
+  const ai = aiOf(await store.getSettings());
+  if (!ai.gymAnalysis) return { reply: 'Turn on “Analyse with AI” first. No photo left this phone.', blocked: true };
+  const p = provider || ai.provider;
+  const allowed = canAsk(ai, p);
+  if (!allowed.ok) return { reply: allowed.reason, blocked: true };
+  if (!images.length) return { reply: 'Those photos aren’t on this phone.', blocked: true };
+  const limit = useRequest(now);
+  if (!limit.ok) return { reply: limit.message, blocked: true };
+  const system = [systemPrompt('read'),
+    'You compare gym progress photos. Describe only visible changes in posture, shape and definition, kindly and neutrally.',
+    'Never estimate body fat, weight or muscle mass, never diagnose, and never give diet, supplement or medical advice.'].join('\n');
+  const raw = await sendToProvider(p, { system, messages: [{ role: 'user',
+    text: `Compare my progress photos from ${older} (first) and ${newer} (after), front, side and back where present.`, images }] });
+  await log(store, { provider: p, kind: 'read', summary: `${AI_PROVIDERS[p].label} compared ${images.length} gym photos (${older} and ${newer})` });
+  return { reply: `${String(raw || '').trim()}\n\n${GYM_NOTE}` };
+}
+
 /**
  * Ask the assistant. Checks the level, consent and key, answers unsafe
  * questions locally, counts the request, sends only allowed data, logs the

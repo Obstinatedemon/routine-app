@@ -640,3 +640,16 @@ describe('app-settings: AI assistant (RT-64, RT-38, RT-39)', () => {
     expect(JSON.parse(localStorage.getItem('routine:aiKeys'))).toEqual({});
   });
 });
+
+describe('app-settings: check-ins (RT-69)', () => {
+  it('turns off asking about missed blocks and evening check-ins', async () => {
+    const el = await mount();
+    expect($(el, '.evening-checkins').getAttribute('aria-checked')).toBe('true');
+    $(el, '.ask-missed').click();
+    await flush();
+    $(el, '.evening-checkins').click();
+    await flush();
+    expect((await store.getSettings()).ai).toMatchObject({ askMissed: false, eveningCheckins: false });
+    expect($(el, '.ask-missed').getAttribute('aria-checked')).toBe('false');
+  });
+});

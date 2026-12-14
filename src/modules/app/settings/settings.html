@@ -182,6 +182,20 @@
             </div>
           </div>
         </template>
+        <button type="button" class="switch-row evening-checkins" role="switch" aria-checked={eveningChecked} onclick={handleEveningCheckins}>
+          <span class="switch-text">
+            <span>Evening check-ins</span>
+            <small>A friendly word about the day on Today and in Notifications. It never changes anything.</small>
+          </span>
+          <span class="track" aria-hidden="true"><span class="knob"></span></span>
+        </button>
+        <button type="button" class="switch-row ask-missed" role="switch" aria-checked={askMissedChecked} onclick={handleAskMissed}>
+          <span class="switch-text">
+            <span>Ask about missed blocks</span>
+            <small>Off: evening check-ins don’t mention what wasn’t ticked.</small>
+          </span>
+          <span class="track" aria-hidden="true"><span class="knob"></span></span>
+        </button>
         <p class="hint">Gemini runs through Routine’s Firebase project. Claude and ChatGPT use your own API key, kept only on this device and paid by you. The AI never deletes data or changes these settings.</p>
       </template>
     </section>

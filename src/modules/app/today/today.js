@@ -1,5 +1,6 @@
 import { LightningElement, api } from 'lwc';
 import { getStore } from 'data/store';
+import { currentCheckin, slotOf } from 'data/checkins';
 import { meetingRows, setPlacement } from 'data/meetings';
 import {
   blocksForDate, blockNotes, categoryInfo, currentAndNext, dateKey, dayOf, daySeconds, todayKey, fmtClock, fmtMinutes, plansByDate, taskWhen, todaysTasks, upcomingBlocks
@@ -64,6 +65,9 @@ export default class Today extends LightningElement {
   remarkFor = '';
   connected = false;
   unsubscribe;
+  /** The friendly check-in on show (RT-69), and the part of the day it is for. */
+  checkin = null;
+  checkinSlot;
 
   /** The current time, updated by the shell every second. */
   @api
@@ -73,13 +77,14 @@ export default class Today extends LightningElement {
   set now(value) {
     this._now = value;
     if (this.connected && todayKey(value) !== this.loadedFor) this.loadMarks();
+    if (this.connected && slotOf(value) !== this.checkinSlot) this.loadCheckin();
   }
 
   connectedCallback() {
     this.connected = true;
     const store = getStore();
     const offs = [
-      store.subscribe('blockLogs', () => this.loadMarks()),
+      store.subscribe('blockLogs', () => { this.loadMarks(); this.loadCheckin(); }),
       store.subscribe('blockChecks', () => this.loadMarks()),
       store.subscribe('settings', () => { this.refreshStreaks(); this.loadClocks(); }),
       store.subscribe('dayPlans', () => this.loadPlans()),
@@ -89,6 +94,21 @@ export default class Today extends LightningElement {
     this.unsubscribe = () => offs.forEach((off) => off());
     this.loadMarks();
     this.loadClocks();
+    this.loadCheckin();
+  }
+
+  async loadCheckin() {
+    this.checkinSlot = slotOf(this._now);
+    try {
+      this.checkin = await currentCheckin(getStore(), this._now);
+    } catch (e) {
+      console.error('Check-in', e);
+    }
+  }
+
+  /** "Open chat": the assistant opens with the check-in's question ready; nothing is sent or changed. */
+  handleOpenChat() {
+    this.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'assistant', draft: this.checkin.ask } }));
   }
 
   /** Time zones the owner added in Settings (RT-57). */

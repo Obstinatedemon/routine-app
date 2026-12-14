@@ -219,7 +219,11 @@ export default class Shell extends LightningElement {
     this.refocusMenuButton = true;
   }
 
+  /** A question to put in the Assistant box (a check-in's "Open chat"). */
+  assistantDraft = '';
+
   handleNavigate(event) {
+    this.assistantDraft = event.detail.draft || '';
     this.screen = event.detail.screen;
     this.closeMenu();
   }

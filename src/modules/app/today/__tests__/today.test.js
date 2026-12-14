@@ -709,3 +709,25 @@ describe('meetings on Today (RT-35)', () => {
     expect(all(el, '.meet .m-title')).toEqual(['Coach call']);
   });
 });
+
+describe('check-ins (RT-69)', () => {
+  it('shows the evening check-in and opens the chat with its question, changing nothing', async () => {
+    await getStore().saveSchedule({ ...schedule, effectiveFrom: '2026-12-01' });
+    await getStore().saveSettings({ id: 's', updatedAt: 1, deleted: false, ai: { level: 'suggest' } });
+    const el = mount(new Date(2026, 11, 14, 19, 30));
+    await flush();
+    await flush();
+    expect(text(el, '.checkin .c-title')).toBe('How did today go?');
+    const go = jest.fn();
+    el.addEventListener('navigate', go);
+    $(el, '.checkin .open-chat').click();
+    expect(go.mock.calls[0][0].detail).toEqual({ screen: 'assistant', draft: expect.stringMatching(/^I missed /) });
+    expect(await getStore().listBlockLogs('2026-12-14', '2026-12-14')).toEqual([]);
+  });
+
+  it('shows none while the assistant is off', async () => {
+    const el = mount(new Date(2026, 11, 14, 19, 30));
+    await flush();
+    expect($(el, '.checkin')).toBeNull();
+  });
+});

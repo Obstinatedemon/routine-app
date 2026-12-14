@@ -311,6 +311,22 @@ export default class Settings extends LightningElement {
     this.save({ ai });
   }
 
+  get eveningChecked() {
+    return String(this.ai.eveningCheckins !== false);
+  }
+
+  get askMissedChecked() {
+    return String(this.ai.askMissed !== false);
+  }
+
+  handleEveningCheckins() {
+    this.saveAi({ ...this.ai, eveningCheckins: this.eveningChecked !== 'true' });
+  }
+
+  handleAskMissed() {
+    this.saveAi({ ...this.ai, askMissed: this.askMissedChecked !== 'true' });
+  }
+
   handleAiLevel(event) {
     this.saveAi({ ...this.ai, level: event.target.value });
   }

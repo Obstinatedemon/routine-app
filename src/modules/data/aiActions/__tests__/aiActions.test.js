@@ -2,7 +2,7 @@ import { createLocalStore } from 'data/store';
 import { SEED } from 'data/seed';
 import { ensureBlockIds } from 'data/model';
 import { grantConsent, sendToProvider } from 'data/ai';
-import { applyProposal, ask, describe as describeProposal, listLog, parseReply, reportReply, undoChange, validProposal } from 'data/aiActions';
+import { GYM_NOTE, applyProposal, ask, compareGymPhotos, describe as describeProposal, listLog, parseReply, reportReply, undoChange, validProposal } from 'data/aiActions';
 
 jest.mock('data/ai', () => {
   const actual = jest.requireActual('data/ai');
@@ -161,5 +161,29 @@ describe('voice actions and uploads (RT-65, RT-66)', () => {
     expect((await ask(store, { text: 'Read my run', images: img }, now)).reply).toMatch(/5.2 km/);
     expect(sendToProvider.mock.calls[0][1].messages.pop().images).toEqual(img);
     expect(sendToProvider.mock.calls[0][1].system).toMatch(/first list what you read/);
+  });
+});
+
+describe('gym photo comparison (RT-68)', () => {
+  const images = [{ mimeType: 'image/jpeg', data: 'A' }, { mimeType: 'image/jpeg', data: 'B' }];
+
+  it('sends nothing while “Analyse with AI” is off', async () => {
+    await setAi(grantConsent({ level: 'read' }, 'gemini', ['timetable']));
+    const r = await compareGymPhotos(store, { older: '2026-11-14', newer: '2026-12-14', images }, now);
+    expect(r.blocked).toBe(true);
+    expect(sendToProvider).not.toHaveBeenCalled();
+  });
+
+  it('with it on, sends the photos to the chosen AI once and always says photos can’t measure body fat', async () => {
+    await setAi({ ...grantConsent({ level: 'read' }, 'gemini', ['timetable']), gymAnalysis: true });
+    sendToProvider.mockResolvedValue('Shoulders look broader; posture is more upright.');
+    const r = await compareGymPhotos(store, { older: '2026-11-14', newer: '2026-12-14', images }, now);
+    expect(r.reply).toBe(`Shoulders look broader; posture is more upright.\n\n${GYM_NOTE}`);
+    expect(sendToProvider).toHaveBeenCalledTimes(1);
+    const [provider, req] = sendToProvider.mock.calls[0];
+    expect(provider).toBe('gemini');
+    expect(req.messages[0].images).toEqual(images);
+    expect(req.system).toMatch(/Never estimate body fat/);
+    expect((await listLog(store))[0].summary).toBe('Gemini compared 2 gym photos (2026-11-14 and 2026-12-14)');
   });
 });

@@ -202,3 +202,6 @@ input.round:checked {
 @media (prefers-color-scheme: dark) {
   .e-chip.done { color: #4ade80; }
 }
+.checkin { display: grid; gap: 6px; margin: 0 0 12px; padding: 12px 14px; border-radius: var(--radius); background: #e6f4f1; color: #0b3d37; }
+.checkin .c-body { margin: 0; line-height: 1.4; }
+.checkin .open-chat { justify-self: start; min-height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: #0f766e; color: #fff; font: 600 15px var(--font); }
