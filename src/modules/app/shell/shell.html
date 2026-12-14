@@ -40,6 +40,10 @@
         <app-task-lists schedule={schedule} now={now} onclose={handleBackToToday}></app-task-lists>
       </template>
 
+      <template lwc:elseif={isGoals}>
+        <app-goals now={now} onclose={handleBackToToday}></app-goals>
+      </template>
+
       <template lwc:elseif={isHistory}>
         <app-history now={now} onopenday={handleOpenDay} onclose={handleBackToToday}></app-history>
       </template>
