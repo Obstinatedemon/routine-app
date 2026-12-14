@@ -121,7 +121,7 @@ Forty-six requirements cover the core app, the web app, calendars and focus mode
 | FR-14 | Tasks and notes at five levels: block, day, month, year and global, filterable by category (TaskLists) | Must | Each item appears only at its own level; the category filter hides other categories |
 | FR-15 | Move unfinished day tasks to the next day | Could | One action moves all open tasks |
 | FR-16 | Search across notes | Could | Results appear as the user types |
-| FR-17 | Reminder 5 minutes before and at the start of each block, also when the app is closed | Must | Fires within 1 minute on the owner's phone; reschedules after a timetable edit |
+| FR-17 | Reminder before each block (5 minutes by default; 10 minutes, 1 hour or only at the start can be chosen per block) and at its start, also when the app is closed | Must | Fires within 1 minute on the owner's phone; reschedules after a timetable edit |
 | FR-18 | Per-block reminder on/off and quiet hours | Should | No reminders fire for switched-off blocks or in quiet hours |
 | FR-19 | Sign in with Google; Sign in with Apple on iOS | Must | Signing in on a second device shows the same data |
 | FR-20 | Sync across devices and full offline use | Must | Changes made offline sync on reconnect; the newer change wins |

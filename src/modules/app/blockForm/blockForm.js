@@ -1,4 +1,5 @@
 import { LightningElement, api } from 'lwc';
+import { DEFAULT_REMIND_BEFORE, REMIND_OPTIONS } from 'data/reminders';
 import {
   CATEGORIES, WEEK, categoryInfo, findOverlaps, validateBlock, toTimeInput, fromTimeInput,
   resolveRepeat, repeatMode, fmtDayDate
@@ -122,6 +123,13 @@ export default class BlockForm extends LightningElement {
     this.confirmDelete = false;
   }
 
+  /** When the first reminder comes; 5 minutes before unless the block says otherwise. */
+  get remindOptions() {
+    const current = this.draft.remindBefore === undefined || this.draft.remindBefore === ''
+      ? DEFAULT_REMIND_BEFORE : Number(this.draft.remindBefore);
+    return REMIND_OPTIONS.map((o) => ({ ...o, selected: o.value === current }));
+  }
+
   get optionalChecked() {
     return String(!!this.draft.optional);
   }
@@ -191,6 +199,12 @@ export default class BlockForm extends LightningElement {
     if (!block.detail || !block.detail.trim()) delete block.detail;
     for (const k of ['objectives', 'before', 'after']) if (!block[k].length) delete block[k];
     if (!block.askRemark) delete block.askRemark;
+    // Only a choice other than the default is stored.
+    if (block.remindBefore === undefined || block.remindBefore === '' || Number(block.remindBefore) === DEFAULT_REMIND_BEFORE) {
+      delete block.remindBefore;
+    } else {
+      block.remindBefore = Number(block.remindBefore);
+    }
     delete block.applyFrom;
     this.dispatchEvent(new CustomEvent('save', { detail: { ...block, applyFrom: this.applyFromValue } }));
   }

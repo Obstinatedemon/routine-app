@@ -401,3 +401,45 @@ describe('changes start on', () => {
     expect(onDelete.mock.calls[0][0].detail).toEqual({ id: 'g1', applyFrom: '2026-12-21' });
   });
 });
+
+describe('reminder', () => {
+  const select = (el) => $(el, 'select[name="remindBefore"]');
+  const chosen = (el) => [...select(el).options].find((o) => o.selected).textContent;
+  function save(el) {
+    const onSave = jest.fn();
+    el.addEventListener('save', onSave);
+    $(el, 'form').dispatchEvent(new CustomEvent('submit', { cancelable: true }));
+    return onSave.mock.calls[0][0].detail;
+  }
+  async function choose(el, value) {
+    select(el).value = String(value);
+    select(el).dispatchEvent(new CustomEvent('change'));
+    await flush();
+  }
+
+  it('offers 5, 10 or 60 minutes before, or only at the start; 5 by default and not stored', () => {
+    const el = mount(gym);
+    expect([...select(el).options].map((o) => o.textContent))
+      .toEqual(['5 minutes before', '10 minutes before', '1 hour before', 'Only when it starts']);
+    expect(chosen(el)).toBe('5 minutes before');
+    expect(save(el)).not.toHaveProperty('remindBefore');
+  });
+
+  it('saves another choice as minutes', async () => {
+    const el = mount(gym);
+    await choose(el, 60);
+    expect(save(el).remindBefore).toBe(60);
+  });
+
+  it('shows and keeps "only when it starts"', async () => {
+    const el = mount({ ...gym, remindBefore: 0 });
+    expect(chosen(el)).toBe('Only when it starts');
+    expect(save(el).remindBefore).toBe(0);
+  });
+
+  it('drops the field when set back to the default', async () => {
+    const el = mount({ ...gym, remindBefore: 10 });
+    await choose(el, 5);
+    expect(save(el)).not.toHaveProperty('remindBefore');
+  });
+});

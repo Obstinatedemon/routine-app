@@ -1,0 +1,10 @@
+<template>
+  <section lwc:if={copy} class="card" aria-labelledby="reminders-h">
+    <h2 id="reminders-h">{copy.title}</h2>
+    <p>{copy.text}</p>
+    <div class="actions">
+      <button type="button" class="secondary" onclick={handleLater}>Not now</button>
+      <button lwc:if={copy.action} type="button" class="primary" onclick={handleAction}>{copy.action}</button>
+    </div>
+  </section>
+</template>

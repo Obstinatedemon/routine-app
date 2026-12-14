@@ -51,6 +51,16 @@
       </button>
 
       <label class="field">
+        <span>Reminder</span>
+        <select name="remindBefore" onchange={handleInput}>
+          <template for:each={remindOptions} for:item="o">
+            <option key={o.value} value={o.value} selected={o.selected}>{o.label}</option>
+          </template>
+        </select>
+      </label>
+      <p class="hint">A second reminder comes when the block starts.</p>
+
+      <label class="field">
         <span>Detail (optional)</span>
         <input name="detail" type="text" value={draft.detail} oninput={handleInput}
           placeholder="e.g. Warm-up, lifting, stretching" autocomplete="off" />

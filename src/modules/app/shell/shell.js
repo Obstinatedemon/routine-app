@@ -3,6 +3,7 @@ import { SEED } from 'data/seed';
 import { getStore } from 'data/store';
 import { signOut, watchUser } from 'data/auth';
 import { dateKey } from 'data/model';
+import { onReminderTap, syncReminders } from 'data/reminders';
 
 export default class Shell extends LightningElement {
   // In LWC OSS every class field is reactive: reassigning it re-renders the template.
@@ -21,7 +22,14 @@ export default class Shell extends LightningElement {
   user = undefined;
   timer;
   unsubscribe;
+  unsubscribeLogs;
+  syncTimer;
+  stopReminderTap;
   stopWatchingUser;
+  // Back in front (from Android settings or after a while away): plan again.
+  onVisible = () => {
+    if (document.visibilityState === 'visible' && this.user) this.queueReminderSync();
+  };
 
   // Same lifecycle hooks as on the platform.
   connectedCallback() {
@@ -32,6 +40,12 @@ export default class Shell extends LightningElement {
       this.user = user;
       if (user) this.startData();
     });
+    // Tapping a reminder opens Today.
+    this.stopReminderTap = onReminderTap(() => {
+      this.screen = 'today';
+      this.menuOpen = false;
+    });
+    document.addEventListener('visibilitychange', this.onVisible);
     this.timer = setInterval(() => {
       this.now = new Date(); // a new object -> LWC sees the change -> countdown updates
       if (this.user && dateKey(this.now) !== this.loadedFor) this.load(); // past midnight: today's version
@@ -40,6 +54,9 @@ export default class Shell extends LightningElement {
 
   disconnectedCallback() {
     clearInterval(this.timer); // always clean up timers, or they leak
+    document.removeEventListener('visibilitychange', this.onVisible);
+    clearTimeout(this.syncTimer);
+    if (this.stopReminderTap) this.stopReminderTap();
     this.stopData();
     if (this.stopWatchingUser) this.stopWatchingUser();
   }
@@ -48,12 +65,17 @@ export default class Shell extends LightningElement {
     const store = getStore();
     // Any saved timetable change re-reads the schedule, so Today updates at once.
     this.unsubscribe = store.subscribe('scheduleVersions', () => this.load());
+    // Marking a block done or skipped cancels its remaining reminder.
+    this.unsubscribeLogs = store.subscribe('blockLogs', () => this.queueReminderSync());
     this.init(store);
   }
 
   stopData() {
     if (this.unsubscribe) this.unsubscribe();
     this.unsubscribe = undefined;
+    if (this.unsubscribeLogs) this.unsubscribeLogs();
+    this.unsubscribeLogs = undefined;
+    clearTimeout(this.syncTimer);
     this.schedule = null;
     this.loadedFor = '';
     this.screen = 'today';
@@ -72,12 +94,30 @@ export default class Shell extends LightningElement {
     const today = dateKey(new Date());
     this.loadedFor = today;
     this.schedule = await store.ensureSchedule(today, SEED);
+    this.queueReminderSync();
   }
 
   async load() {
     const today = dateKey(new Date());
     this.loadedFor = today;
     this.schedule = await getStore().getSchedule(today);
+    this.queueReminderSync();
+  }
+
+  /**
+   * Plan reminders again shortly. Several changes in a row (an edit that saves
+   * two versions, a sync burst) lead to one plan.
+   * @param {number} [delay]
+   */
+  queueReminderSync(delay = 1500) {
+    clearTimeout(this.syncTimer);
+    this.syncTimer = setTimeout(() => {
+      syncReminders(getStore()).catch((e) => console.error('Reminders', e));
+    }, delay);
+  }
+
+  handleRemindersChanged() {
+    this.queueReminderSync(0);
   }
 
   handleMenu() {
