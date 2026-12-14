@@ -47,6 +47,9 @@ export function createFirestoreStore(db, uid, { onError = defaultOnError } = {})
         .filter((v) => v.effectiveFrom <= date)
         .sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom))[0] || null;
     },
+    async listSchedules() {
+      return live(await getDocs(col('scheduleVersions'))).sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom));
+    },
     async ensureSchedule(today, starter) {
       return ensureScheduleIn(this, today, starter);
     },

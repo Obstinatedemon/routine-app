@@ -10,6 +10,7 @@ function mount(block, blocks = [gym, lunch]) {
   const el = createElement('app-block-form', { is: BlockForm });
   el.block = block;
   el.blocks = blocks;
+  el.today = '2026-12-14';
   document.body.appendChild(el);
   return el;
 }
@@ -149,7 +150,7 @@ describe('app-block-form', () => {
     expect($(el, '.danger').textContent).toBe('Tap again to delete');
     $(el, '.danger').click();
     expect(onDelete).toHaveBeenCalledTimes(1);
-    expect(onDelete.mock.calls[0][0].detail).toEqual({ id: 'g1' });
+    expect(onDelete.mock.calls[0][0].detail).toEqual({ id: 'g1', applyFrom: '2026-12-14' });
   });
 });
 
@@ -334,5 +335,69 @@ describe('repeat dates', () => {
     expect($(el, '.warning')).toBeNull();
     await set(el, 'startDate', '2026-12-01');
     expect($(el, '.warning')).not.toBeNull();
+  });
+});
+
+describe('changes start on', () => {
+  const from = (el) => $(el, '[name="applyFrom"]');
+  function submit(el) {
+    const onSave = jest.fn();
+    el.addEventListener('save', onSave);
+    $(el, 'form').dispatchEvent(new CustomEvent('submit', { cancelable: true }));
+    return onSave.mock.calls.length ? onSave.mock.calls[0][0].detail : null;
+  }
+
+  it('starts today by default, and can’t go earlier', () => {
+    const el = mount(gym);
+    expect(from(el).value).toBe('2026-12-14');
+    expect(from(el).min).toBe('2026-12-14');
+    expect(submit(el)).toMatchObject({ id: 'g1', applyFrom: '2026-12-14' });
+  });
+
+  it('starts on the date given by the screen, such as a planned change', () => {
+    const el = createElement('app-block-form', { is: BlockForm });
+    Object.assign(el, { block: gym, blocks: [gym], today: '2026-12-14', applyFrom: '2026-12-21' });
+    document.body.appendChild(el);
+    expect(from(el).value).toBe('2026-12-21');
+  });
+
+  it('saves with the date the user picks', async () => {
+    const el = mount(gym);
+    from(el).value = '2026-12-21';
+    from(el).dispatchEvent(new CustomEvent('change'));
+    await flush();
+    const saved = submit(el);
+    expect(saved).toMatchObject({ key: 'gym', applyFrom: '2026-12-21' });
+  });
+
+  it('refuses a past date, for saving and for deleting', async () => {
+    const el = mount(gym);
+    from(el).value = '2026-12-13';
+    from(el).dispatchEvent(new CustomEvent('change'));
+    await flush();
+    expect(submit(el)).toBeNull();
+    await flush();
+    expect($(el, '[name="applyFrom"] + .error').textContent).toBe('Pick today or a later date.');
+    expect(from(el).getAttribute('aria-invalid')).toBe('true');
+    const onDelete = jest.fn();
+    el.addEventListener('delete', onDelete);
+    $(el, '.danger').click();
+    await flush();
+    $(el, '.danger').click();
+    expect(onDelete).not.toHaveBeenCalled();
+  });
+
+  it('names the date when deleting from a later day', async () => {
+    const el = mount(gym);
+    from(el).value = '2026-12-21';
+    from(el).dispatchEvent(new CustomEvent('change'));
+    await flush();
+    $(el, '.danger').click();
+    await flush();
+    expect($(el, '.danger').textContent).toBe('Tap again to delete from Mon 21 Dec');
+    const onDelete = jest.fn();
+    el.addEventListener('delete', onDelete);
+    $(el, '.danger').click();
+    expect(onDelete.mock.calls[0][0].detail).toEqual({ id: 'g1', applyFrom: '2026-12-21' });
   });
 });

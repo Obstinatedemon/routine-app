@@ -1,7 +1,7 @@
 <template>
   <div class="wrap">
     <template lwc:if={editing}>
-      <app-block-form block={editing} blocks={allBlocks}
+      <app-block-form block={editing} blocks={allBlocks} today={today} apply-from={applyFrom}
         onsave={handleSave} ondelete={handleDelete} oncancel={handleCancel}></app-block-form>
     </template>
 
@@ -19,6 +19,10 @@
       </div>
 
       <p lwc:if={message} class="message" role="status">{message}</p>
+      <div lwc:if={planned} class="planned">
+        <span>{planned.text}</span>
+        <button type="button" class="link" onclick={handleTogglePlanned}>{planned.action}</button>
+      </div>
 
       <section class="card">
         <p class="label">{selectedLabel}</p>
@@ -34,7 +38,7 @@
           </template>
         </ul>
       </section>
-      <p class="hint">Changes apply from today. Past days keep the timetable they had.</p>
+      <p class="hint">Each change starts on the date you pick, today by default. Earlier days keep the timetable they had.</p>
     </template>
   </div>
 </template>
