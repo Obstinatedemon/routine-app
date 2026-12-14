@@ -149,6 +149,18 @@ describe('app-shell', () => {
     expect($(el, 'h1').textContent).toBe('Today');
   });
 
+  it('uses the owner’s categories from Settings, and their changes (RT-90)', async () => {
+    const { CATEGORIES, categoryInfo, setCategories } = require('data/model');
+    await getStore().saveSettings({ id: 'st', updatedAt: 1, deleted: false, categories: [{ key: 'reading', label: 'Reading', color: '#dc2626' }] });
+    await mount();
+    expect(CATEGORIES).toEqual(['reading']);
+    await getStore().saveSettings({ id: 'st', updatedAt: 2, deleted: false, categories: [{ key: 'work', label: 'Office', color: '#0f766e' }] });
+    await flush();
+    expect(CATEGORIES).toEqual(['work']);
+    expect(categoryInfo('work').label).toBe('Office');
+    setCategories(undefined);
+  });
+
   it('starts the day at midnight, whatever an old setting says: at 1 AM it is already the new day (RT-88)', async () => {
     const { getDayStart } = require('data/model');
     jest.setSystemTime(new Date(2026, 11, 15, 1, 0));

@@ -118,7 +118,7 @@
  * complete (FR-09); 80 when not set.
  * clocks: extra clocks on Today, as IANA time zones (RT-57).
  * weekStart: the first day of the week, 0 = Sunday ... 6 = Saturday; Monday when not set.
- * @typedef {Base & { quietHours?: QuietHours, streakThreshold?: number, clocks?: string[], weekStart?: number, dayStart?: string }} Settings
+ * @typedef {Base & { quietHours?: QuietHours, streakThreshold?: number, clocks?: string[], weekStart?: number, dayStart?: string, categories?: Category[] }} Settings
  */
 
 const pad = (/** @type {number} */ n) => String(n).padStart(2, '0');
@@ -475,13 +475,19 @@ const BLOCK_FIELDS = /** @type {const} */ ([
   'id', 'key', 'title', 'detail', 'start', 'end', 'days', 'optional', 'category', 'objectives', 'before', 'after', 'askRemark', 'startDate', 'endDate', 'repeatCount', 'remindBefore', 'remind', 'alarm'
 ]);
 
-/** Categories offered in the editor. Existing blocks may use others. */
-export const CATEGORIES = /** @type {const} */ ([
-  'routine', 'gym', 'run', 'care', 'meal', 'learning', 'work', 'personal', 'sleep'
-]);
+/** The categories a new account starts with. */
+const DEFAULT_CATEGORIES = ['routine', 'gym', 'run', 'care', 'meal', 'learning', 'work', 'personal', 'sleep'];
+
+/**
+ * Categories offered in the editors, in order. The owner adds, edits and
+ * removes them in Settings (RT-90); setCategories() updates this list in place,
+ * so every screen reads the current one. Existing blocks may use others.
+ * @type {string[]}
+ */
+export const CATEGORIES = [...DEFAULT_CATEGORIES];
 
 /** Display label, dot colour and row tint per category, from the UI design. */
-const CATEGORY_INFO = {
+const DEFAULT_INFO = {
   routine: { label: 'Routine', color: '#80868b', tint: '#ececea' },
   gym: { label: 'Gym', color: '#2563eb', tint: '#dbe6fd' },
   run: { label: 'Running', color: '#0891b2', tint: '#d3f0f6' },
@@ -500,11 +506,72 @@ const CATEGORY_INFO = {
  * @returns {{ label: string, color: string, tint: string }}
  */
 export function categoryInfo(category) {
-  const known = CATEGORY_INFO[/** @type {keyof typeof CATEGORY_INFO} */ (category)];
+  const known = categoryMap[category];
   if (known) return known;
   const name = String(category || '');
   return { label: name ? name[0].toUpperCase() + name.slice(1) : 'Other', color: '#80868b', tint: '#ececea' };
 }
+
+/**
+ * A category the owner keeps in Settings (RT-90). The description says what
+ * the category covers, so a later analysis knows what it is about.
+ * @typedef {{ key: string, label: string, color: string, description?: string, deleted?: boolean }} Category
+ */
+
+/** Colours offered for a category. */
+export const CATEGORY_COLORS = [
+  '#80868b', '#2563eb', '#0891b2', '#db2777', '#ca8a04', '#7c3aed',
+  '#0f766e', '#4d7c0f', '#475569', '#dc2626', '#ea580c', '#9333ea'
+];
+
+export const MAX_CATEGORY_LABEL = 24;
+export const MAX_CATEGORY_DESCRIPTION = 200;
+
+/** A light background from a colour: 15% of it over white. @param {string} hex */
+export function tintOf(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  const mix = (c) => Math.round(255 - (255 - c) * 0.15).toString(16).padStart(2, '0');
+  return `#${mix(n >> 16)}${mix((n >> 8) & 255)}${mix(n & 255)}`;
+}
+
+/** @type {Record<string, { label: string, color: string, tint: string, description: string }>} */
+let categoryMap = {};
+
+/**
+ * The owner's categories: the stored list, or the starting ones when none is stored.
+ * @param {Category[] | undefined} stored
+ * @returns {Category[]}
+ */
+export function categoriesOf(stored) {
+  if (Array.isArray(stored) && stored.length) return stored;
+  return DEFAULT_CATEGORIES.map((key) => ({ key, label: DEFAULT_INFO[key].label, color: DEFAULT_INFO[key].color, description: '' }));
+}
+
+/**
+ * Uses the owner's categories from Settings everywhere. A removed one leaves
+ * the editors, but blocks and tasks that use it keep its name and colour.
+ * @param {Category[] | undefined} stored
+ */
+export function setCategories(stored) {
+  const list = categoriesOf(stored);
+  categoryMap = {};
+  list.forEach((c) => {
+    const design = DEFAULT_INFO[c.key];
+    const tint = design && design.color === c.color ? design.tint : tintOf(c.color);
+    categoryMap[c.key] = { label: c.label, color: c.color, tint, description: c.description || '' };
+  });
+  CATEGORIES.splice(0, CATEGORIES.length, ...list.filter((c) => !c.deleted).map((c) => c.key));
+}
+
+/** A new category's key: from its name, never reused. @param {string} label @param {string[]} taken */
+export function categoryKey(label, taken) {
+  const base = label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'category';
+  let key = base;
+  for (let i = 2; taken.includes(key); i += 1) key = `${base}-${i}`;
+  return key;
+}
+
+setCategories(undefined);
 
 /** Weekdays in the order the editor shows them: Monday first. */
 export const WEEK = /** @type {const} */ ([

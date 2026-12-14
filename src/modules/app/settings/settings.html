@@ -41,6 +41,71 @@
       <p class="hint">Your day streak grows each day you reach this.</p>
     </section>
 
+    <section class="card" aria-labelledby="cat-heading">
+      <h2 id="cat-heading">Categories</h2>
+      <p class="hint">Give each category a colour and a short note on what it covers. The note helps the AI analysis understand it.</p>
+      <p lwc:if={catMessage} class="hint cat-message" role="status">{catMessage}</p>
+      <ul class="cats">
+        <template for:each={categoryRows} for:item="c">
+          <li key={c.key}>
+            <form lwc:if={c.editing} class="cat-form" onsubmit={handleCatSave} novalidate>
+              <label class="field">
+                <span>Name</span>
+                <input type="text" name="label" value={catDraft.label} maxlength={maxCatLabel} oninput={handleCatInput} autocomplete="off" />
+              </label>
+              <fieldset class="field swatches">
+                <legend>Colour</legend>
+                <template for:each={catColors} for:item="s">
+                  <button key={s.color} type="button" class={s.cls} style={s.style} data-color={s.color}
+                    aria-label={s.label} aria-pressed={s.checked} onclick={handleCatColor}></button>
+                </template>
+              </fieldset>
+              <label class="field">
+                <span>What it covers</span>
+                <textarea name="description" rows="3" maxlength={maxCatDescription} oninput={handleCatInput}
+                  placeholder="e.g. Strength training 4 days a week to build muscle">{catDraft.description}</textarea>
+              </label>
+              <p lwc:if={catError} class="error" role="alert">{catError}</p>
+              <div class="cat-actions">
+                <button lwc:if={canRemoveCategory} type="button" class="remove" onclick={handleCatRemove}>Remove</button>
+                <button type="button" class="later" onclick={handleCatCancel}>Cancel</button>
+                <button type="submit" class="save">Save</button>
+              </div>
+            </form>
+            <button lwc:else type="button" class="cat-row" data-key={c.key} aria-label={c.editLabel} onclick={handleCatOpen}>
+              <span class="cat-dot" style={c.dot} aria-hidden="true"></span>
+              <span class="cat-text"><span>{c.label}</span><small class={c.noteCls}>{c.note}</small></span>
+            </button>
+          </li>
+        </template>
+      </ul>
+      <form lwc:if={addingCategory} class="cat-form" onsubmit={handleCatSave} novalidate>
+        <label class="field">
+          <span>Name</span>
+          <input type="text" name="label" value={catDraft.label} maxlength={maxCatLabel} oninput={handleCatInput}
+            placeholder="e.g. Reading" autocomplete="off" />
+        </label>
+        <fieldset class="field swatches">
+          <legend>Colour</legend>
+          <template for:each={catColors} for:item="s">
+            <button key={s.color} type="button" class={s.cls} style={s.style} data-color={s.color}
+              aria-label={s.label} aria-pressed={s.checked} onclick={handleCatColor}></button>
+          </template>
+        </fieldset>
+        <label class="field">
+          <span>What it covers</span>
+          <textarea name="description" rows="3" maxlength={maxCatDescription} oninput={handleCatInput}
+            placeholder="e.g. Strength training 4 days a week to build muscle">{catDraft.description}</textarea>
+        </label>
+        <p lwc:if={catError} class="error" role="alert">{catError}</p>
+        <div class="cat-actions">
+          <button type="button" class="later" onclick={handleCatCancel}>Cancel</button>
+          <button type="submit" class="save">Add</button>
+        </div>
+      </form>
+      <button lwc:else type="button" class="cat-add" onclick={handleCatAdd}>+ Add a category</button>
+    </section>
+
     <section class="card" aria-labelledby="time-heading">
       <h2 id="time-heading">Time</h2>
 
