@@ -43,24 +43,6 @@
 
     <section class="card" aria-labelledby="time-heading">
       <h2 id="time-heading">Time</h2>
-      <label class="field">
-        <span>Week starts on</span>
-        <select name="weekStart" onchange={handleWeekStart}>
-          <template for:each={weekStartOptions} for:item="o">
-            <option key={o.value} value={o.value} selected={o.selected}>{o.label}</option>
-          </template>
-        </select>
-      </label>
-
-      <label class="field">
-        <span>Day starts at</span>
-        <select name="dayStart" onchange={handleDayStart}>
-          <template for:each={dayStartOptions} for:item="o">
-            <option key={o.value} value={o.value} selected={o.selected}>{o.label}</option>
-          </template>
-        </select>
-      </label>
-      <p class="hint">Until then it’s still the day before: with 4 AM, a 1 AM block counts on the day before.</p>
 
       <h3>Extra clocks</h3>
       <p class="hint">{homeText}</p>

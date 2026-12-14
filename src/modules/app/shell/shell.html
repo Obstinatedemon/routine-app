@@ -43,7 +43,7 @@
       </template>
 
       <template lwc:elseif={isTasks}>
-        <app-task-lists schedule={schedule} now={dayNow} onclose={handleBackToToday}></app-task-lists>
+        <app-task-lists schedule={schedule} now={now} onclose={handleBackToToday}></app-task-lists>
       </template>
 
       <template lwc:elseif={isNotifications}>
@@ -55,11 +55,11 @@
       </template>
 
       <template lwc:elseif={isGoals}>
-        <app-goals now={dayNow} onclose={handleBackToToday}></app-goals>
+        <app-goals now={now} onclose={handleBackToToday}></app-goals>
       </template>
 
       <template lwc:elseif={isHistory}>
-        <app-history now={dayNow} onopenday={handleOpenDay} onclose={handleBackToToday}></app-history>
+        <app-history now={now} onopenday={handleOpenDay} onclose={handleBackToToday}></app-history>
       </template>
 
       <template lwc:elseif={isHistoryDay}>

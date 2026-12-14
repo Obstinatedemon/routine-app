@@ -208,24 +208,20 @@ describe('changes from a chosen date', () => {
   });
 });
 
-describe('app-timetable: week start (RT-57)', () => {
+describe('app-timetable: week start (RT-88)', () => {
   const chips = (el) => [...el.shadowRoot.querySelectorAll('[data-day]')].map((c) => c.dataset.day).join('');
-  it('orders the day chips from the week start in settings', async () => {
-    getStore().getSettings.mockResolvedValueOnce(null);
+  it('always starts the week on Monday, whatever an old setting says', async () => {
+    getStore().getSettings.mockResolvedValue({ weekStart: 6 });
     const el = mount();
     await flush();
     expect(chips(el)).toBe('1234560');
-    getStore().getSettings.mockResolvedValueOnce({ weekStart: 6 });
-    const sat = mount();
-    await flush();
-    expect(chips(sat)).toBe('6012345');
-    expect($(sat, '.label').textContent).toBe('Monday'); // today stays picked
+    getStore().getSettings.mockResolvedValue(null);
   });
 });
 
 describe('app-timetable: any week (RT-85)', () => {
   const click = async (el, sel) => { $(el, sel).click(); await flush(); };
-  const week = (el) => [$(el, '.week-text strong').textContent, $(el, '.week-text span').textContent];
+  const week = (el) => [...el.shadowRoot.querySelectorAll('.week-text > *')].map((n) => n.textContent);
   const nums = (el) => [...el.shadowRoot.querySelectorAll('.chip .num')].map((n) => n.textContent).join(' ');
   const gymId = schedule.blocks.find((b) => b.key === 'gym').id;
   const entry = (el, title) => [...el.shadowRoot.querySelectorAll('.entry')].find((e) => e.querySelector('.title').textContent === title);
@@ -250,12 +246,12 @@ describe('app-timetable: any week (RT-85)', () => {
     expect($(el, '.date').textContent).toBe('21 December 2026'); // the same weekday
     expect(getStore().listBlockItems).toHaveBeenLastCalledWith('2026-12-21');
     await click(el, '[aria-label="Next week"]');
-    expect(week(el)).toEqual(['In 2 weeks', '28 Dec – 3 Jan']);
+    expect(week(el)).toEqual(['28 Dec 2026 – 3 Jan 2027']);
     await click(el, '.jump .link');
     expect(week(el)).toEqual(['This week', '14–20 Dec']);
     await click(el, '[aria-label="Previous week"]');
     await click(el, '[aria-label="Previous week"]');
-    expect(week(el)).toEqual(['2 weeks ago', '30 Nov – 6 Dec']);
+    expect(week(el)).toEqual(['30 Nov – 6 Dec']);
   });
 
   it('goes to the week and day of a picked date, as far as next month', async () => {
@@ -266,13 +262,13 @@ describe('app-timetable: any week (RT-85)', () => {
     input.value = '2027-01-13';
     input.dispatchEvent(new CustomEvent('change'));
     await flush();
-    expect(week(el)).toEqual(['In 4 weeks', '11–17 Jan']);
+    expect(week(el)).toEqual(['11–17 Jan 2027']);
     expect($(el, '.label').textContent).toBe('Wednesday');
     expect($(el, '.date').textContent).toBe('13 January 2027');
     input.value = '';
     input.dispatchEvent(new CustomEvent('change'));
     await flush();
-    expect(week(el)).toEqual(['In 4 weeks', '11–17 Jan']); // a cleared field changes nothing
+    expect(week(el)).toEqual(['11–17 Jan 2027']); // a cleared field changes nothing
   });
 
   it('a past week is view only', async () => {
@@ -378,13 +374,15 @@ describe('app-timetable: any week (RT-85)', () => {
   });
 
   it('lists that date’s block tasks from the store, and offers none on a past day', async () => {
-    getStore().listBlockItems.mockImplementation(async (date) => (date === '2026-12-12'
+    getStore().listBlockItems.mockImplementation(async (date) => (date === '2026-12-14'
       ? [{ id: 'i1', blockKey: 'gym', text: 'Old task', done: true, deleted: false }] : []));
-    getStore().getSettings.mockResolvedValueOnce({ weekStart: 6 });
-    const el = mount();
+    const el = createElement('app-timetable', { is: Timetable });
+    el.schedule = schedule;
+    el.today = '2026-12-16'; // a Wednesday
+    document.body.appendChild(el);
     await flush();
-    await click(el, '[data-day="6"]'); // Saturday 12 Dec, before today
-    expect($(el, '.date').textContent).toBe('12 December 2026');
+    await click(el, '[data-day="1"]'); // Monday 14 Dec, before today
+    expect($(el, '.date').textContent).toBe('14 December 2026');
     expect(entry(el, 'Gym').querySelector('.day-task').className).toContain('done');
     expect($(el, '.add')).not.toBeNull(); // this week can still change from today
     await click(el, `[data-id="${gymId}"]`);
@@ -413,7 +411,7 @@ describe('app-timetable: any week (RT-85)', () => {
     input.value = '2027-01-17'; // a Sunday
     input.dispatchEvent(new CustomEvent('change'));
     await flush();
-    expect(week(el)).toEqual(['In 4 weeks', '11–17 Jan']);
+    expect(week(el)).toEqual(['11–17 Jan 2027']);
   });
 
   it('keeps the tasks of the date on show when an older answer comes late', async () => {

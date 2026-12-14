@@ -145,23 +145,16 @@ describe('app-shell', () => {
     expect($(el, 'h1').textContent).toBe('Today');
   });
 
-  it('applies the day start from Settings: at 1 AM Tasks stay on the day before (RT-75)', async () => {
-    const { getDayStart, setDayStart } = require('data/model');
+  it('starts the day at midnight, whatever an old setting says: at 1 AM it is already the new day (RT-88)', async () => {
+    const { getDayStart } = require('data/model');
     jest.setSystemTime(new Date(2026, 11, 15, 1, 0));
     await getStore().saveSettings({ id: 'st', updatedAt: 1, deleted: false, dayStart: '04:00' });
     const el = await mount();
-    expect(getDayStart()).toBe(240);
+    expect(getDayStart()).toBe(0);
     await openMenu(el);
     inDrawer(el, '[data-id="tasks"]').click();
     await flush();
-    expect($(el, 'app-task-lists').now.getDate()).toBe(14);
-    await getStore().saveSettings({ id: 'st', updatedAt: 2, deleted: false, dayStart: '00:00' });
-    await flush();
-    expect(getDayStart()).toBe(0);
-    jest.advanceTimersByTime(1000);
-    await flush();
     expect($(el, 'app-task-lists').now.getDate()).toBe(15);
-    setDayStart(null);
   });
 
   it('closes the menu and puts focus back on the menu button', async () => {

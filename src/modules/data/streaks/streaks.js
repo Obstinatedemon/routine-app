@@ -255,6 +255,5 @@ export async function loadDayScores(store, at, threshold = DEFAULT_STREAK_THRESH
  */
 export async function loadOwnDayScores(store, now) {
   const settings = await store.getSettings();
-  return loadDayScores(store, now, (settings && settings.streakThreshold) || DEFAULT_STREAK_THRESHOLD,
-    settings && typeof settings.weekStart === 'number' ? settings.weekStart : 1);
+  return loadDayScores(store, now, (settings && settings.streakThreshold) || DEFAULT_STREAK_THRESHOLD);
 }
