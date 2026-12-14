@@ -14,6 +14,8 @@ jest.mock('data/meetings', () => ({
   setPlacement: jest.fn(() => Promise.resolve())
 }));
 
+jest.mock('data/firebase', () => ({ firebaseApp: jest.fn() }));
+jest.mock('firebase/ai', () => ({ getAI: jest.fn(), getGenerativeModel: jest.fn(), GoogleAIBackend: jest.fn() }));
 jest.mock('data/auth', () => ({ watchUser: jest.fn(), signOut: jest.fn(), signIn: jest.fn(), canSignIn: () => true }));
 jest.mock('data/reminders', () => ({
   syncReminders: jest.fn(() => Promise.resolve(0)),

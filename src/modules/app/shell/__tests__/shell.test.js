@@ -7,6 +7,8 @@ import { editedVersion, upsertBlock } from 'data/model';
 import { signOut, watchUser } from 'data/auth';
 
 // Firebase stays out of unit tests: data/auth is faked, and the store stays local.
+jest.mock('data/firebase', () => ({ firebaseApp: jest.fn() }));
+jest.mock('firebase/ai', () => ({ getAI: jest.fn(), getGenerativeModel: jest.fn(), GoogleAIBackend: jest.fn() }));
 jest.mock('data/auth', () => ({ watchUser: jest.fn(), signOut: jest.fn(), signIn: jest.fn(), canSignIn: () => true }));
 const ME = { uid: 'u1', name: 'Me', email: 'me@example.com' };
 // Android's Back button (RT-76): the test presses it through mockBack.

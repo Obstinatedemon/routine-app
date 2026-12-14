@@ -9,6 +9,9 @@ import { DEFAULT_STREAK_THRESHOLD, STREAK_THRESHOLDS } from 'data/streaks';
 import { deleteAccount } from 'data/auth';
 import { allowLaptopReminders, laptopPermission, remindersSupported } from 'data/reminders';
 import { backupName, exportData, importData, readBackup, saveBackup } from 'data/backup';
+import {
+  AI_CATEGORIES, AI_LEVELS, AI_PROVIDERS, aiOf, grantConsent, hasKey, removeKey, revokeConsent, saveKey
+} from 'data/ai';
 import { allowPhoneCalendars, listPhoneCalendars, phoneCalendarAccess, phoneCalendarsSupported } from 'data/calendars';
 import {
   connectAccount, refreshAccount, removeAccountMeetings, syncWebMeetings, tokenFor, webCalendarsConfigured
@@ -158,6 +161,7 @@ export default class Settings extends LightningElement {
       profile: 'profile name email phone mobile number birth birthday age gender city time zone weight height photo picture',
       reminders: 'reminders quiet hours notifications alarm silent do not disturb phone laptop device remind',
       calendars: 'calendars calendar meetings events google microsoft outlook teams gmail busy titles disconnect',
+      ai: 'ai assistant gemini claude chatgpt openai key consent privacy revoke permission',
       streaks: 'streaks day complete threshold percent goal',
       cat: `categories category colour color description ${this.categories.filter((c) => !c.deleted).map((c) => c.label).join(' ')}`,
       time: 'time extra clocks city time zone world clock',
@@ -179,7 +183,7 @@ export default class Settings extends LightningElement {
 
   get sec() {
     const out = {};
-    ['reminders', 'calendars', 'streaks', 'cat', 'time', 'account'].forEach((id) => {
+    ['reminders', 'calendars', 'ai', 'streaks', 'cat', 'time', 'account'].forEach((id) => {
       // While searching, the sections that match show already open.
       const open = this.searching || Boolean(this.openSections[id]);
       out[id] = { show: this.matchesSetting(id), open, expanded: String(open), chevron: open ? '⌃' : '⌄' };
@@ -254,6 +258,102 @@ export default class Settings extends LightningElement {
       disconnectLabel: `Stop reading ${g.account}`,
       calendars: g.calendars.map((c) => ({ id: c.id, name: c.name, on: on.has(c.id), dotStyle: `background: ${c.color}` }))
     }));
+  }
+
+  // ---- AI assistant: providers, keys, consent (RT-64, RT-38, RT-39) ----
+
+  /** The provider whose consent card is open, and the categories ticked on it. */
+  aiAsking = '';
+  aiDraft = [];
+  /** Bumped when a key is saved or removed (keys live outside the settings record). */
+  keyTick = 0;
+
+  get ai() {
+    return aiOf(this.settings);
+  }
+
+  get aiLevels() {
+    return AI_LEVELS.map((l) => ({ ...l, selected: l.value === this.ai.level }));
+  }
+
+  get aiProviderOptions() {
+    return Object.entries(AI_PROVIDERS).map(([id, p]) => ({ value: id, label: p.label, selected: id === this.ai.provider }));
+  }
+
+  get aiProviders() {
+    // eslint-disable-next-line no-unused-expressions
+    this.keyTick;
+    return Object.entries(AI_PROVIDERS).map(([id, p]) => {
+      const consent = this.ai.consents[id];
+      const asking = this.aiAsking === id;
+      return {
+        id,
+        label: p.label,
+        company: p.company,
+        needsKey: p.needsKey,
+        hasKey: hasKey(id),
+        allowed: !!consent,
+        canAllow: !consent && !asking,
+        asking,
+        allowLabel: `Allow ${p.label}`,
+        revokeLabel: `Revoke ${p.label}`,
+        keyLabel: `${p.company} API key`,
+        status: consent
+          ? `Allowed on ${new Date(consent.at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}: ${consent.categories.length} kinds of data`
+          : 'Not allowed',
+        consentText: `Routine will send the data you tick below to ${p.company} (${p.label}), only so it can answer your questions and suggest changes to your routine. Nothing is sent until you agree, and you can revoke this at any time.`,
+        categories: AI_CATEGORIES.map((c) => ({ ...c, checked: this.aiDraft.includes(c.id), key: `${id}-${c.id}` }))
+      };
+    });
+  }
+
+  saveAi(ai) {
+    this.save({ ai });
+  }
+
+  handleAiLevel(event) {
+    this.saveAi({ ...this.ai, level: event.target.value });
+  }
+
+  handleAiProvider(event) {
+    this.saveAi({ ...this.ai, provider: event.target.value });
+  }
+
+  handleAiAllow(event) {
+    this.aiAsking = event.currentTarget.dataset.id;
+    this.aiDraft = AI_CATEGORIES.filter((c) => c.on).map((c) => c.id);
+  }
+
+  handleAiCategory(event) {
+    const id = event.target.dataset.category;
+    this.aiDraft = event.target.checked ? [...this.aiDraft, id] : this.aiDraft.filter((c) => c !== id);
+  }
+
+  handleAiAgree() {
+    this.saveAi(grantConsent(this.ai, /** @type {any} */ (this.aiAsking), this.aiDraft));
+    this.aiAsking = '';
+  }
+
+  handleAiCancel() {
+    this.aiAsking = '';
+  }
+
+  handleAiRevoke(event) {
+    this.saveAi(revokeConsent(this.ai, event.currentTarget.dataset.id));
+  }
+
+  handleSaveKey(event) {
+    const id = event.currentTarget.dataset.id;
+    const input = this.template.querySelector(`.ai-key[data-id="${id}"]`);
+    if (!input || !input.value.trim()) return;
+    saveKey(id, input.value);
+    input.value = '';
+    this.keyTick++;
+  }
+
+  handleRemoveKey(event) {
+    removeKey(event.currentTarget.dataset.id);
+    this.keyTick++;
   }
 
   // ---- Google and Microsoft on the web (RT-34, RT-101) ----

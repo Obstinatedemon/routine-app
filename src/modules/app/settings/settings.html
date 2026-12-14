@@ -126,6 +126,66 @@
       </template>
     </section>
 
+    <section lwc:if={sec.ai.show} class="card" aria-labelledby="ai-heading">
+      <h2 id="ai-heading">
+        <button type="button" class="sec-head" data-id="ai" aria-expanded={sec.ai.expanded} onclick={handleSection}>
+          <span>AI assistant</span><span class="chev" aria-hidden="true">{sec.ai.chevron}</span>
+        </button>
+      </h2>
+      <template lwc:if={sec.ai.open}>
+        <label class="field">
+          <span>Assistant</span>
+          <select class="ai-level" onchange={handleAiLevel}>
+            <template for:each={aiLevels} for:item="l">
+              <option key={l.value} value={l.value} selected={l.selected}>{l.label}</option>
+            </template>
+          </select>
+        </label>
+        <label class="field">
+          <span>Default AI</span>
+          <select class="ai-provider" onchange={handleAiProvider}>
+            <template for:each={aiProviderOptions} for:item="o">
+              <option key={o.value} value={o.value} selected={o.selected}>{o.label}</option>
+            </template>
+          </select>
+        </label>
+        <template for:each={aiProviders} for:item="p">
+          <div key={p.id} class="ai-row" data-id={p.id}>
+            <p class="ai-head"><strong>{p.label}</strong> <span class="hint ai-status">{p.status}</span></p>
+            <template lwc:if={p.needsKey}>
+              <template lwc:if={p.hasKey}>
+                <p class="hint key-saved">Key saved on this device only.</p>
+                <button type="button" class="later remove-key" data-id={p.id} onclick={handleRemoveKey}>Remove key</button>
+              </template>
+              <template lwc:else>
+                <label class="field">
+                  <span>{p.keyLabel}</span>
+                  <input type="password" class="ai-key" data-id={p.id} autocomplete="off" spellcheck="false" />
+                </label>
+                <button type="button" class="later save-key" data-id={p.id} onclick={handleSaveKey}>Save key on this device</button>
+              </template>
+            </template>
+            <button lwc:if={p.canAllow} type="button" class="later allow-ai" data-id={p.id} aria-label={p.allowLabel} onclick={handleAiAllow}>Allow…</button>
+            <button lwc:if={p.allowed} type="button" class="later revoke-ai" data-id={p.id} aria-label={p.revokeLabel} onclick={handleAiRevoke}>Revoke</button>
+            <div lwc:if={p.asking} class="consent" role="group" aria-label="What the AI may read">
+              <p class="consent-text">{p.consentText}</p>
+              <template for:each={p.categories} for:item="c">
+                <label key={c.key} class="cal-row">
+                  <input type="checkbox" class="ai-cat" data-category={c.id} checked={c.checked} onchange={handleAiCategory} />
+                  <span>{c.label}</span>
+                </label>
+              </template>
+              <div class="web-actions">
+                <button type="button" class="save agree-ai" onclick={handleAiAgree}>Agree and allow</button>
+                <button type="button" class="later cancel-ai" onclick={handleAiCancel}>Cancel</button>
+              </div>
+            </div>
+          </div>
+        </template>
+        <p class="hint">Gemini runs through Routine’s Firebase project. Claude and ChatGPT use your own API key, kept only on this device and paid by you. The AI never deletes data or changes these settings.</p>
+      </template>
+    </section>
+
     <section lwc:if={sec.streaks.show} class="card" aria-labelledby="streaks-heading">
       <h2 id="streaks-heading">
         <button type="button" class="sec-head" data-id="streaks" aria-expanded={sec.streaks.expanded} onclick={handleSection}>
