@@ -13,6 +13,7 @@
   .clock { background: var(--card); }
 }
 .date { margin: 0; font-size: 14px; color: #c9ccd1; }
+.streak { margin: 0; font-size: 14px; font-weight: 600; color: #f6b48f; }
 .time {
   display: flex; align-items: baseline; gap: 6px; margin: 0;
   font-variant-numeric: tabular-nums; line-height: 1;

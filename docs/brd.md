@@ -313,7 +313,7 @@ The biggest risks are late reminders on Android and AI changes the user did not 
 
 - [x] App id: `in.leanobs.routine`, the reverse of the owner's domain leanobs.in (decided December 2026, RT-25)
 - [ ] Final app name
-- [ ] Day-complete threshold: keep 80% or change it?
+- [x] Day-complete threshold: 80% by default, adjustable in Settings from 50% to 100% (decided December 2026, RT-15)
 - [ ] Should notes ever be shared with AI, or stay excluded permanently?
 - [ ] Where the MCP server, calendar sync and push sender run: the mini PC or a paid cloud plan
 - [ ] Do your employers allow work calendars to sync into a personal app?

@@ -3,6 +3,7 @@ import DayList from 'app/dayList';
 import { SEED } from 'data/seed';
 import { blocksForDate, ensureBlockIds } from 'data/model';
 import { getStore } from 'data/store';
+import { forgetStreakCache } from 'data/streaks';
 
 const schedule = ensureBlockIds(SEED);
 // Store calls and LWC re-renders all settle as microtasks.
@@ -134,5 +135,21 @@ describe('repeat dates', () => {
     el.now = new Date(2026, 11, 15, 9, 30);
     await flush();
     expect(rowFor(el, 'Gym')).toBeDefined();
+  });
+});
+
+describe('app-day-list: streaks (RT-15)', () => {
+  it('shows how many times in a row each block was done', async () => {
+    const gym = { id: 'g1', key: 'gym', title: 'Gym', start: '08:30', end: '10:30', days: [1, 2, 3, 4, 5, 6], category: 'gym' };
+    const v = { id: 'mini', updatedAt: 1, deleted: false, effectiveFrom: '2026-12-01', dayDetails: {}, blocks: [gym] };
+    forgetStreakCache(getStore()); // earlier tests in this file used the same store
+    await getStore().saveSchedule(v);
+    for (const d of ['2026-12-11', '2026-12-12']) await getStore().setBlockStatus(d, 'gym', 'done');
+    const el = createElement('app-day-list', { is: DayList });
+    el.schedule = v;
+    el.now = new Date(2026, 11, 14, 9, 30);
+    document.body.appendChild(el);
+    await new Promise((r) => setTimeout(r, 0)); // streaks read several times through the store
+    expect(el.shadowRoot.querySelector('.meta').textContent).toBe('8:30 AM–10:30 AM · 2 h · Gym · 2 in a row');
   });
 });

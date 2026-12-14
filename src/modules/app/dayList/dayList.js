@@ -1,6 +1,7 @@
 import { LightningElement, api } from 'lwc';
 import { getStore } from 'data/store';
 import { blocksForDate, categoryInfo, dateKey, fmtClock, fmtMinutes, objectiveSummary } from 'data/model';
+import { inARowText, loadOwnStreaks } from 'data/streaks';
 
 const CHIP = { done: 'Done ✓', skipped: 'Skipped' };
 
@@ -18,6 +19,8 @@ export default class DayList extends LightningElement {
   statusByKey = {};
   checksByKey = {};
   remarkByKey = {};
+  /** Block key -> times done in a row (RT-15). */
+  streakByKey = {};
   loadedFor = '';
   /** 'all' or a category key. */
   filter = 'all';
@@ -37,7 +40,11 @@ export default class DayList extends LightningElement {
   connectedCallback() {
     this.connected = true;
     const store = getStore();
-    const offs = [store.subscribe('blockLogs', () => this.loadMarks()), store.subscribe('blockChecks', () => this.loadMarks())];
+    const offs = [
+      store.subscribe('blockLogs', () => this.loadMarks()),
+      store.subscribe('blockChecks', () => this.loadMarks()),
+      store.subscribe('settings', () => this.refreshStreaks())
+    ];
     this.unsubscribe = () => offs.forEach((off) => off());
     this.loadMarks();
   }
@@ -55,6 +62,16 @@ export default class DayList extends LightningElement {
     this.statusByKey = Object.fromEntries(logs.map((l) => [l.blockKey, l.status]));
     this.remarkByKey = Object.fromEntries(logs.filter((l) => l.remark).map((l) => [l.blockKey, l.remark]));
     this.checksByKey = Object.fromEntries(checks.map((c) => [c.blockKey, c.checked]));
+    this.refreshStreaks();
+  }
+
+  /** Block streaks (RT-15) are extra: if counting fails, the list carries on without them. */
+  async refreshStreaks() {
+    try {
+      this.streakByKey = (await loadOwnStreaks(getStore(), this._now)).blocks;
+    } catch (e) {
+      console.error('Streaks', e);
+    }
   }
 
   get blocks() {
@@ -85,7 +102,7 @@ export default class DayList extends LightningElement {
           time: fmtClock(b.startMin),
           title: b.title,
           meta: [b.range, length > 0 ? fmtMinutes(length) : '', label, b.optional ? 'optional' : '',
-            objectiveSummary(b.objectives, this.checksByKey[b.key] || [])]
+            objectiveSummary(b.objectives, this.checksByKey[b.key] || []), inARowText(this.streakByKey[b.key])]
             .filter(Boolean).join(' · '),
           remark: this.remarkByKey[b.key] ? `Remark: ${this.remarkByKey[b.key]}` : '',
           chip,
