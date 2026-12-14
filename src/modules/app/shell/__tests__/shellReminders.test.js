@@ -105,4 +105,20 @@ describe('app-shell: reminders', () => {
     jest.advanceTimersByTime(1500);
     expect(syncReminders).toHaveBeenCalledTimes(2);
   });
+
+  it('opens History from the menu, a tapped day with its date as title, and goes back (RT-16)', async () => {
+    const el = await mount();
+    $(el, '.menu').click();
+    await flush();
+    $(el, 'app-nav-drawer').dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'history' } }));
+    await flush();
+    expect($(el, 'h1').textContent).toBe('History');
+    $(el, 'app-history').dispatchEvent(new CustomEvent('openday', { detail: { date: '2026-12-11' } }));
+    await flush();
+    expect($(el, 'h1').textContent).toBe('Friday, 11 December'); // same style as the date line on other screens
+    expect($(el, 'app-day-list').date).toBe('2026-12-11');
+    $(el, 'app-day-list').dispatchEvent(new CustomEvent('close'));
+    await flush();
+    expect($(el, 'h1').textContent).toBe('History');
+  });
 });

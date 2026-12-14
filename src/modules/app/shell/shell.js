@@ -24,6 +24,8 @@ export default class Shell extends LightningElement {
   unsubscribe;
   unsubscribeLogs;
   unsubscribeSettings;
+  /** The past day opened from History (dateKey). */
+  historyDate = '';
   syncTimer;
   stopReminderTap;
   stopWatchingUser;
@@ -139,6 +141,21 @@ export default class Shell extends LightningElement {
     this.closeMenu();
   }
 
+  /** History: a tapped day opens its blocks. */
+  handleOpenDay(event) {
+    this.historyDate = event.detail.date;
+    this.screen = 'historyDay';
+  }
+
+  handleBackToHistory() {
+    this.screen = 'history';
+  }
+
+  get historyDateLabel() {
+    const [y, m, d] = this.historyDate.split('-').map(Number);
+    return new Date(y, m - 1, d, 12).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
+  }
+
   handleBackToToday() {
     this.screen = 'today';
   }
@@ -188,13 +205,22 @@ export default class Shell extends LightningElement {
     return this.screen === 'tasks';
   }
 
+  get isHistory() {
+    return this.screen === 'history';
+  }
+
+  get isHistoryDay() {
+    return this.screen === 'historyDay';
+  }
+
   get isSettings() {
     return this.screen === 'settings';
   }
 
   /** The menu item to highlight: the full day belongs to Today. */
   get menuCurrent() {
-    return this.screen === 'fullDay' ? 'today' : this.screen;
+    if (this.screen === 'fullDay') return 'today';
+    return this.screen === 'historyDay' ? 'history' : this.screen;
   }
 
   /** The full day is titled by its date, as on the design. */
@@ -202,6 +228,8 @@ export default class Shell extends LightningElement {
     if (this.isTimetable) return 'Week timetable';
     if (this.isTasks) return 'Tasks';
     if (this.isSettings) return 'Settings';
+    if (this.isHistory) return 'History';
+    if (this.isHistoryDay) return this.historyDateLabel;
     if (this.isFullDay) return this.dateLabel;
     return 'Today';
   }
@@ -212,6 +240,6 @@ export default class Shell extends LightningElement {
 
   /** Today shows the date in its clock card; other views show it above the title. */
   get showDate() {
-    return !this.isToday && !this.isFullDay;
+    return !this.isToday && !this.isFullDay && !this.isHistoryDay;
   }
 }

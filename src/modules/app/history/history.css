@@ -1,0 +1,34 @@
+*, *::before, *::after { box-sizing: border-box; }
+
+.page { display: grid; gap: 14px; min-width: 0; }
+.back {
+  justify-self: start; min-height: 44px; padding: 0 4px; border: 0; background: none;
+  color: var(--accent-ink); font: 600 16px var(--font);
+}
+.card { display: grid; gap: 10px; padding: 14px; border-radius: var(--radius); background: var(--card); }
+h2 { margin: 0; font-size: 18px; color: var(--ink); }
+.streak { margin: 0; font-size: 24px; font-weight: 700; color: var(--ink); }
+.sub, .hint { margin: 0; font-size: 14px; line-height: 1.4; color: var(--muted); }
+.hint { font-size: 13px; }
+.error { margin: 0; color: var(--danger); }
+
+/* Seven columns, Monday first; each day is a square button. */
+.weekdays, .cells { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.weekdays span { text-align: center; font-size: 12px; font-weight: 600; color: var(--muted); }
+.cell {
+  aspect-ratio: 1; min-height: 36px; padding: 0; border: 0; border-radius: 8px;
+  color: var(--ink); font: 600 13px var(--font); font-variant-numeric: tabular-nums;
+}
+/* Shades of the accent: none done, under half, under the threshold, complete. */
+.l0 { background: color-mix(in srgb, var(--ink) 8%, var(--bg)); }
+.l1 { background: color-mix(in srgb, var(--accent) 28%, var(--bg)); }
+.l2 { background: color-mix(in srgb, var(--accent) 58%, var(--bg)); }
+.l3 { background: var(--accent); color: #fff; }
+.none { background: transparent; border: 1px solid var(--line); color: var(--muted); }
+.future { background: transparent; color: var(--muted); opacity: 0.45; }
+.today { outline: 2px solid var(--ink); outline-offset: 1px; }
+
+.legend { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.legend .cell { width: 16px; min-height: 16px; border-radius: 4px; }
+
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

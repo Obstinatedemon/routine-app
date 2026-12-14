@@ -1,4 +1,4 @@
-import { computeStreaks, forgetStreakCache, loadStreaks, MAX_STREAK_DAYS } from 'data/streaks';
+import { computeStreaks, forgetStreakCache, loadDayScores, loadStreaks, MAX_STREAK_DAYS } from 'data/streaks';
 import { blockLogId, dateKey } from 'data/model';
 import { createLocalStore } from 'data/store';
 
@@ -147,5 +147,55 @@ describe('loadStreaks', () => {
     const s = await loadStreaks(store, now);
     expect(s.blocks.read).toBe(MAX_STREAK_DAYS - 1);
     expect(reads.every(([from]) => from >= dateKey(new Date(2026, 11, 14 - (MAX_STREAK_DAYS - 1), 12)))).toBe(true);
+  });
+});
+
+describe('loadDayScores (RT-16)', () => {
+  let store;
+  let reads;
+  beforeEach(async () => {
+    localStorage.clear();
+    store = createLocalStore('history');
+    const temple = { id: 't', key: 'temple', title: 'Temple', start: '10:55', end: '11:15', days: [0, 1, 2, 3, 4, 5, 6], category: 'routine', optional: true };
+    await store.saveSchedule(version('h', '2026-11-20', [gym, read, temple]));
+    reads = [];
+    const list = store.listBlockLogs.bind(store);
+    store.listBlockLogs = (from, to) => {
+      reads.push([from, to]);
+      return list(from, to);
+    };
+  });
+
+  it('gives five weeks from Monday to Sunday, ending this week, with future days marked', async () => {
+    const days = await loadDayScores(store, now);
+    expect(days).toHaveLength(35);
+    expect(days[0]).toMatchObject({ date: '2026-11-16', day: 16, required: 0 }); // before the first timetable
+    expect(days[34]).toMatchObject({ date: '2026-12-20', future: true, required: 0 });
+    expect(days.filter((d) => d.future).map((d) => d.date)).toEqual(['2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20']);
+  });
+
+  it('counts each day’s required blocks done, leaving optional ones out, against the threshold', async () => {
+    await store.setBlockStatus('2026-12-12', 'gym', 'done');
+    await store.setBlockStatus('2026-12-12', 'read', 'done');
+    await store.setBlockStatus('2026-12-11', 'gym', 'done');
+    await store.setBlockStatus('2026-12-11', 'temple', 'done');
+    await store.setBlockStatus('2026-12-14', 'read', 'done');
+    const byDate = Object.fromEntries((await loadDayScores(store, now)).map((d) => [d.date, d]));
+    expect(byDate['2026-12-12']).toMatchObject({ required: 2, done: 2, complete: true });
+    expect(byDate['2026-12-11']).toMatchObject({ required: 2, done: 1, complete: false });
+    expect(byDate['2026-12-13']).toMatchObject({ required: 1, done: 0, complete: false }); // Sunday: Read only
+    expect(byDate['2026-12-14']).toMatchObject({ required: 2, done: 1, future: false });
+    expect((await loadDayScores(store, now, 50)).find((d) => d.date === '2026-12-11').complete).toBe(true);
+  });
+
+  it('shares what streaks already read: after Today, only today’s marks are read', async () => {
+    const sunday = new Date(2026, 11, 20, 9, 0); // the grid then starts 34 days back
+    await loadStreaks(store, sunday);
+    reads = [];
+    await loadDayScores(store, sunday);
+    expect(reads).toEqual([['2026-12-20', '2026-12-20'], ['2026-11-16', '2026-11-19']]);
+    reads = [];
+    await loadDayScores(store, sunday);
+    expect(reads).toEqual([['2026-12-20', '2026-12-20']]);
   });
 });
