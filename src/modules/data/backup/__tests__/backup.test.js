@@ -72,3 +72,56 @@ describe('export and import all data (RT-27)', () => {
     expect(Filesystem.writeFile).toHaveBeenCalledWith({ path: 'b.json', data: '{"app":"routine"}', directory: 'DOCUMENTS', encoding: 'utf8' });
   });
 });
+
+describe('timetable file (RT-72)', () => {
+  const { exportTimetable, importTimetable, readTimetable, timetableName, timetablePreview } = require('data/backup');
+
+  it('exports the timetable with its versions, and a new account gets the same one from a date', async () => {
+    const old = createLocalStore('old');
+    const v = await old.ensureSchedule('2026-12-14', SEED);
+    await old.saveItem({ ...base, id: 't1', kind: 'task', scope: 'day', scopeKey: '2026-12-14', text: 'Not in the file' });
+    const file = await exportTimetable(old, now);
+    expect(file).toMatchObject({ app: 'routine', kind: 'timetable', version: 1, exportedAt: now.getTime() });
+    expect(file.versions).toHaveLength(1);
+    expect(JSON.stringify(file)).not.toContain('Not in the file');
+    expect(timetableName('2026-12-15')).toBe('routine-timetable-2026-12-15.json');
+
+    const read = readTimetable(JSON.stringify(file));
+    const fresh = createLocalStore('new');
+    await fresh.ensureSchedule('2026-12-01', { ...SEED, blocks: SEED.blocks.slice(0, 1) });
+    await importTimetable(fresh, read, '2026-12-16');
+    expect((await fresh.getSchedule('2026-12-15')).blocks).toHaveLength(1); // earlier days keep theirs
+    const after = await fresh.getSchedule('2026-12-16');
+    expect(after.blocks.map((b) => b.key)).toEqual(v.blocks.map((b) => b.key)); // keys kept: streaks carry on
+    expect(after.effectiveFrom).toBe('2026-12-16');
+  });
+
+  it('replaces the version that starts on the same date instead of adding another', async () => {
+    const store = createLocalStore('acct');
+    const v = await store.ensureSchedule('2026-12-14', SEED);
+    await importTimetable(store, { blocks: v.blocks.slice(0, 2), dayDetails: {} }, v.effectiveFrom);
+    expect(await store.listSchedules()).toHaveLength(1);
+    expect((await store.getSchedule('2026-12-14')).blocks).toHaveLength(2);
+  });
+
+  it('previews blocks by day and what changes', () => {
+    const gym = { key: 'gym', title: 'Gym', start: '08:00', days: [1, 3] };
+    const read = { key: 'read', title: 'Read', start: '21:00', days: [1] };
+    const p = timetablePreview([{ ...gym, start: '07:00' }, read], [gym, { key: 'run', title: 'Run', start: '06:00', days: [2] }]);
+    expect(p).toEqual({ count: 2, byDay: 'Mon 2 · Tue 0 · Wed 1 · Thu 0 · Fri 0 · Sat 0 · Sun 0', added: ['Read'], removed: ['Run'], changed: ['Gym'] });
+  });
+
+  it('refuses files it cannot use, and takes the newest version', () => {
+    const t = (o) => JSON.stringify({ app: 'routine', kind: 'timetable', version: 1, ...o });
+    expect(() => readTimetable('x')).toThrow('That file isn’t a Routine timetable.');
+    expect(() => readTimetable(JSON.stringify({ app: 'routine', version: 1, data: {} }))).toThrow('That file isn’t a Routine timetable.');
+    expect(() => readTimetable(t({ version: 2, versions: [] }))).toThrow('newer version');
+    expect(() => readTimetable(t({ versions: [{ effectiveFrom: '2026-01-01', blocks: [] }] }))).toThrow('no blocks');
+    expect(() => readTimetable(t({ versions: [{ effectiveFrom: '2026-01-01', blocks: [{ key: 'a', title: 'A', start: '8am', days: [1] }] }] })))
+      .toThrow('without a name, key, start time or days');
+    const blocks = (title) => [{ key: 'a', title, start: '08:00', days: [1] }];
+    expect(readTimetable(t({ versions: [
+      { effectiveFrom: '2026-12-01', blocks: blocks('New') }, { effectiveFrom: '2026-01-01', blocks: blocks('Old') }
+    ] })).blocks[0].title).toBe('New');
+  });
+});

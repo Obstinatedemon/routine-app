@@ -7,6 +7,7 @@ import { SEED } from 'data/seed';
 jest.mock('data/store', () => {
   const store = {
     saveSchedule: jest.fn(() => Promise.resolve()),
+    getSchedule: jest.fn(),
     listSchedules: jest.fn(),
     getSettings: jest.fn(() => Promise.resolve(null)),
     listBlockItems: jest.fn(() => Promise.resolve([])),
@@ -441,5 +442,57 @@ describe('app-timetable: any week (RT-85)', () => {
     await flush();
     expect(week(el)[0]).toBe('This week');
     expect(el.back()).toBe(false);
+  });
+});
+
+describe('app-timetable: timetable file (RT-72)', () => {
+  const backup = require('data/backup');
+  const pick = async (el, text) => {
+    const input = $(el, '.import-tt');
+    Object.defineProperty(input, 'files', { value: [{ text: async () => text }], configurable: true });
+    input.dispatchEvent(new CustomEvent('change'));
+    await flush();
+  };
+  const file = JSON.stringify({ app: 'routine', kind: 'timetable', version: 1, versions: [{ effectiveFrom: '2026-12-01', dayDetails: {},
+    blocks: [{ id: 'x', key: 'gym', title: 'Gym', start: '07:00', days: [1] }, { id: 'y', key: 'read', title: 'Read', start: '21:00', days: [1, 2] }] }] });
+
+  it('saves the timetable to a file', async () => {
+    const save = jest.spyOn(backup, 'saveBackup').mockResolvedValue('Documents/routine-timetable-2026-12-14.json');
+    const el = mount();
+    await flush();
+    $(el, '.export-tt').click();
+    await flush();
+    expect(save.mock.calls[0][0]).toBe('routine-timetable-2026-12-14.json');
+    expect(save.mock.calls[0][1]).toMatchObject({ kind: 'timetable' });
+    expect($(el, '.message').textContent).toBe('Timetable saved to Documents/routine-timetable-2026-12-14.json.');
+  });
+
+  it('previews a file, imports it from a chosen date, and Cancel or a bad file saves nothing', async () => {
+    getStore().getSchedule.mockResolvedValue(schedule);
+    const imp = jest.spyOn(backup, 'importTimetable').mockResolvedValue({});
+    const el = mount();
+    await flush();
+    await pick(el, 'nope');
+    expect($(el, '[role="alert"]').textContent).toBe('That file isn’t a Routine timetable.');
+    await pick(el, file);
+    expect($(el, '.tt-preview').textContent).toBe('2 blocks in this timetable.');
+    expect($(el, '.tt-days').textContent).toBe('Mon 2 · Tue 1 · Wed 0 · Thu 0 · Fri 0 · Sat 0 · Sun 0');
+    expect($(el, '.tt-changes').textContent).toMatch(/^New: Read\. Changed: Gym\. Removed: /);
+    expect($(el, '.tt-date').value).toBe('2026-12-14');
+    $(el, '.tt-cancel').click();
+    await flush();
+    expect($(el, '.tt-preview')).toBeNull();
+    await pick(el, file);
+    const date = $(el, '.tt-date');
+    date.value = '2026-12-01'; // before today: today instead
+    date.dispatchEvent(new CustomEvent('change'));
+    date.value = '2026-12-21';
+    date.dispatchEvent(new CustomEvent('change'));
+    await flush();
+    $(el, '.tt-go').click();
+    await flush();
+    expect(imp).toHaveBeenCalledWith(getStore(), expect.objectContaining({ blocks: expect.any(Array) }), '2026-12-21');
+    expect($(el, '.message').textContent).toBe('Timetable imported, from Mon 21 Dec.');
+    expect(getStore().listSchedules).toHaveBeenCalled();
   });
 });
