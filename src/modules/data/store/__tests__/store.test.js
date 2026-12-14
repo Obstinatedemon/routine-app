@@ -211,3 +211,27 @@ describe('local store: objective ticks', () => {
     expect((await account.listBlockChecks('2026-12-14'))[0].checked).toEqual(['o1']);
   });
 });
+
+describe('local store: remarks', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('keeps a remark on the done mark, and drops it on undo', async () => {
+    const store = createLocalStore('test');
+    await store.setBlockStatus('2026-12-14', 'gym', 'done', 'Felt strong');
+    expect((await store.listBlockLogs('2026-12-14', '2026-12-14'))[0]).toMatchObject({ status: 'done', remark: 'Felt strong' });
+    await store.setBlockStatus('2026-12-14', 'gym', 'done');
+    expect((await store.listBlockLogs('2026-12-14', '2026-12-14'))[0]).not.toHaveProperty('remark');
+    await store.setBlockStatus('2026-12-14', 'gym', 'done', 'Again');
+    await store.setBlockStatus('2026-12-14', 'gym', null);
+    expect(await store.listBlockLogs('2026-12-14', '2026-12-14')).toEqual([]);
+  });
+
+  it('copies remarks into the account on first sign-in', async () => {
+    const device = createLocalStore('routine');
+    await device.saveSchedule({ ...SEED, id: 'v1', updatedAt: 1, deleted: false });
+    await device.setBlockStatus('2026-12-14', 'gym', 'done', 'Felt strong');
+    const account = createLocalStore('account');
+    await moveLocalInto(account);
+    expect((await account.listBlockLogs('2026-12-14', '2026-12-14'))[0].remark).toBe('Felt strong');
+  });
+});

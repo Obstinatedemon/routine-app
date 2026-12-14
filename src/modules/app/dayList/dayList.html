@@ -20,6 +20,7 @@
             <span class="text">
               <span class="title">{r.title}<span class="sr-only">{r.srStatus}</span></span>
               <span class="meta">{r.meta}</span>
+              <span lwc:if={r.remark} class="meta remark">{r.remark}</span>
             </span>
             <span lwc:if={r.chip} class="chip" aria-hidden="true">{r.chip}</span>
           </div>

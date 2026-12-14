@@ -14,7 +14,7 @@ import { blockLogId, ensureBlockIds, newRecord } from 'data/model';
  *   getSchedule(date: string): Promise<import('data/model').ScheduleVersion | null>,
  *   ensureSchedule(today: string, starter: import('data/model').ScheduleVersion): Promise<import('data/model').ScheduleVersion | null>,
  *   saveSchedule(v: import('data/model').ScheduleVersion): Promise<void>,
- *   setBlockStatus(date: string, blockKey: string, status: 'done' | 'skipped' | null): Promise<void>,
+ *   setBlockStatus(date: string, blockKey: string, status: 'done' | 'skipped' | null, remark?: string): Promise<void>,
  *   listBlockLogs(from: string, to: string): Promise<import('data/model').BlockLog[]>,
  *   listBlockChecks(date: string): Promise<import('data/model').BlockChecks[]>,
  *   setBlockChecks(date: string, blockKey: string, checked: string[]): Promise<void>,
@@ -104,10 +104,10 @@ export function createLocalStore(ns = 'routine') {
     async saveSchedule(v) {
       upsert('scheduleVersions', v);
     },
-    async setBlockStatus(date, blockKey, status) {
+    async setBlockStatus(date, blockKey, status, remark) {
       const id = blockLogId(date, blockKey);
       if (status === null) return this.remove('blockLogs', id);
-      upsert('blockLogs', { id, deleted: false, date, blockKey, status, at: Date.now() });
+      upsert('blockLogs', { id, deleted: false, date, blockKey, status, at: Date.now(), ...(remark ? { remark } : {}) });
     },
     async listBlockLogs(from, to) {
       return live('blockLogs').filter((l) => l.date >= from && l.date <= to);
@@ -170,7 +170,7 @@ export async function moveLocalInto(target, ns = 'routine') {
     }
   };
   for (const v of live('scheduleVersions')) await target.saveSchedule(v);
-  for (const l of live('blockLogs')) await target.setBlockStatus(l.date, l.blockKey, l.status);
+  for (const l of live('blockLogs')) await target.setBlockStatus(l.date, l.blockKey, l.status, l.remark);
   for (const c of live('blockChecks')) await target.setBlockChecks(c.date, c.blockKey, c.checked);
   for (const i of live('items')) await target.saveItem(i);
   for (const g of live('goals')) await target.saveGoal(g);

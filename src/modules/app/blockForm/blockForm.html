@@ -69,6 +69,14 @@
       <p class="hint">Follow-up steps, ticked off once {blockName} is marked done.</p>
       <app-checklist editable flat items={draft.after} data-list="after" add-label="Add an after-step"
         empty-text="No follow-up steps." onupdate={handleList}></app-checklist>
+      <button type="button" class="switch-row" role="switch" aria-checked={askRemarkChecked}
+        onclick={handleAskRemark}>
+        <span class="switch-text">
+          <span>Ask me for a remark each time I mark it done</span>
+          <small>How it went, what to change next time</small>
+        </span>
+        <span class="track" aria-hidden="true"><span class="knob"></span></span>
+      </button>
 
       <h3>Repeat</h3>
       <fieldset class="field">
