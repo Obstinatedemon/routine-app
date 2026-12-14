@@ -94,4 +94,17 @@ describe('meetings (RT-35)', () => {
       ['Stand-up', '9:30 AM–10:00 AM', 'Clashes with Gym']
     ]);
   });
+
+  it('removes every meeting of a calendar that is no longer chosen, past ones too (RT-36)', async () => {
+    await store.saveSettings({ id: 's', updatedAt: 1, deleted: false, phoneCalendars: ['c1', 'c2'] });
+    readPhoneEvents.mockResolvedValue([event(), event({ calendarId: 'c2', eventId: 'x' })]);
+    await syncPhoneMeetings(store, new Date(2026, 11, 14, 8));
+    const [old] = meetingsFromEvents([event({ calendarId: 'c2', eventId: 'old', start: at(9, 0, 1), end: at(10, 0, 1) })], 'phone');
+    await store.saveMeeting(old);
+    await store.saveSettings({ id: 's', updatedAt: 2, deleted: false, phoneCalendars: ['c1'] });
+    readPhoneEvents.mockResolvedValue([event()]);
+    await syncPhoneMeetings(store, new Date(2026, 11, 14, 8));
+    const left = await store.listMeetings('2026-01-01', '2026-12-31');
+    expect(left.map((m) => m.calendarId)).toEqual(['c1']);
+  });
 });

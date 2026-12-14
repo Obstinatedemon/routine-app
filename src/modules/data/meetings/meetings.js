@@ -142,7 +142,16 @@ export async function syncPhoneMeetings(store, now = new Date()) {
   const events = await readPhoneEvents(ids, from, to);
   const titles = !(settings && settings.meetingTitles === false);
   const fresh = meetingsFromEvents(events, 'phone', { titles });
-  return replaceMeetings(store, 'phone', fresh, dateKey(from), dateKey(new Date(to.getTime() - 1)));
+  let changed = await replaceMeetings(store, 'phone', fresh, dateKey(from), dateKey(new Date(to.getTime() - 1)));
+  // A calendar switched off, or an account disconnected (RT-36): its meetings go everywhere.
+  const chosen = new Set(ids);
+  for (const m of await store.listMeetings('0000-01-01', '9999-12-31')) {
+    if (m.source === 'phone' && !chosen.has(m.calendarId)) {
+      await store.remove('meetings', m.id);
+      changed++;
+    }
+  }
+  return changed;
 }
 
 /**
