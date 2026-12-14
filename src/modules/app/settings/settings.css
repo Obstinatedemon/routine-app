@@ -10,7 +10,7 @@ h2 { margin: 0; font-size: 18px; color: var(--ink); }
 
 .field { display: grid; gap: 6px; min-width: 0; }
 .field > span { font-size: 14px; color: var(--muted); }
-input[type='time'] {
+input[type='time'], select {
   min-height: 44px; width: 100%; padding: 8px 12px;
   border: 1px solid var(--line); border-radius: 12px;
   background: var(--bg); color: var(--ink); font: 16px var(--font);

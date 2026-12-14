@@ -1,10 +1,12 @@
 import { LightningElement } from 'lwc';
 import { getStore } from 'data/store';
 import { DEFAULT_QUIET_HOURS, fmtClock, newRecord, toMin } from 'data/model';
+import { DEFAULT_STREAK_THRESHOLD, STREAK_THRESHOLDS } from 'data/streaks';
 
 /**
- * Settings (RT-24): quiet hours for reminders, saved through the store so they
- * reach every device. The shell plans reminders again when they change.
+ * Settings: quiet hours for reminders (RT-24) and when a day counts as complete
+ * for streaks (RT-15), saved through the store so they reach every device. The
+ * shell plans reminders again, and Today counts streaks again, when they change.
  * Fires `close` for the back button.
  */
 export default class Settings extends LightningElement {
@@ -47,21 +49,30 @@ export default class Settings extends LightningElement {
     return `No reminders from ${fmtClock(toMin(from))} to ${fmtClock(toMin(to))}.`;
   }
 
-  /** @param {import('data/model').QuietHours} quietHours */
-  save(quietHours) {
+  /** @param {Partial<import('data/model').Settings>} patch */
+  save(patch) {
     const base = this.settings || /** @type {import('data/model').Settings} */ (newRecord({}));
-    this.settings = { ...base, quietHours };
+    this.settings = { ...base, ...patch };
     getStore().saveSettings(this.settings);
   }
 
   handleQuiet() {
-    this.save({ ...this.quiet, on: !this.quiet.on });
+    this.save({ quietHours: { ...this.quiet, on: !this.quiet.on } });
+  }
+
+  get thresholdOptions() {
+    const current = (this.settings && this.settings.streakThreshold) || DEFAULT_STREAK_THRESHOLD;
+    return STREAK_THRESHOLDS.map((p) => ({ value: String(p), label: `${p}% of its blocks done`, selected: p === current }));
+  }
+
+  handleThreshold(event) {
+    this.save({ streakThreshold: Number(event.target.value) });
   }
 
   handleTime(event) {
     const { name, value } = event.target;
     if (!value) return; // a cleared field keeps the last time
-    this.save({ ...this.quiet, [name]: value });
+    this.save({ quietHours: { ...this.quiet, [name]: value } });
   }
 
   handleBack() {

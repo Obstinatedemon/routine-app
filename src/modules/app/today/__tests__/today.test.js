@@ -3,6 +3,7 @@ import Today from 'app/today';
 import { SEED } from 'data/seed';
 import { ensureBlockIds, objectiveSummary } from 'data/model';
 import { getStore } from 'data/store';
+import { forgetStreakCache } from 'data/streaks';
 
 // Stored timetables always have row ids; the seed gets them on first save.
 const schedule = ensureBlockIds(SEED);
@@ -400,5 +401,45 @@ describe('repeat dates', () => {
     el.now = new Date(2026, 11, 14, 9, 30);
     await flush();
     expect(text(el, '.now .title')).not.toBe('Gym');
+  });
+});
+
+describe('app-today: streaks (RT-15)', () => {
+  // Counting streaks reads several times through the store: wait for all of it.
+  const settle = () => new Promise((r) => setTimeout(r, 0));
+  const gym = { id: 'g1', key: 'gym', title: 'Gym', start: '08:30', end: '10:30', days: [1, 2, 3, 4, 5, 6], category: 'gym' };
+  const read = { id: 'r1', key: 'read', title: 'Read', start: '21:00', end: '22:00', days: [1, 2, 3, 4, 5, 6], category: 'learning' };
+  const mini = (blocks) => ({ id: 'mini', updatedAt: 1, deleted: false, effectiveFrom: '2026-12-01', dayDetails: {}, blocks });
+
+  async function setUp(blocks) {
+    forgetStreakCache(getStore()); // earlier tests in this file used the same store
+    const v = mini(blocks);
+    await getStore().saveSchedule(v);
+    // Gym done Thu 10, Fri 11 and Sat 12; Sunday has no blocks.
+    for (const d of ['2026-12-10', '2026-12-11', '2026-12-12']) await getStore().setBlockStatus(d, 'gym', 'done');
+    const el = createElement('app-today', { is: Today });
+    el.schedule = v;
+    el.now = new Date(2026, 11, 14, 9, 30);
+    document.body.appendChild(el);
+    await settle();
+    return el;
+  }
+
+  it('shows the day streak and the block’s run, and counts today at once when marked', async () => {
+    const el = await setUp([gym]);
+    expect(text(el, '.streak')).toBe('3-day streak');
+    expect(text(el, '.now .when')).toBe('8:30 AM–10:30 AM · Gym · 3 in a row');
+    $(el, '.primary').click();
+    await settle();
+    expect(text(el, '.streak')).toBe('4-day streak');
+    expect(text(el, '.now .when')).toBe('8:30 AM–10:30 AM · Gym · 4 in a row');
+  });
+
+  it('counts the day again when the threshold changes in settings', async () => {
+    const el = await setUp([gym, read]); // past days: 1 of 2 done
+    expect($(el, '.streak')).toBeNull();
+    await getStore().saveSettings({ id: 's', deleted: false, updatedAt: 0, streakThreshold: 50 });
+    await settle();
+    expect(text(el, '.streak')).toBe('3-day streak');
   });
 });

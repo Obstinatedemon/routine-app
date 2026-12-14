@@ -99,7 +99,9 @@
 /**
  * The owner's settings: one record per account; if two devices each made one
  * before syncing, the newest wins.
- * @typedef {Base & { quietHours?: QuietHours }} Settings
+ * streakThreshold: percent of a day's blocks done for the day to count as
+ * complete (FR-09); 80 when not set.
+ * @typedef {Base & { quietHours?: QuietHours, streakThreshold?: number }} Settings
  */
 
 const pad = (/** @type {number} */ n) => String(n).padStart(2, '0');
