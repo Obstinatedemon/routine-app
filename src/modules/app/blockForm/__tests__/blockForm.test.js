@@ -245,3 +245,94 @@ describe('remark switch', () => {
     expect(save(el)).not.toHaveProperty('askRemark');
   });
 });
+
+describe('repeat dates', () => {
+  const status = (el) => [$(el, '.repeat-status strong').textContent, $(el, '.repeat-status span').textContent];
+  const field = (el, name) => $(el, `[name="${name}"]`);
+  const radio = (el, mode) => $(el, `input[name="endMode"][value="${mode}"]`);
+  async function set(el, name, value, ev = 'change') {
+    field(el, name).value = value;
+    field(el, name).dispatchEvent(new CustomEvent(ev));
+    await flush();
+  }
+  async function pick(el, mode) {
+    radio(el, mode).checked = true;
+    radio(el, mode).dispatchEvent(new CustomEvent('change'));
+    await flush();
+  }
+  function save(el) {
+    const onSave = jest.fn();
+    el.addEventListener('save', onSave);
+    $(el, 'form').dispatchEvent(new CustomEvent('submit', { cancelable: true }));
+    return onSave.mock.calls.length ? onSave.mock.calls[0][0].detail : null;
+  }
+
+  it('shows an existing block as starting any day and never ending', () => {
+    const el = mount(gym);
+    expect(field(el, 'startDate').value).toBe('');
+    expect(radio(el, 'never').checked).toBe(true);
+    expect(field(el, 'endDate').disabled).toBe(true);
+    expect(field(el, 'repeatCount').disabled).toBe(true);
+    expect(status(el)).toEqual(['Mon, Tue', 'No end date. It keeps repeating until you stop it.']);
+    expect(el.shadowRoot.textContent).toContain('Outside these dates Gym won’t show on your day');
+  });
+
+  it('saves an end date, and the summary counts the days', async () => {
+    const el = mount(gym);
+    await set(el, 'startDate', '2026-12-14');
+    await pick(el, 'date');
+    expect(field(el, 'endDate').disabled).toBe(false);
+    await set(el, 'endDate', '2026-12-22');
+    expect(status(el)).toEqual(['Mon, Tue · 14 Dec 2026 → 22 Dec 2026', '4 times in this range, both dates included.']);
+    const saved = save(el);
+    expect(saved).toMatchObject({ id: 'g1', key: 'gym', startDate: '2026-12-14', endDate: '2026-12-22' });
+    expect(saved).not.toHaveProperty('repeatCount');
+    expect(saved).not.toHaveProperty('endMode');
+  });
+
+  it('saves after N times as a count and the end date it gives', async () => {
+    const el = mount({ ...gym, startDate: '2026-12-14' });
+    await pick(el, 'count');
+    await set(el, 'repeatCount', '3', 'input');
+    expect(status(el)).toEqual(['Mon, Tue · 14 Dec 2026 → 21 Dec 2026', '3 times. The last one is on 21 Dec 2026.']);
+    expect(save(el)).toMatchObject({ startDate: '2026-12-14', endDate: '2026-12-21', repeatCount: 3 });
+  });
+
+  it('works the end out again when the days change', async () => {
+    const el = mount({ ...gym, startDate: '2026-12-14', endDate: '2026-12-21', repeatCount: 3 });
+    expect(radio(el, 'count').checked).toBe(true);
+    expect(field(el, 'repeatCount').value).toBe('3');
+    $(el, '[data-day="3"]').click(); // add Wednesday
+    await flush();
+    expect(save(el)).toMatchObject({ endDate: '2026-12-16', repeatCount: 3 });
+  });
+
+  it('drops the end when switched back to Never', async () => {
+    const el = mount({ ...gym, startDate: '2026-12-14', endDate: '2026-12-21' });
+    expect(radio(el, 'date').checked).toBe(true);
+    await pick(el, 'never');
+    const saved = save(el);
+    expect(saved.startDate).toBe('2026-12-14');
+    expect(saved).not.toHaveProperty('endDate');
+  });
+
+  it('will not save a repeat that makes no sense, and says why', async () => {
+    const el = mount({ ...gym, startDate: '2026-12-14' });
+    await pick(el, 'date');
+    await set(el, 'endDate', '2026-12-01');
+    expect(save(el)).toBeNull();
+    expect($(el, '.repeat-status').className).toContain('invalid');
+    expect(status(el)[0]).toBe('The end date is before the start');
+    await set(el, 'endDate', '2026-12-30');
+    expect($(el, '.repeat-status').className).not.toContain('invalid');
+    expect(save(el)).toMatchObject({ endDate: '2026-12-30' });
+  });
+
+  it('does not flag an overlap with a block whose dates never meet', async () => {
+    const lunchUntil = { ...lunch, start: '08:00', end: '09:00', endDate: '2026-12-13' };
+    const el = mount({ ...gym, startDate: '2026-12-14' }, [gym, lunchUntil]);
+    expect($(el, '.warning')).toBeNull();
+    await set(el, 'startDate', '2026-12-01');
+    expect($(el, '.warning')).not.toBeNull();
+  });
+});

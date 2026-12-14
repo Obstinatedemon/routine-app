@@ -25,7 +25,8 @@
  *   days: number[], optional?: boolean, category: string,
  *   objectives?: Objective[],
  *   before?: ListItem[], after?: ListItem[],
- *   askRemark?: boolean
+ *   askRemark?: boolean,
+ *   startDate?: string, endDate?: string | null, repeatCount?: number
  * }} Block
  */
 
@@ -151,7 +152,8 @@ export const blockLogId = (/** @type {string} */ date, /** @type {string} */ key
  * @param {Date} d
  */
 export function blocksForDate(version, d) {
-  return blocksForDay(version.blocks, d.getDay());
+  const key = dateKey(d);
+  return blocksForDay(version.blocks.filter((b) => inDateRange(b, key)), d.getDay());
 }
 
 /**
@@ -267,7 +269,7 @@ export function dayDetails(version, d) {
 
 /** The fields a block row stores. Anything else (startMin, range...) is derived. */
 const BLOCK_FIELDS = /** @type {const} */ ([
-  'id', 'key', 'title', 'detail', 'start', 'end', 'days', 'optional', 'category', 'objectives', 'before', 'after', 'askRemark'
+  'id', 'key', 'title', 'detail', 'start', 'end', 'days', 'optional', 'category', 'objectives', 'before', 'after', 'askRemark', 'startDate', 'endDate', 'repeatCount'
 ]);
 
 /** Categories offered in the editor. Existing blocks may use others. */
@@ -388,7 +390,8 @@ export function editedVersion(current, blocks, today) {
  */
 export function findOverlaps(blocks, candidate) {
   const self = candidate.id || '__candidate__';
-  const others = blocks.filter((b) => b.id !== self);
+  // Blocks whose dates never meet can't clash, whatever their times.
+  const others = blocks.filter((b) => b.id !== self && rangesMeet(b, candidate));
   const withCandidate = [...others, /** @type {Block} */ ({ ...candidate, id: self })];
   /** @type {Map<string, { id: string, title: string, range: string, days: number[] }>} */
   const hits = new Map();
@@ -535,4 +538,138 @@ export function objectiveSummary(objectives, checked) {
   if (!list.length) return '';
   const set = new Set(checked);
   return `${list.filter((o) => set.has(o.id)).length} of ${list.length} objectives`;
+}
+
+// ---------------------------------------------------------------------------
+// Repeat dates (FR-35). startDate and endDate are dateKey() strings; a block
+// without them repeats from any date and never ends. "After N times" is saved
+// as repeatCount with the endDate it gives, so every screen checks one range.
+
+/** Whether a block runs on the date with this dateKey(). Both ends are included. */
+export const inDateRange = (/** @type {Partial<Block>} */ b, /** @type {string} */ key) =>
+  (!b.startDate || key >= b.startDate) && (!b.endDate || key <= b.endDate);
+
+/** Whether two blocks' date ranges share at least one day. */
+export const rangesMeet = (/** @type {Partial<Block>} */ a, /** @type {Partial<Block>} */ b) =>
+  (!a.endDate || !b.startDate || b.startDate <= a.endDate) && (!b.endDate || !a.startDate || a.startDate <= b.endDate);
+
+/** A dateKey() as a local date at noon, so stepping by days never trips over DST. */
+const fromKey = (/** @type {string} */ key) => {
+  const [y, m, d] = key.split('-').map(Number);
+  return new Date(y, m - 1, d, 12);
+};
+const nextDay = (/** @type {Date} */ d) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 12);
+
+/** Mon–Sun order for reading days aloud. */
+const MON_FIRST = [1, 2, 3, 4, 5, 6, 0];
+
+/**
+ * Picked weekdays as people say them: "Every day", "Weekdays", "Weekends",
+ * "Mon–Thu" for a run of three or more, otherwise "Mon, Wed, Fri".
+ * @param {number[]} days  0 = Sun ... 6 = Sat
+ */
+export function daysSummary(days) {
+  const pos = MON_FIRST.map((d, i) => (days.includes(d) ? i : -1)).filter((i) => i >= 0);
+  const name = (/** @type {number} */ i) => WEEK[i].short;
+  if (pos.length === 7) return 'Every day';
+  if (pos.join() === '0,1,2,3,4') return 'Weekdays';
+  if (pos.join() === '5,6') return 'Weekends';
+  if (pos.length > 2 && pos[pos.length - 1] - pos[0] === pos.length - 1) return `${name(pos[0])}–${name(pos[pos.length - 1])}`;
+  return pos.map(name).join(', ');
+}
+
+/**
+ * The date of the n-th day on or after startDate that falls on a picked weekday.
+ * @param {string} startDate
+ * @param {number[]} days
+ * @param {number} n
+ * @returns {string | null}
+ */
+export function nthOccurrence(startDate, days, n) {
+  if (!days.length || !(n >= 1)) return null;
+  let d = fromKey(startDate);
+  for (let seen = 0; ; d = nextDay(d)) {
+    if (days.includes(d.getDay()) && ++seen === n) return dateKey(d);
+  }
+}
+
+/** How many picked weekdays fall between two dates, both included. */
+export function countOccurrences(startDate, endDate, days) {
+  let n = 0;
+  for (let d = fromKey(startDate); dateKey(d) <= endDate; d = nextDay(d)) if (days.includes(d.getDay())) n++;
+  return n;
+}
+
+/** "14 Dec 2026" */
+export const fmtDate = (/** @type {string} */ key) =>
+  fromKey(key).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+
+/** "14 Dec" */
+const fmtShortDate = (/** @type {string} */ key) =>
+  fromKey(key).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+
+/**
+ * The editor's repeat choice as block fields, with the summary to show.
+ * mode: 'date' ends on endDate, 'count' after repeatCount times, 'never' runs on.
+ * @param {{ days: number[], startDate?: string, mode: 'date' | 'count' | 'never', endDate?: string | null, repeatCount?: number | string }} r
+ * @returns {{ invalid: boolean, line1: string, line2: string, fields: { startDate?: string, endDate?: string, repeatCount?: number } }}
+ */
+export function resolveRepeat(r) {
+  const days = r.days || [];
+  const start = r.startDate || '';
+  const fail = (line1, line2) => ({ invalid: true, line1, line2, fields: {} });
+  if (!days.length) return fail('Pick at least one day', 'The block repeats on the days you pick.');
+  const what = daysSummary(days);
+  const base = start ? { startDate: start } : {};
+  const times = (/** @type {number} */ n) => `${n} ${n === 1 ? 'time' : 'times'}`;
+
+  if (r.mode === 'count') {
+    if (!start) return fail('Pick a start date', 'Counting starts from this day.');
+    const n = Number(r.repeatCount);
+    if (!Number.isInteger(n) || n < 1 || n > 999) return fail('Enter how many times', 'A whole number from 1 to 999.');
+    const end = /** @type {string} */ (nthOccurrence(start, days, n));
+    return {
+      invalid: false,
+      line1: `${what} · ${fmtDate(start)} → ${fmtDate(end)}`,
+      line2: `${times(n)}. The last one is on ${fmtDate(end)}.`,
+      fields: { ...base, endDate: end, repeatCount: n }
+    };
+  }
+  if (r.mode === 'date') {
+    const end = r.endDate || '';
+    if (!end) return fail('Pick an end date', 'Or choose “After … times” or “Never”.');
+    if (!start) {
+      return { invalid: false, line1: `${what}, until ${fmtDate(end)}`, line2: 'It stops after this day.', fields: { endDate: end } };
+    }
+    if (end < start) return fail('The end date is before the start', `Pick an end on or after ${fmtDate(start)}.`);
+    const n = countOccurrences(start, end, days);
+    if (!n) return fail('None of the picked days fall in this range', 'Pick other days or other dates.');
+    return {
+      invalid: false,
+      line1: `${what} · ${fmtDate(start)} → ${fmtDate(end)}`,
+      line2: `${times(n)} in this range, both dates included.`,
+      fields: { ...base, endDate: end }
+    };
+  }
+  return {
+    invalid: false,
+    line1: start ? `${what}, from ${fmtDate(start)}` : what,
+    line2: 'No end date. It keeps repeating until you stop it.',
+    fields: base
+  };
+}
+
+/** The editor's repeat mode for a saved block. */
+export const repeatMode = (/** @type {Partial<Block>} */ b) => (b.repeatCount ? 'count' : b.endDate ? 'date' : 'never');
+
+/**
+ * A short label for the timetable: "Ended 31 Mar", "From 1 Jan", "Until 31 Mar", or ''.
+ * @param {Partial<Block>} b
+ * @param {string} today  dateKey()
+ */
+export function dateRangeLabel(b, today) {
+  if (b.endDate && b.endDate < today) return `Ended ${fmtShortDate(b.endDate)}`;
+  if (b.startDate && b.startDate > today) return `From ${fmtShortDate(b.startDate)}`;
+  if (b.endDate) return `Until ${fmtShortDate(b.endDate)}`;
+  return '';
 }

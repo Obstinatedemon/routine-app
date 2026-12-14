@@ -3,7 +3,8 @@ import {
   editedVersion, findOverlaps, validateBlock, toTimeInput, fromTimeInput,
   CATEGORIES, categoryInfo, fmtMinutes, upcomingBlocks, blockNotes, blocksForDate,
   yearKey, itemScopeKey, newTask, shiftPeriod, periodTitle,
-  newObjective, objectiveProgress, objectiveSummary
+  newObjective, objectiveProgress, objectiveSummary,
+  inDateRange, rangesMeet, daysSummary, nthOccurrence, countOccurrences, resolveRepeat, repeatMode, dateRangeLabel
 } from 'data/model';
 import { SEED } from 'data/seed';
 
@@ -333,5 +334,128 @@ describe('block objectives', () => {
     expect(next.id).not.toBe('v1');
     expect(next.effectiveFrom).toBe('2026-12-14');
     expect(current.blocks[0].objectives).toBeUndefined();
+  });
+});
+
+describe('repeat dates', () => {
+  const MON_SAT = [1, 2, 3, 4, 5, 6];
+  const version = (blocks) => ({ id: 'v', updatedAt: 0, deleted: false, effectiveFrom: '2026-01-01', dayDetails: {}, blocks });
+  const b = (key, start, end, extra = {}) => ({ id: key, key, title: key, start, end, days: [0, 1, 2, 3, 4, 5, 6], category: 'routine', ...extra });
+
+  it('reads picked days as people say them', () => {
+    expect(daysSummary([0, 1, 2, 3, 4, 5, 6])).toBe('Every day');
+    expect(daysSummary([5, 1, 3, 2, 4])).toBe('Weekdays');
+    expect(daysSummary([6, 0])).toBe('Weekends');
+    expect(daysSummary([1, 2, 3, 4])).toBe('Mon–Thu');
+    expect(daysSummary(MON_SAT)).toBe('Mon–Sat');
+    expect(daysSummary([5, 6, 0])).toBe('Fri–Sun');
+    expect(daysSummary([1, 3, 5])).toBe('Mon, Wed, Fri');
+    expect(daysSummary([1, 2])).toBe('Mon, Tue');
+  });
+
+  it('includes both the start and the end day', () => {
+    const r = { startDate: '2026-12-14', endDate: '2026-12-20' };
+    expect(['2026-12-13', '2026-12-14', '2026-12-20', '2026-12-21'].map((k) => inDateRange(r, k))).toEqual([false, true, true, false]);
+    expect(inDateRange({}, '1999-01-01')).toBe(true);
+    expect(inDateRange({ startDate: '2026-12-14' }, '2099-01-01')).toBe(true);
+  });
+
+  it('finds the n-th picked day, counting from the start even when it is not a picked day', () => {
+    expect(nthOccurrence('2026-12-14', MON_SAT, 1)).toBe('2026-12-14'); // Monday
+    expect(nthOccurrence('2026-12-14', MON_SAT, 7)).toBe('2026-12-21'); // skips Sunday 20th
+    expect(nthOccurrence('2026-12-13', [1], 1)).toBe('2026-12-14'); // Sunday start, Mondays only
+    expect(nthOccurrence('2026-12-14', [1], 3)).toBe('2026-12-28');
+    expect(nthOccurrence('2026-12-14', [], 3)).toBeNull();
+  });
+
+  it('counts the picked days in a range across a month and year end', () => {
+    expect(countOccurrences('2026-12-14', '2026-12-20', MON_SAT)).toBe(6);
+    expect(countOccurrences('2026-12-28', '2027-01-03', [0])).toBe(1);
+    expect(countOccurrences('2026-12-14', '2026-12-14', [0])).toBe(0);
+  });
+
+  it('shows a block only on days inside its dates', () => {
+    const v = version([b('a', '08:00', '09:00', { startDate: '2026-12-15', endDate: '2026-12-16' }), b('z', '20:00', '21:00')]);
+    const keys = (y, m, d) => blocksForDate(v, new Date(y, m, d, 10)).map((x) => x.key);
+    expect(keys(2026, 11, 14)).toEqual(['z']);
+    expect(keys(2026, 11, 15)).toEqual(['a', 'z']);
+    expect(keys(2026, 11, 16)).toEqual(['a', 'z']);
+    expect(keys(2026, 11, 17)).toEqual(['z']);
+  });
+
+  it('lets an open-ended block run on when the next block is outside its dates', () => {
+    const v = version([b('read', '18:00', null), b('gym', '19:00', '20:00', { endDate: '2026-12-14' }), b('dinner', '21:00', '21:30')]);
+    const read = (d) => blocksForDate(v, d).find((x) => x.key === 'read').range;
+    expect(read(new Date(2026, 11, 14, 10))).toBe('6:00 PM–7:00 PM');
+    expect(read(new Date(2026, 11, 15, 10))).toBe('6:00 PM–9:00 PM');
+  });
+
+  it('flags overlaps only when the date ranges meet', () => {
+    const plan = b('plan', '08:00', '09:00', { endDate: '2027-03-31' });
+    expect(rangesMeet(plan, { startDate: '2027-04-01' })).toBe(false);
+    expect(rangesMeet(plan, { startDate: '2027-03-31' })).toBe(true);
+    expect(rangesMeet({}, plan)).toBe(true);
+    expect(findOverlaps([plan], { title: 'New', start: '08:30', end: '09:30', days: [1], startDate: '2027-04-01' })).toEqual([]);
+    expect(findOverlaps([plan], { title: 'New', start: '08:30', end: '09:30', days: [1], startDate: '2027-03-01' })
+      .map((o) => o.id)).toEqual(['plan']);
+  });
+
+  describe('resolveRepeat', () => {
+    const r = (over) => resolveRepeat({ days: MON_SAT, startDate: '2026-12-14', mode: 'never', ...over });
+
+    it('never: from the start date, no end', () => {
+      expect(r()).toEqual({ invalid: false, line1: 'Mon–Sat, from 14 Dec 2026',
+        line2: 'No end date. It keeps repeating until you stop it.', fields: { startDate: '2026-12-14' } });
+      expect(r({ startDate: '' })).toMatchObject({ invalid: false, line1: 'Mon–Sat', fields: {} });
+    });
+
+    it('on a date: counts the times, both dates included', () => {
+      expect(r({ mode: 'date', endDate: '2026-12-20' })).toEqual({ invalid: false,
+        line1: 'Mon–Sat · 14 Dec 2026 → 20 Dec 2026', line2: '6 times in this range, both dates included.',
+        fields: { startDate: '2026-12-14', endDate: '2026-12-20' } });
+      expect(r({ mode: 'date', endDate: '2026-12-14' }).line2).toBe('1 time in this range, both dates included.');
+      expect(r({ mode: 'date', startDate: '', endDate: '2026-12-20' })).toMatchObject({ invalid: false,
+        line1: 'Mon–Sat, until 20 Dec 2026', fields: { endDate: '2026-12-20' } });
+    });
+
+    it('after N times: saves the count and the end date it gives', () => {
+      expect(r({ mode: 'count', repeatCount: '7' })).toEqual({ invalid: false,
+        line1: 'Mon–Sat · 14 Dec 2026 → 21 Dec 2026', line2: '7 times. The last one is on 21 Dec 2026.',
+        fields: { startDate: '2026-12-14', endDate: '2026-12-21', repeatCount: 7 } });
+      expect(r({ mode: 'count', repeatCount: 1 }).line2).toBe('1 time. The last one is on 14 Dec 2026.');
+    });
+
+    it('explains every choice that cannot be saved', () => {
+      const bad = (over) => { const x = r(over); return x.invalid ? [x.line1, x.line2] : x; };
+      expect(bad({ days: [] })).toEqual(['Pick at least one day', 'The block repeats on the days you pick.']);
+      expect(bad({ mode: 'date' })).toEqual(['Pick an end date', 'Or choose “After … times” or “Never”.']);
+      expect(bad({ mode: 'date', endDate: '2026-12-13' })).toEqual(['The end date is before the start', 'Pick an end on or after 14 Dec 2026.']);
+      expect(bad({ mode: 'date', days: [0], endDate: '2026-12-19' })).toEqual(['None of the picked days fall in this range', 'Pick other days or other dates.']);
+      expect(bad({ mode: 'count', startDate: '', repeatCount: 5 })).toEqual(['Pick a start date', 'Counting starts from this day.']);
+      for (const n of ['', '0', '1000', '2.5', 'x']) {
+        expect(bad({ mode: 'count', repeatCount: n })).toEqual(['Enter how many times', 'A whole number from 1 to 999.']);
+      }
+    });
+  });
+
+  it('knows the editor mode of a saved block', () => {
+    expect(repeatMode({})).toBe('never');
+    expect(repeatMode({ endDate: '2027-01-01' })).toBe('date');
+    expect(repeatMode({ endDate: '2027-01-01', repeatCount: 5 })).toBe('count');
+  });
+
+  it('labels dated blocks for the timetable', () => {
+    const today = '2026-12-14';
+    expect(dateRangeLabel({}, today)).toBe('');
+    expect(dateRangeLabel({ endDate: '2026-12-13' }, today)).toBe('Ended 13 Dec');
+    expect(dateRangeLabel({ startDate: '2027-01-01', endDate: '2027-03-31' }, today)).toBe('From 1 Jan');
+    expect(dateRangeLabel({ startDate: '2026-12-01', endDate: '2027-03-31' }, today)).toBe('Until 31 Mar');
+    expect(dateRangeLabel({ startDate: '2026-12-01' }, today)).toBe('');
+  });
+
+  it('keeps repeat fields and the key when a block is edited', () => {
+    const [saved] = upsertBlock([b('gym', '08:30', '10:30')],
+      { ...b('gym', '08:30', '10:30'), key: 'changed', startDate: '2026-12-14', endDate: '2026-12-21', repeatCount: 7 });
+    expect(saved).toMatchObject({ key: 'gym', startDate: '2026-12-14', endDate: '2026-12-21', repeatCount: 7 });
   });
 });

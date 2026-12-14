@@ -389,3 +389,16 @@ describe('remarks', () => {
     expect(text(el, '.status')).toBe('Done ✓');
   });
 });
+
+describe('repeat dates', () => {
+  it('leaves out a block outside its dates, on Now and in Up next', async () => {
+    const ended = { ...schedule, blocks: schedule.blocks.map((b) => (b.key === 'gym' ? { ...b, endDate: '2026-12-13' } : b)) };
+    const el = mount(new Date(2026, 11, 14, 8, 25));
+    el.schedule = ended;
+    await flush();
+    expect(all(el, '.up .title')).not.toContain('Gym');
+    el.now = new Date(2026, 11, 14, 9, 30);
+    await flush();
+    expect(text(el, '.now .title')).not.toBe('Gym');
+  });
+});
