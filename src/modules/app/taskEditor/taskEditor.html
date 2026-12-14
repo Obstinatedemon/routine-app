@@ -1,0 +1,116 @@
+<template>
+  <form class="card form" onsubmit={handleSave} novalidate>
+    <h2 class="heading">{heading}</h2>
+    <label class="field">
+      <span>Title</span>
+      <input type="text" name="text" value={f.text} placeholder="What needs doing?" maxlength="120" oninput={handleText} />
+    </label>
+    <p lwc:if={titleError} class="error" role="alert">{titleError}</p>
+
+    <div class="field">
+      <span id="cat-l">Category</span>
+      <div class="cats" role="radiogroup" aria-labelledby="cat-l">
+        <template for:each={categories} for:item="c">
+          <button key={c.value} type="button" role="radio" class={c.cls} aria-checked={c.checked} data-value={c.value} onclick={handleCategory}>
+            <span class="dot" style={c.dot} aria-hidden="true"></span>{c.label}
+          </button>
+        </template>
+      </div>
+    </div>
+
+    <div class="field">
+      <span id="scope-l">Add to</span>
+      <div class="segs" role="radiogroup" aria-labelledby="scope-l">
+        <template for:each={scopes} for:item="s">
+          <button key={s.value} type="button" role="radio" class={s.cls} aria-checked={s.checked} data-value={s.value} onclick={handleScope}>{s.label}</button>
+        </template>
+      </div>
+      <template lwc:if={isBlock}>
+        <select lwc:if={blockOptions.length} name="blockKey" aria-label="Which block" onchange={handleBlock}>
+          <template for:each={blockOptions} for:item="o">
+            <option key={o.value} value={o.value} selected={o.selected}>{o.label}</option>
+          </template>
+        </select>
+        <p lwc:else class="error">No blocks on that day. Pick another day or level.</p>
+      </template>
+    </div>
+
+    <template lwc:if={hasDates}>
+      <button type="button" class="switch-row allday" role="switch" aria-checked={allDayChecked} onclick={handleAllDay}>
+        <span class="switch-text">All day (no times)</span>
+        <span class="track" aria-hidden="true"><span class="knob"></span></span>
+      </button>
+      <fieldset>
+        <legend>Starts</legend>
+        <div class={timeCols}>
+          <input type="date" name="startDate" aria-label="Start date" value={f.startDate} onchange={handleField} />
+          <input lwc:if={hasTimes} type="time" name="startTime" aria-label="Start time" value={f.startTime} onchange={handleField} />
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Ends</legend>
+        <div class={timeCols}>
+          <input type="date" name="endDate" aria-label="End date" value={f.endDate} onchange={handleField} />
+          <input lwc:if={hasTimes} type="time" name="endTime" aria-label="End time" value={f.endTime} onchange={handleField} />
+        </div>
+      </fieldset>
+      <div class={statusCls} role="status">
+        <strong>{check.line1}</strong>
+        <span>{check.line2}</span>
+      </div>
+    </template>
+
+    <div class="sub">
+      <h3>Before you start</h3>
+      <span class="hint">Things to have ready. They show on Today until the task is done.</span>
+      <ul lwc:if={beforeRows.length} class="items">
+        <template for:each={beforeRows} for:item="r">
+          <li key={r.key}><span>{r.text}</span>
+            <button type="button" class="remove" aria-label={r.label} data-list="before" data-i={r.i} onclick={handleListRemove}>×</button></li>
+        </template>
+      </ul>
+      <div class="add">
+        <input type="text" name="beforeText" aria-label="Add a prerequisite" placeholder="Add a prerequisite" oninput={handleListInput} />
+        <button type="button" data-list="before" onclick={handleListAdd}>Add</button>
+      </div>
+    </div>
+
+    <label lwc:if={hasTimes} class="field">
+      <span>Reminder</span>
+      <select name="remind" onchange={handleRemind}>
+        <template for:each={reminderOptions} for:item="o">
+          <option key={o.value} value={o.value} selected={o.selected}>{o.label}</option>
+        </template>
+      </select>
+    </label>
+
+    <div class="sub">
+      <h3>After you finish</h3>
+      <span class="hint">Follow-up steps. They show when you tick the task done.</span>
+      <ul lwc:if={afterRows.length} class="items">
+        <template for:each={afterRows} for:item="r">
+          <li key={r.key}><span>{r.text}</span>
+            <button type="button" class="remove" aria-label={r.label} data-list="after" data-i={r.i} onclick={handleListRemove}>×</button></li>
+        </template>
+      </ul>
+      <div class="add">
+        <input type="text" name="afterText" aria-label="Add an after-step" placeholder="Add an after-step" oninput={handleListInput} />
+        <button type="button" data-list="after" onclick={handleListAdd}>Add</button>
+      </div>
+      <button type="button" class="switch-row ask" role="switch" aria-checked={askChecked} onclick={handleAsk}>
+        <span class="switch-text">Ask me for a remark when I mark it done</span>
+        <span class="track" aria-hidden="true"><span class="knob"></span></span>
+      </button>
+      <label class="field">
+        <span>Remarks</span>
+        <textarea name="remark" rows="3" placeholder="How it went, what to change next time" oninput={handleRemark}>{f.remark}</textarea>
+      </label>
+    </div>
+
+    <div class="actions">
+      <button type="button" class="secondary" onclick={handleCancel}>Cancel</button>
+      <button type="submit" class="primary" aria-disabled={invalid}>Save</button>
+    </div>
+    <button lwc:if={canDelete} type="button" class="danger" onclick={handleDelete}>Delete task</button>
+  </form>
+</template>

@@ -1,7 +1,7 @@
 import { LightningElement, api } from 'lwc';
 import { getStore } from 'data/store';
 import {
-  blocksForDate, blockNotes, categoryInfo, currentAndNext, dateKey, fmtClock, fmtMinutes, plansByDate, upcomingBlocks
+  blocksForDate, blockNotes, categoryInfo, currentAndNext, dateKey, fmtClock, fmtMinutes, plansByDate, taskWhen, todaysTasks, upcomingBlocks
 } from 'data/model';
 import { inARowText, loadOwnStreaks } from 'data/streaks';
 
@@ -44,6 +44,10 @@ export default class Today extends LightningElement {
   streaks = { day: 0, blocks: {} };
   /** Today's and tomorrow's one-day swaps (RT-54), by date. */
   plans = new Map();
+  /** Today's tasks (RT-55): dated today, or on today's list. */
+  tasks = [];
+  /** The task whose remark is being asked for. */
+  remarkFor = '';
   connected = false;
   unsubscribe;
 
@@ -64,10 +68,62 @@ export default class Today extends LightningElement {
       store.subscribe('blockLogs', () => this.loadMarks()),
       store.subscribe('blockChecks', () => this.loadMarks()),
       store.subscribe('settings', () => this.refreshStreaks()),
-      store.subscribe('dayPlans', () => this.loadPlans())
+      store.subscribe('dayPlans', () => this.loadPlans()),
+      store.subscribe('items', () => this.loadTasks())
     ];
     this.unsubscribe = () => offs.forEach((off) => off());
     this.loadMarks();
+  }
+
+  async loadTasks() {
+    const date = dateKey(this._now);
+    try {
+      const [dated, day] = await Promise.all([getStore().listDatedItems(date, date), getStore().listItems('day', date)]);
+      this.tasks = todaysTasks([...dated, ...day]);
+    } catch (e) {
+      console.error('Tasks', e);
+    }
+  }
+
+  get hasTasks() {
+    return this.tasks.length > 0;
+  }
+
+  /** All-day first, then by time; before-steps until done, after-steps once done. */
+  get taskRows() {
+    return this.tasks.map((t) => ({
+      id: t.id,
+      text: t.text,
+      done: t.done,
+      cls: t.done ? 'task-item done' : 'task-item',
+      meta: [taskWhen(t) || 'Today', categoryInfo(t.category).label].join(' · '),
+      beforeLine: !t.done && t.before && t.before.length ? t.before.join(' · ') : '',
+      afterLine: t.done && t.after && t.after.length ? t.after.join(' · ') : '',
+      asking: this.remarkFor === t.id
+    }));
+  }
+
+  async handleTaskToggle(event) {
+    const task = this.tasks.find((t) => t.id === event.target.dataset.id);
+    if (!task) return;
+    const changed = { ...task, done: event.target.checked };
+    this.tasks = this.tasks.map((t) => (t.id === task.id ? changed : t));
+    // Ask for a remark when it was asked for (as for blocks, FR-34).
+    this.remarkFor = changed.done && task.askRemark ? task.id : '';
+    await getStore().saveItem(changed);
+  }
+
+  async handleTaskRemark(event) {
+    event.preventDefault();
+    const id = event.currentTarget.dataset.id;
+    const text = event.currentTarget.querySelector('textarea').value.trim();
+    const task = this.tasks.find((t) => t.id === id);
+    this.remarkFor = '';
+    if (task && text) await getStore().saveItem({ ...task, remark: text });
+  }
+
+  handleTaskRemarkSkip() {
+    this.remarkFor = '';
   }
 
   async loadPlans() {
@@ -89,6 +145,7 @@ export default class Today extends LightningElement {
     const date = dateKey(this._now);
     this.loadedFor = date;
     this.loadPlans();
+    this.loadTasks();
     const [logs, checks] = await Promise.all([getStore().listBlockLogs(date, date), getStore().listBlockChecks(date)]);
     if (date !== this.loadedFor) return; // the day changed while loading
     this.statusByKey = Object.fromEntries(logs.map((l) => [l.blockKey, l.status]));

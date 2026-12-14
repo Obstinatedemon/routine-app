@@ -92,3 +92,23 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
 }
+
+/* Tasks today (RT-55): all-day first, then by time. */
+.tasks { display: grid; gap: 8px; padding: 14px 16px; border-radius: 20px; background: var(--card); }
+.task-list { display: grid; margin: 0; padding: 0; list-style: none; }
+.task-item { display: grid; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.task-item:last-child { border-bottom: 0; }
+.task-row { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; cursor: pointer; }
+.task-row input { width: 22px; height: 22px; margin: 2px 0 0; flex-shrink: 0; accent-color: var(--accent); }
+.task-title { font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+.task-meta { font-size: 14px; color: var(--muted); }
+.done .task-title { color: var(--muted); text-decoration: line-through; }
+.task-remark { display: grid; gap: 6px; padding-left: 32px; }
+.task-remark textarea {
+  width: 100%; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--bg); color: var(--ink); font: 16px var(--font); box-sizing: border-box;
+}
+.task-remark-actions { display: flex; gap: 8px; justify-content: flex-end; }
+.task-remark-actions button { min-height: 44px; padding: 0 14px; border-radius: 12px; font: 600 15px var(--font); }
+.task-remark-actions .later { border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.task-remark-actions .save { border: 0; background: var(--accent); color: #fff; }

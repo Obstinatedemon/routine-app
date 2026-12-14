@@ -89,3 +89,11 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
   /* The page colour is darker than the track there: lift the chosen level instead. */
   .level.on { background: var(--line); box-shadow: none; }
 }
+
+/* Task details (RT-55) */
+.when { display: block; font-size: 13px; color: var(--muted); }
+.edit {
+  min-height: 44px; flex-shrink: 0; padding: 0 8px; border: 0; background: none;
+  color: var(--accent-ink); font: 600 14px var(--font);
+}
+.more-options { margin-top: 8px; }

@@ -78,7 +78,17 @@
  *   scope: ItemScope,
  *   scopeKey: string, text: string, done: boolean,
  *   category: string, date?: string, blockKey?: string
- * }} Item
+ * } & TaskDetails} Item
+ */
+
+/**
+ * What the task editor adds (RT-55). A task with a start date carries it as
+ * `date` too, so Today and reminders find it with one query. allDay, or no
+ * startTime, means no times.
+ * @typedef {{
+ *   allDay?: boolean, startDate?: string, startTime?: string, endDate?: string, endTime?: string,
+ *   remind?: 'both' | 'start' | 'none', before?: string[], after?: string[], askRemark?: boolean, remark?: string
+ * }} TaskDetails
  */
 
 /**
@@ -803,4 +813,101 @@ export function inQuietHours(min, quiet) {
   const to = toMin(quiet.to);
   if (from === to) return false;
   return from < to ? min >= from && min < to : min >= from || min < to;
+}
+
+// ---- Task details (RT-55) ----
+
+/** Reminder choices for a task with times. */
+export const TASK_REMINDERS = /** @type {const} */ ([
+  { value: 'both', label: '5 min before and at start' },
+  { value: 'start', label: 'At start' },
+  { value: 'none', label: 'None' }
+]);
+
+const DAY_FMT = { weekday: 'short', day: 'numeric', month: 'short' };
+const at = (/** @type {string} */ date, /** @type {string} */ time) => {
+  const [y, m, d] = date.split('-').map(Number);
+  const [h, mi] = time ? time.split(':').map(Number) : [0, 0];
+  return new Date(y, m - 1, d, h, mi);
+};
+const isDate = (/** @type {string | undefined} */ s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
+const isTime = (/** @type {string | undefined} */ s) => /^\d{2}:\d{2}$/.test(s || '');
+
+/**
+ * Is the start and end usable, and how to say it: as on the TaskEditor design.
+ * @param {TaskDetails} t
+ * @returns {{ ok: boolean, line1: string, line2: string }}
+ */
+export function checkTaskTimes(t) {
+  const allDay = Boolean(t.allDay);
+  if (!isDate(t.startDate) || (!allDay && !isTime(t.startTime))) {
+    return { ok: false, line1: 'Pick when it starts', line2: allDay ? 'A date is enough for an all-day task.' : 'Pick a date and a time.' };
+  }
+  if (!isDate(t.endDate) || (!allDay && !isTime(t.endTime))) {
+    return { ok: false, line1: 'Pick when it ends', line2: 'The end can be the same day or later.' };
+  }
+  const s = at(t.startDate, allDay ? '' : t.startTime);
+  const e = at(t.endDate, allDay ? '' : t.endTime);
+  const day = (/** @type {Date} */ d) => d.toLocaleDateString('en-GB', DAY_FMT);
+  const clock = (/** @type {Date} */ d) => fmtClock(d.getHours() * 60 + d.getMinutes());
+  if (e < s || (!allDay && e.getTime() === s.getTime())) {
+    return { ok: false, line1: 'The end is before the start', line2: `Move the end after ${allDay ? day(s) : `${day(s)}, ${clock(s)}`}.` };
+  }
+  if (allDay) {
+    const days = Math.round((at(t.endDate, '12:00').getTime() - at(t.startDate, '12:00').getTime()) / 86400000) + 1;
+    return { ok: true, line1: days === 1 ? `${day(s)}, all day` : `${day(s)} → ${day(e)}`, line2: days === 1 ? '1 day' : `${days} days` };
+  }
+  const mins = Math.round((e.getTime() - s.getTime()) / 60000);
+  const dd = Math.floor(mins / 1440);
+  const rest = mins % 1440;
+  const length = [dd ? `${dd} ${dd === 1 ? 'day' : 'days'}` : '', rest ? fmtMinutes(rest) : ''].filter(Boolean).join(' ');
+  const same = t.startDate === t.endDate;
+  return { ok: true, line1: `${day(s)}, ${clock(s)} → ${same ? '' : `${day(e)}, `}${clock(e)}`, line2: length };
+}
+
+/** Has a start time: shows at that time on Today and can remind. @param {Item} t */
+export const isTimedTask = (t) => !t.allDay && isTime(t.startTime) && isDate(t.startDate);
+
+/** "8:30 PM–9:00 PM", "All day", or '' for a task with no date. @param {Item} t */
+export function taskWhen(t) {
+  if (isTimedTask(t)) {
+    const end = t.endDate === t.startDate && isTime(t.endTime) ? `–${fmtClock(toMin(/** @type {string} */ (t.endTime)))}` : '';
+    return `${fmtClock(toMin(/** @type {string} */ (t.startTime)))}${end}`;
+  }
+  return isDate(t.startDate) ? 'All day' : '';
+}
+
+/**
+ * Where a task belongs once its level and start are chosen: the level's key
+ * comes from the start date (or d when it has none).
+ * @param {Item} task
+ * @param {ItemScope} scope
+ * @param {Date} d  the day the task is for when it has no start date
+ * @param {string} [blockKey]
+ * @returns {Item}
+ */
+export function placeTask(task, scope, d, blockKey) {
+  const when = isDate(task.startDate) ? at(/** @type {string} */ (task.startDate), '12:00') : d;
+  const placed = { ...task, scope, scopeKey: itemScopeKey(scope, when, blockKey) };
+  delete placed.blockKey;
+  delete placed.date;
+  if (scope === 'block') Object.assign(placed, { date: dateKey(when), blockKey });
+  else if (isDate(task.startDate)) placed.date = task.startDate;
+  return placed;
+}
+
+/**
+ * Today's tasks for the Today screen: all-day and untimed ones first, then by
+ * start time. Each task once, though it may come from two queries.
+ * @param {Item[]} items
+ */
+export function todaysTasks(items) {
+  const seen = new Set();
+  return items
+    .filter((i) => i.kind === 'task' && !i.deleted && !seen.has(i.id) && seen.add(i.id))
+    .sort((a, b) => {
+      const ta = isTimedTask(a) ? toMin(/** @type {string} */ (a.startTime)) : -1;
+      const tb = isTimedTask(b) ? toMin(/** @type {string} */ (b.startTime)) : -1;
+      return ta - tb || (a.text || '').localeCompare(b.text || '');
+    });
 }
