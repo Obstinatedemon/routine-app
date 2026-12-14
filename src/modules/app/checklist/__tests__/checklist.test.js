@@ -32,6 +32,15 @@ describe('app-checklist: ticking', () => {
     expect(texts(el, '.meta')).toEqual(['1/2 sub-steps']);
   });
 
+  it('draws every checkbox round (RT-80)', async () => {
+    const el = mount({ items, checked: [] });
+    $(el, '[aria-label="Show sub-steps of Lifting"]').click();
+    await flush();
+    const boxes = $$(el, 'input[type="checkbox"]');
+    expect(boxes).toHaveLength(7);
+    expect(boxes.every((b) => b.classList.contains('round'))).toBe(true);
+  });
+
   it('fires toggle with the id of the objective or sub-step', async () => {
     const el = mount({ items, checked: [] });
     const onToggle = jest.fn();

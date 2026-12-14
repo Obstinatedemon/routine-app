@@ -10,7 +10,7 @@
               <span class="text">{o.text}</span>
             </template>
             <label lwc:else>
-              <input type="checkbox" data-id={o.id} checked={o.done} onchange={handleToggle}>
+              <input type="checkbox" class="round" data-id={o.id} checked={o.done} onchange={handleToggle}>
               <span class="stack">
                 <span class="text">{o.text}</span>
                 <span lwc:if={o.meta} class="meta">{o.meta}</span>
@@ -33,7 +33,7 @@
                     aria-label={s.removeLabel} onclick={handleRemove}>×</button>
                 </template>
                 <label lwc:else>
-                  <input type="checkbox" data-id={s.id} checked={s.done} onchange={handleToggle}>
+                  <input type="checkbox" class="round" data-id={s.id} checked={s.done} onchange={handleToggle}>
                   <span class="text">{s.text}</span>
                 </label>
               </div>
