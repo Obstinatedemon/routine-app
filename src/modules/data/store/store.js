@@ -5,7 +5,7 @@
 // and later a FastAPI/Postgres one. Components never change.
 import { blockLogId, ensureBlockIds, newRecord } from 'data/model';
 
-/** @typedef {'scheduleVersions' | 'blockLogs' | 'blockChecks' | 'items' | 'goals' | 'settings'} Collection */
+/** @typedef {'scheduleVersions' | 'blockLogs' | 'blockChecks' | 'items' | 'goals' | 'settings' | 'dayPlans'} Collection */
 
 /**
  * The contract every adapter must implement. All methods are async,
@@ -26,6 +26,8 @@ import { blockLogId, ensureBlockIds, newRecord } from 'data/model';
  *   saveGoal(goal: import('data/model').Goal): Promise<void>,
  *   getSettings(): Promise<import('data/model').Settings | null>,
  *   saveSettings(settings: import('data/model').Settings): Promise<void>,
+ *   listDayPlans(from: string, to: string): Promise<import('data/model').DayPlan[]>,
+ *   saveDayPlan(plan: import('data/model').DayPlan): Promise<void>,
  *   remove(collection: Collection, id: string): Promise<void>,
  *   subscribe(collection: Collection, cb: () => void): () => void
  * }} Store
@@ -142,6 +144,12 @@ export function createLocalStore(ns = 'routine') {
     async getSettings() {
       return live('settings').sort((a, b) => b.updatedAt - a.updatedAt)[0] || null;
     },
+    async listDayPlans(from, to) {
+      return live('dayPlans').filter((p) => p.date >= from && p.date <= to);
+    },
+    async saveDayPlan(plan) {
+      upsert('dayPlans', plan);
+    },
     async saveSettings(settings) {
       upsert('settings', settings);
     },
@@ -187,6 +195,7 @@ export async function moveLocalInto(target, ns = 'routine') {
   for (const i of live('items')) await target.saveItem(i);
   for (const g of live('goals')) await target.saveGoal(g);
   for (const s of live('settings')) await target.saveSettings(/** @type {any} */ (s));
+  for (const p of live('dayPlans')) await target.saveDayPlan(/** @type {any} */ (p));
   return true;
 }
 

@@ -1,7 +1,7 @@
 import { LightningElement, api } from 'lwc';
 import { getStore } from 'data/store';
 import {
-  blocksForDate, blockNotes, categoryInfo, currentAndNext, dateKey, fmtClock, fmtMinutes, upcomingBlocks
+  blocksForDate, blockNotes, categoryInfo, currentAndNext, dateKey, fmtClock, fmtMinutes, plansByDate, upcomingBlocks
 } from 'data/model';
 import { inARowText, loadOwnStreaks } from 'data/streaks';
 
@@ -42,6 +42,8 @@ export default class Today extends LightningElement {
   error = '';
   /** Day and block streaks (RT-15); empty until counted. */
   streaks = { day: 0, blocks: {} };
+  /** Today's and tomorrow's one-day swaps (RT-54), by date. */
+  plans = new Map();
   connected = false;
   unsubscribe;
 
@@ -61,10 +63,21 @@ export default class Today extends LightningElement {
     const offs = [
       store.subscribe('blockLogs', () => this.loadMarks()),
       store.subscribe('blockChecks', () => this.loadMarks()),
-      store.subscribe('settings', () => this.refreshStreaks())
+      store.subscribe('settings', () => this.refreshStreaks()),
+      store.subscribe('dayPlans', () => this.loadPlans())
     ];
     this.unsubscribe = () => offs.forEach((off) => off());
     this.loadMarks();
+  }
+
+  async loadPlans() {
+    const d = this._now;
+    const tomorrow = dateKey(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 12));
+    try {
+      this.plans = plansByDate(await getStore().listDayPlans(dateKey(d), tomorrow));
+    } catch (e) {
+      console.error('Day plans', e);
+    }
   }
 
   disconnectedCallback() {
@@ -75,6 +88,7 @@ export default class Today extends LightningElement {
   async loadMarks() {
     const date = dateKey(this._now);
     this.loadedFor = date;
+    this.loadPlans();
     const [logs, checks] = await Promise.all([getStore().listBlockLogs(date, date), getStore().listBlockChecks(date)]);
     if (date !== this.loadedFor) return; // the day changed while loading
     this.statusByKey = Object.fromEntries(logs.map((l) => [l.blockKey, l.status]));
@@ -216,11 +230,11 @@ export default class Today extends LightningElement {
   }
 
   get blocks() {
-    return this.schedule ? blocksForDate(this.schedule, this.now) : [];
+    return this.schedule ? blocksForDate(this.schedule, this.now, this.plans.get(dateKey(this.now))) : [];
   }
 
   get upcomingList() {
-    return this.schedule ? upcomingBlocks(this.schedule, this.now, 2) : [];
+    return this.schedule ? upcomingBlocks(this.schedule, this.now, 2, this.plans) : [];
   }
 
   /** The Now card: a real block, or Free time / Sleep until the next one. */

@@ -24,6 +24,7 @@ export default class Shell extends LightningElement {
   unsubscribe;
   unsubscribeLogs;
   unsubscribeSettings;
+  unsubscribePlans;
   /** The past day opened from History (dateKey). */
   historyDate = '';
   syncTimer;
@@ -72,6 +73,8 @@ export default class Shell extends LightningElement {
     this.unsubscribeLogs = store.subscribe('blockLogs', () => this.queueReminderSync());
     // New quiet hours apply at once.
     this.unsubscribeSettings = store.subscribe('settings', () => this.queueReminderSync());
+    // A block swapped for one day (RT-54) reminds at its new time.
+    this.unsubscribePlans = store.subscribe('dayPlans', () => this.queueReminderSync());
     this.init(store);
   }
 
@@ -82,6 +85,8 @@ export default class Shell extends LightningElement {
     this.unsubscribeLogs = undefined;
     if (this.unsubscribeSettings) this.unsubscribeSettings();
     this.unsubscribeSettings = undefined;
+    if (this.unsubscribePlans) this.unsubscribePlans();
+    this.unsubscribePlans = undefined;
     clearTimeout(this.syncTimer);
     this.schedule = null;
     this.loadedFor = '';

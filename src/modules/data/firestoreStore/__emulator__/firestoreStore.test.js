@@ -126,6 +126,15 @@ describe('Firestore store', () => {
     expect((await store.getSettings()).quietHours).toEqual({ on: true, from: '22:00', to: '07:00' });
   });
 
+  it('saves a day plan (RT-54), which the rules accept, and lists it by date', async () => {
+    const { db, store, errors } = storeFor('alice');
+    await store.saveDayPlan({ id: 'day_2026-12-14', deleted: false, updatedAt: 0, date: '2026-12-14', times: { gym: { start: '18:00', end: '19:00' } } });
+    await waitForPendingWrites(db);
+    expect(errors).toEqual([]);
+    expect(await store.listDayPlans('2026-12-15', '2026-12-20')).toEqual([]);
+    expect((await store.listDayPlans('2026-12-14', '2026-12-14'))[0].times.gym).toEqual({ start: '18:00', end: '19:00' });
+  });
+
   it('saves a remark on the done mark, which the rules accept', async () => {
     const { db, store, errors } = storeFor('alice');
     await store.setBlockStatus('2026-12-14', 'gym', 'done', 'Felt strong');

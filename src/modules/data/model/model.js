@@ -164,15 +164,54 @@ export const newRecord = (/** @type {Record<string, any>} */ fields) => ({
 export const blockLogId = (/** @type {string} */ date, /** @type {string} */ key) => `${date}_${key}`;
 
 /**
+ * One day's changes to the timetable (RT-54): blocks swapped on that date get
+ * each other's times. The weekly timetable and other days are untouched.
+ * id is dayPlanId(date), so a day has one record.
+ * @typedef {Base & { date: string, times: Record<string, { start: string, end?: string }> }} DayPlan
+ */
+
+/** Deterministic id: one plan per date. */
+export const dayPlanId = (/** @type {string} */ date) => `day_${date}`;
+
+/**
  * The blocks that apply on a date, sorted, with computed minute ranges.
  * A block without `end` runs until the next block starts.
  * @param {ScheduleVersion} version
  * @param {Date} d
+ * @param {DayPlan | null} [plan]  that date's swaps, if any
  */
-export function blocksForDate(version, d) {
+export function blocksForDate(version, d, plan) {
   const key = dateKey(d);
-  return blocksForDay(version.blocks.filter((b) => inDateRange(b, key)), d.getDay());
+  const times = plan && !plan.deleted && plan.date === key ? plan.times || {} : {};
+  const blocks = version.blocks
+    .filter((b) => inDateRange(b, key))
+    .map((b) => (times[b.key] ? { ...b, ...times[b.key] } : b));
+  return blocksForDay(blocks, d.getDay());
 }
+
+const hhmm = (/** @type {number} */ min) => `${pad(Math.floor(min / 60))}:${pad(min % 60)}`;
+
+/**
+ * The day's plan with blocks a and b trading times (as shown that day, so a
+ * second swap builds on the first). Swapping back returns them to their own.
+ * @param {DayPlan | null} plan
+ * @param {ReturnType<typeof blocksForDay>} dayBlocks  the date's blocks, plan applied
+ * @param {string} date
+ * @param {string} a  block key
+ * @param {string} b  block key
+ * @returns {DayPlan}
+ */
+export function swapInPlan(plan, dayBlocks, date, a, b) {
+  const A = dayBlocks.find((x) => x.key === a);
+  const B = dayBlocks.find((x) => x.key === b);
+  const base = plan && !plan.deleted ? plan : /** @type {DayPlan} */ ({ id: dayPlanId(date), updatedAt: Date.now(), deleted: false, date, times: {} });
+  if (!A || !B) return base;
+  const times = { ...base.times, [a]: { start: hhmm(B.startMin), end: hhmm(B.endMin) }, [b]: { start: hhmm(A.startMin), end: hhmm(A.endMin) } };
+  return { ...base, deleted: false, times };
+}
+
+/** Plans by date, for looking one up while walking days. @param {DayPlan[]} plans */
+export const plansByDate = (plans) => new Map((plans || []).filter((p) => !p.deleted).map((p) => [p.date, p]));
 
 /**
  * The blocks on a weekday (0 = Sun ... 6 = Sat), sorted, with computed minute ranges.
@@ -222,16 +261,17 @@ export function currentAndNext(blocks, d) {
  * @param {ScheduleVersion} version
  * @param {Date} d
  * @param {number} [count]
+ * @param {Map<string, DayPlan>} [plans]  day plans by date (RT-54)
  * @returns {Array<ReturnType<typeof blocksForDay>[number] & { tomorrow: boolean, secondsUntil: number }>}
  */
-export function upcomingBlocks(version, d, count = 2) {
+export function upcomingBlocks(version, d, count = 2, plans = new Map()) {
   const sec = d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds();
-  const today = blocksForDate(version, d)
+  const today = blocksForDate(version, d, plans.get(dateKey(d)))
     .filter((b) => b.startMin * 60 > sec)
     .map((b) => ({ ...b, tomorrow: false, secondsUntil: b.startMin * 60 - sec }));
   if (today.length >= count) return today.slice(0, count);
   const next = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1);
-  const tomorrow = blocksForDate(version, next)
+  const tomorrow = blocksForDate(version, next, plans.get(dateKey(next)))
     .map((b) => ({ ...b, tomorrow: true, secondsUntil: 24 * 3600 - sec + b.startMin * 60 }));
   return today.concat(tomorrow).slice(0, count);
 }

@@ -11,18 +11,39 @@
       </select>
     </label>
 
+    <p lwc:if={editable} class="hint">Swipe a block left, or tap ⋯, to swap or skip it <strong>for today only</strong>. Your usual timetable stays the same.</p>
+    <div lwc:if={picking} class="bar picking" role="status">
+      <span>Pick a block to swap with <strong>{pickTitle}</strong></span>
+      <button type="button" class="bar-btn" onclick={handleCancelPick}>Cancel</button>
+    </div>
+    <div lwc:if={showBanner} class="bar banner" role="status">
+      <span>{banner}</span>
+      <button type="button" class="bar-btn" onclick={handleUndo}>Undo</button>
+    </div>
+
     <p lwc:if={isEmpty} class="empty">{emptyText}</p>
     <ul class="list" aria-label="Today's blocks">
       <template for:each={rows} for:item="r">
         <li key={r.id} class="line">
           <span class="time" aria-hidden="true">{r.time}</span>
-          <div class={r.cls} style={r.style}>
+          <div class="slot">
+          <div lwc:if={r.editable} class={r.actionsCls}>
+            <button type="button" class="act swap" tabindex={r.actTab} data-key={r.key} onclick={handleStartSwap}>Swap</button>
+            <button type="button" class="act skip" tabindex={r.actTab} data-key={r.key} onclick={handleSkip}>{r.skipLabel}</button>
+          </div>
+          <div class={r.cls} style={r.style} data-key={r.key}
+            onpointerdown={handleDown} onpointermove={handleMove} onpointerup={handleUp} onpointercancel={handleUp}>
             <span class="text">
               <span class="title">{r.title}<span class="sr-only">{r.srStatus}</span></span>
               <span class="meta">{r.meta}</span>
               <span lwc:if={r.remark} class="meta remark">{r.remark}</span>
             </span>
             <span lwc:if={r.chip} class="chip" aria-hidden="true">{r.chip}</span>
+            <button lwc:if={r.canPick} type="button" class="swap-here" aria-label={r.swapHereLabel} data-key={r.key} onclick={handleSwapHere}>Swap here</button>
+            <button lwc:if={r.editable} type="button" class="more" aria-label={r.moreLabel} aria-expanded={r.open} data-key={r.key} onclick={handleMore}>
+              <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg>
+            </button>
+          </div>
           </div>
         </li>
       </template>
