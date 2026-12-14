@@ -6,6 +6,9 @@ import { ensureBlockIds } from 'data/model';
 import { applyChange } from 'data/model';
 import { watchUser } from 'data/auth';
 import { checkLaptopReminders, onReminderTap, syncReminders } from 'data/reminders';
+import { syncPhoneMeetings } from 'data/meetings';
+
+jest.mock('data/meetings', () => ({ syncPhoneMeetings: jest.fn(() => Promise.resolve(0)) }));
 
 jest.mock('data/auth', () => ({ watchUser: jest.fn(), signOut: jest.fn(), signIn: jest.fn(), canSignIn: () => true }));
 jest.mock('data/reminders', () => ({
@@ -174,5 +177,16 @@ describe('laptop reminders (RT-31)', () => {
     expect(checkLaptopReminders).toHaveBeenCalledTimes(1);
     jest.advanceTimersByTime(30000);
     expect(checkLaptopReminders).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('meetings from the phone calendars (RT-35)', () => {
+  it('reads them on start and again when settings change', async () => {
+    await mount();
+    jest.advanceTimersByTime(0);
+    expect(syncPhoneMeetings).toHaveBeenCalledTimes(1);
+    await getStore().saveSettings({ id: 'asked', updatedAt: 5, deleted: false, profileAsked: true, phoneCalendars: ['1'] });
+    jest.advanceTimersByTime(2000);
+    expect(syncPhoneMeetings).toHaveBeenCalledTimes(2);
   });
 });

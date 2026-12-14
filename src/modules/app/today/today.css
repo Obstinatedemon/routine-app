@@ -62,6 +62,19 @@ h2 {
 
 /* Up next and After that */
 .upcoming { display: grid; padding: 4px 16px; border-radius: 20px; background: var(--card); }
+/* Meetings from the calendars (RT-35) */
+.meetings { display: grid; gap: 6px; padding: 12px 16px; border-radius: 20px; background: var(--card); }
+.meet-list { display: grid; margin: 0; padding: 0; list-style: none; }
+.meet { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.meet:last-child { border-bottom: 0; }
+.m-time { flex-shrink: 0; min-width: 96px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.m-body { display: grid; flex-grow: 1; min-width: 0; }
+.m-title { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.m-clash { font-size: 12px; color: #c2410c; }
+.m-join {
+  display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border-radius: 10px;
+  background: var(--accent); color: #fff; font: 600 14px var(--font); text-decoration: none;
+}
 .up { display: grid; gap: 4px; padding: 12px 0; }
 .up.divided { border-bottom: 1px solid var(--line); }
 .label { font-size: 13px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase; color: var(--muted); }

@@ -1,5 +1,6 @@
 import { LightningElement, api } from 'lwc';
 import { getStore } from 'data/store';
+import { meetingRows } from 'data/meetings';
 import {
   blocksForDate, blockNotes, categoryInfo, currentAndNext, dateKey, dayOf, daySeconds, todayKey, fmtClock, fmtMinutes, plansByDate, taskWhen, todaysTasks, upcomingBlocks
 } from 'data/model';
@@ -82,7 +83,8 @@ export default class Today extends LightningElement {
       store.subscribe('blockChecks', () => this.loadMarks()),
       store.subscribe('settings', () => { this.refreshStreaks(); this.loadClocks(); }),
       store.subscribe('dayPlans', () => this.loadPlans()),
-      store.subscribe('items', () => this.loadTasks())
+      store.subscribe('items', () => this.loadTasks()),
+      store.subscribe('meetings', () => this.loadMeetings())
     ];
     this.unsubscribe = () => offs.forEach((off) => off());
     this.loadMarks();
@@ -201,6 +203,27 @@ export default class Today extends LightningElement {
     this.remarkFor = '';
   }
 
+  /** Today's meetings from the calendars (RT-35). */
+  meetings = [];
+
+  async loadMeetings() {
+    const date = todayKey(this._now);
+    try {
+      const list = await getStore().listMeetings(date, date);
+      if (date === todayKey(this._now)) this.meetings = list;
+    } catch (e) {
+      console.error('Meetings', e);
+    }
+  }
+
+  get meetingsToday() {
+    return meetingRows(this.meetings, this.blocks);
+  }
+
+  get hasMeetings() {
+    return this.meetings.length > 0;
+  }
+
   async loadPlans() {
     const d = dayOf(this._now);
     const tomorrow = dateKey(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 12));
@@ -221,6 +244,7 @@ export default class Today extends LightningElement {
     this.loadedFor = date;
     this.loadPlans();
     this.loadTasks();
+    this.loadMeetings();
     const [logs, checks] = await Promise.all([getStore().listBlockLogs(date, date), getStore().listBlockChecks(date)]);
     if (date !== this.loadedFor) return; // the day changed while loading
     this.statusByKey = Object.fromEntries(logs.map((l) => [l.blockKey, l.status]));

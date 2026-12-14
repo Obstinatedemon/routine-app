@@ -665,3 +665,23 @@ describe('earlier today, with details, remarks and files (RT-83)', () => {
     expect(row(el, 'Wake up').querySelector('.e-chip').textContent).toBe('Not marked');
   });
 });
+
+describe('meetings on Today (RT-35)', () => {
+  it('lists today’s meetings with Join links and clashes, and nothing when there are none', async () => {
+    const empty = mount(new Date(2026, 11, 14, 9, 0));
+    await flush();
+    expect($(empty, '.meetings')).toBeNull();
+    document.body.removeChild(empty);
+
+    await getStore().saveMeeting({ id: 'm1', updatedAt: 1, deleted: false, source: 'phone', calendarId: 'c', eventId: 'e',
+      date: '2026-12-14', start: '09:30', end: '10:00', allDay: false, title: 'Stand-up', joinUrl: 'https://meet.google.com/a-b-c' });
+    await getStore().saveMeeting({ id: 'm2', updatedAt: 1, deleted: false, source: 'phone', calendarId: 'c', eventId: 'f',
+      date: '2026-12-15', start: '09:30', end: '10:00', allDay: false, title: 'Tomorrow', joinUrl: '' });
+    const el = mount(new Date(2026, 11, 14, 9, 0));
+    await flush();
+    expect(all(el, '.m-title')).toEqual(['Stand-up']);
+    expect(text(el, '.m-time')).toBe('9:30 AM–10:00 AM');
+    expect(text(el, '.m-clash')).toBe('Clashes with Gym');
+    expect($(el, '.m-join').getAttribute('href')).toBe('https://meet.google.com/a-b-c');
+  });
+});

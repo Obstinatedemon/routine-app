@@ -1,5 +1,6 @@
 import { LightningElement } from 'lwc';
 import { getStore } from 'data/store';
+import { syncPhoneMeetings } from 'data/meetings';
 import { signOut, watchUser } from 'data/auth';
 import { dateKey, setCategories, todayKey as dayKeyOf } from 'data/model';
 import { checkLaptopReminders, onReminderTap, syncReminders } from 'data/reminders';
@@ -42,7 +43,10 @@ export default class Shell extends LightningElement {
   stopWatchingUser;
   // Back in front (from Android settings or after a while away): plan again.
   onVisible = () => {
-    if (document.visibilityState === 'visible' && this.user) this.queueReminderSync();
+    if (document.visibilityState === 'visible' && this.user) {
+      this.queueReminderSync();
+      this.queueMeetingSync();
+    }
   };
 
   // Same lifecycle hooks as on the platform.
@@ -88,10 +92,11 @@ export default class Shell extends LightningElement {
     this.unsubscribeLogs = store.subscribe('blockLogs', () => this.queueReminderSync());
     // New quiet hours apply at once.
     // Quiet hours may have changed: plan reminders again.
-    this.unsubscribeSettings = store.subscribe('settings', () => { this.applyCategories(); this.queueReminderSync(); });
+    this.unsubscribeSettings = store.subscribe('settings', () => { this.applyCategories(); this.queueReminderSync(); this.queueMeetingSync(); });
     this.applyCategories();
     this.askProfile();
     this.queueReminderSync();
+    this.queueMeetingSync(0);
     // A block swapped for one day (RT-54) reminds at its new time.
     this.unsubscribePlans = store.subscribe('dayPlans', () => this.queueReminderSync());
     // A task with times (RT-55) reminds too: plan again when tasks change.
@@ -145,6 +150,18 @@ export default class Shell extends LightningElement {
     this.loadedFor = today;
     this.schedule = await getStore().getSchedule(today);
     this.queueReminderSync();
+  }
+
+  /**
+   * Read the phone's chosen calendars again shortly (RT-35); only the Android
+   * app does, other devices see the stored meetings.
+   * @param {number} [delay]
+   */
+  queueMeetingSync(delay = 2000) {
+    clearTimeout(this.meetingTimer);
+    this.meetingTimer = setTimeout(() => {
+      syncPhoneMeetings(getStore()).catch((e) => console.error('Meetings', e));
+    }, delay);
   }
 
   /**

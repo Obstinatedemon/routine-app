@@ -77,9 +77,17 @@
                   <span>{c.name}</span>
                 </label>
               </template>
+              <button lwc:if={g.anyOn} type="button" class="later disconnect" data-ids={g.ids} aria-label={g.disconnectLabel} onclick={handleDisconnect}>Disconnect</button>
             </fieldset>
           </template>
-          <p class="hint">To add a Google or Outlook account, add it in your phone’s Settings › Accounts (for Outlook, turn on “Sync calendars” in the Outlook app).</p>
+          <button type="button" class="switch-row meeting-titles" role="switch" aria-checked={titlesChecked} onclick={handleMeetingTitles}>
+            <span class="switch-text">
+              <span>Show meeting titles</span>
+              <small>Off: meetings show as Busy, and their titles are never stored.</small>
+            </span>
+            <span class="track" aria-hidden="true"><span class="knob"></span></span>
+          </button>
+          <p class="hint">Routine only reads your calendars; it never changes them. To add a Google or Outlook account, add it in your phone’s Settings › Accounts (for Outlook, turn on “Sync calendars” in the Outlook app).</p>
         </template>
         <p lwc:else class="hint web-cal">Choose calendars in the Routine phone app. Connecting Google and Microsoft accounts on the web comes next.</p>
       </template>

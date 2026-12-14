@@ -12,7 +12,7 @@ jest.mock('data/calendars', () => ({
   listPhoneCalendars: jest.fn()
 }));
 
-const flush = async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); };
+const flush = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
 const $ = (el, sel) => el.shadowRoot.querySelector(sel);
 
 let store;
@@ -509,5 +509,32 @@ describe('app-settings: phone calendars (RT-33)', () => {
     expect($(el, '.cal-state').textContent).toMatch(/Android Settings › Apps › Routine › Permissions/);
     expect($(el, '.allow-calendars')).toBeNull();
     expect(listPhoneCalendars).not.toHaveBeenCalled();
+  });
+
+  it('shows titles by default and switches to Busy only (RT-37)', async () => {
+    phoneCalendarsSupported.mockReturnValue(true);
+    phoneCalendarAccess.mockResolvedValue('granted');
+    listPhoneCalendars.mockResolvedValue(groups);
+    const el = await mount();
+    const sw = $(el, '.meeting-titles');
+    expect(sw.getAttribute('aria-checked')).toBe('true');
+    sw.click();
+    await flush();
+    expect((await store.getSettings()).meetingTitles).toBe(false);
+    expect($(el, '.meeting-titles').getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('disconnects one account, leaving the others (RT-36)', async () => {
+    phoneCalendarsSupported.mockReturnValue(true);
+    phoneCalendarAccess.mockResolvedValue('granted');
+    listPhoneCalendars.mockResolvedValue(groups);
+    await store.saveSettings({ id: 's', updatedAt: 1, deleted: false, phoneCalendars: ['1', '2', '7'] });
+    const el = await mount();
+    const buttons = [...el.shadowRoot.querySelectorAll('.disconnect')];
+    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(['Stop reading me@gmail.com', 'Stop reading me@work.com']);
+    buttons[0].click();
+    await flush();
+    expect((await store.getSettings()).phoneCalendars).toEqual(['7']);
+    expect(el.shadowRoot.querySelectorAll('.disconnect')).toHaveLength(1);
   });
 });

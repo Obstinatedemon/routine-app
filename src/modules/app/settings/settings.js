@@ -154,7 +154,7 @@ export default class Settings extends LightningElement {
     return {
       profile: 'profile name email phone mobile number birth birthday age gender city time zone weight height photo picture',
       reminders: 'reminders quiet hours notifications alarm silent do not disturb phone laptop device remind',
-      calendars: 'calendars calendar meetings events google microsoft outlook teams gmail',
+      calendars: 'calendars calendar meetings events google microsoft outlook teams gmail busy titles disconnect',
       streaks: 'streaks day complete threshold percent goal',
       cat: `categories category colour color description ${this.categories.filter((c) => !c.deleted).map((c) => c.label).join(' ')}`,
       time: 'time extra clocks city time zone world clock',
@@ -246,8 +246,27 @@ export default class Settings extends LightningElement {
     return this.calendarList.map((g) => ({
       key: `${g.kind}|${g.account}`,
       title: `${g.kind} · ${g.account}`,
+      ids: g.calendars.map((c) => c.id).join(','),
+      anyOn: g.calendars.some((c) => on.has(c.id)),
+      disconnectLabel: `Stop reading ${g.account}`,
       calendars: g.calendars.map((c) => ({ id: c.id, name: c.name, on: on.has(c.id), dotStyle: `background: ${c.color}` }))
     }));
+  }
+
+  /** Meeting titles show unless switched off (RT-37). */
+  get titlesChecked() {
+    return String(!(this.settings && this.settings.meetingTitles === false));
+  }
+
+  handleMeetingTitles() {
+    this.save({ meetingTitles: this.titlesChecked !== 'true' });
+  }
+
+  /** Stop reading every calendar of one account (RT-36); its meetings go from every device. */
+  handleDisconnect(event) {
+    const ids = new Set(event.currentTarget.dataset.ids.split(','));
+    const on = ((this.settings && this.settings.phoneCalendars) || []).filter((id) => !ids.has(id));
+    this.save({ phoneCalendars: on });
   }
 
   handleCalendarToggle(event) {

@@ -1,0 +1,110 @@
+import { createLocalStore } from 'data/store';
+import { phoneCalendarAccess, phoneCalendarsSupported, readPhoneEvents } from 'data/calendars';
+import { joinLinkOf, meetingRows, meetingsFromEvents, replaceMeetings, stableId, syncPhoneMeetings } from 'data/meetings';
+
+jest.mock('data/calendars', () => ({
+  phoneCalendarsSupported: jest.fn(() => true),
+  phoneCalendarAccess: jest.fn(() => Promise.resolve('granted')),
+  readPhoneEvents: jest.fn(() => Promise.resolve([]))
+}));
+
+const at = (h, m = 0, day = 14) => new Date(2026, 11, day, h, m).getTime();
+const event = (over = {}) => ({ eventId: 'e1', calendarId: 'c1', title: 'Stand-up', start: at(9, 30), end: at(10), ...over });
+
+let store;
+beforeEach(() => {
+  localStorage.clear();
+  store = createLocalStore('meet-test');
+  jest.clearAllMocks();
+  phoneCalendarsSupported.mockReturnValue(true);
+  phoneCalendarAccess.mockResolvedValue('granted');
+});
+
+describe('meetings (RT-35)', () => {
+  it('finds Teams, Meet and Zoom links', () => {
+    expect(joinLinkOf('Room 4', 'Join: https://teams.microsoft.com/l/meetup-join/19%3a abc')).toBe('https://teams.microsoft.com/l/meetup-join/19%3a');
+    expect(joinLinkOf('https://meet.google.com/abc-defg-hij')).toBe('https://meet.google.com/abc-defg-hij');
+    expect(joinLinkOf(null, '<https://us02web.zoom.us/j/123?pwd=x>')).toBe('https://us02web.zoom.us/j/123?pwd=x');
+    expect(joinLinkOf('https://example.com', '')).toBe('');
+  });
+
+  it('gives the same UUID-shaped id for the same meeting', () => {
+    const id = stableId('phone|c1|e1|1');
+    expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-a[0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(stableId('phone|c1|e1|1')).toBe(id);
+    expect(stableId('phone|c1|e1|2')).not.toBe(id);
+  });
+
+  it('turns events into meetings: times, all-day, past midnight, Busy only', () => {
+    const [m] = meetingsFromEvents([event({ description: 'https://meet.google.com/x-y-z' })], 'phone');
+    expect(m).toMatchObject({ source: 'phone', date: '2026-12-14', start: '09:30', end: '10:00', allDay: false,
+      title: 'Stand-up', joinUrl: 'https://meet.google.com/x-y-z', deleted: false });
+    const [all] = meetingsFromEvents([event({ allDay: true, start: Date.UTC(2026, 11, 15), end: Date.UTC(2026, 11, 16) })], 'phone');
+    expect(all).toMatchObject({ date: '2026-12-15', start: '00:00', end: '24:00', allDay: true });
+    const [late] = meetingsFromEvents([event({ start: at(23), end: at(1, 0, 15) })], 'phone');
+    expect(late).toMatchObject({ date: '2026-12-14', start: '23:00', end: '24:00' });
+    const [busy] = meetingsFromEvents([event()], 'phone', { titles: false });
+    expect(busy.title).toBe('Busy');
+  });
+
+  it('saves new and changed meetings and soft-deletes ones that are gone', async () => {
+    const save = jest.spyOn(store, 'saveMeeting');
+    const a = meetingsFromEvents([event(), event({ eventId: 'e2', title: 'Review' })], 'phone');
+    expect(await replaceMeetings(store, 'phone', a, '2026-12-14', '2026-12-27')).toBe(2);
+    expect(await replaceMeetings(store, 'phone', a, '2026-12-14', '2026-12-27')).toBe(0); // nothing changed
+    const b = meetingsFromEvents([event({ title: 'Daily stand-up' })], 'phone');
+    expect(await replaceMeetings(store, 'phone', b, '2026-12-14', '2026-12-27')).toBe(2);
+    expect((await store.listMeetings('2026-12-14', '2026-12-14')).map((m) => m.title)).toEqual(['Daily stand-up']);
+    expect(save).toHaveBeenCalledTimes(3);
+  });
+
+  it('reads the chosen phone calendars for two weeks from today', async () => {
+    await store.saveSettings({ id: 's', updatedAt: 1, deleted: false, phoneCalendars: ['c1'] });
+    readPhoneEvents.mockResolvedValue([event()]);
+    expect(await syncPhoneMeetings(store, new Date(2026, 11, 14, 8))).toBe(1);
+    const [ids, from, to] = readPhoneEvents.mock.calls[0];
+    expect(ids).toEqual(['c1']);
+    expect(from).toEqual(new Date(2026, 11, 14));
+    expect(to).toEqual(new Date(2026, 11, 28));
+    expect(await store.listMeetings('2026-12-14', '2026-12-14')).toHaveLength(1);
+  });
+
+  it('keeps titles out when meetings show as Busy only (RT-37)', async () => {
+    await store.saveSettings({ id: 's', updatedAt: 1, deleted: false, phoneCalendars: ['c1'], meetingTitles: false });
+    readPhoneEvents.mockResolvedValue([event()]);
+    await syncPhoneMeetings(store, new Date(2026, 11, 14, 8));
+    expect((await store.listMeetings('2026-12-14', '2026-12-14'))[0].title).toBe('Busy');
+  });
+
+  it('changes nothing off the phone or without calendar access', async () => {
+    phoneCalendarsSupported.mockReturnValue(false);
+    expect(await syncPhoneMeetings(store)).toBe(0);
+    phoneCalendarsSupported.mockReturnValue(true);
+    phoneCalendarAccess.mockResolvedValue('denied');
+    expect(await syncPhoneMeetings(store)).toBe(0);
+    expect(readPhoneEvents).not.toHaveBeenCalled();
+  });
+
+  it('lists a day’s meetings with times and clashes with blocks', () => {
+    const ms = meetingsFromEvents([event(), event({ eventId: 'e3', title: 'Offsite', allDay: true, start: Date.UTC(2026, 11, 14), end: Date.UTC(2026, 11, 15) })], 'phone');
+    const blocks = [{ title: 'Gym', startMin: 8 * 60 + 30, endMin: 10 * 60 + 30 }, { title: 'Breakfast', startMin: 11 * 60, endMin: 11 * 60 + 30 }];
+    const rows = meetingRows(ms, blocks);
+    expect(rows.map((r) => [r.title, r.time, r.clash])).toEqual([
+      ['Offsite', 'All day', ''],
+      ['Stand-up', '9:30 AM–10:00 AM', 'Clashes with Gym']
+    ]);
+  });
+
+  it('removes every meeting of a calendar that is no longer chosen, past ones too (RT-36)', async () => {
+    await store.saveSettings({ id: 's', updatedAt: 1, deleted: false, phoneCalendars: ['c1', 'c2'] });
+    readPhoneEvents.mockResolvedValue([event(), event({ calendarId: 'c2', eventId: 'x' })]);
+    await syncPhoneMeetings(store, new Date(2026, 11, 14, 8));
+    const [old] = meetingsFromEvents([event({ calendarId: 'c2', eventId: 'old', start: at(9, 0, 1), end: at(10, 0, 1) })], 'phone');
+    await store.saveMeeting(old);
+    await store.saveSettings({ id: 's', updatedAt: 2, deleted: false, phoneCalendars: ['c1'] });
+    readPhoneEvents.mockResolvedValue([event()]);
+    await syncPhoneMeetings(store, new Date(2026, 11, 14, 8));
+    const left = await store.listMeetings('2026-01-01', '2026-12-31');
+    expect(left.map((m) => m.calendarId)).toEqual(['c1']);
+  });
+});
