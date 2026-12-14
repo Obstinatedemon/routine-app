@@ -18,6 +18,7 @@
     "@lwc/rollup-plugin": "^9.7.1",
     "@rollup/plugin-node-resolve": "^16.1.0",
     "@rollup/plugin-replace": "^6.1.0",
+    "fake-indexeddb": "^6.2.9",
     "firebase-tools": "^15.39.0",
     "jest": "^30.5.2",
     "lwc": "^9.7.1",
@@ -30,6 +31,8 @@
     "@capacitor/android": "^9.2.0",
     "@capacitor/app": "^9.0.2",
     "@capacitor/core": "^9.2.0",
+    "@capacitor/file-viewer": "^3.0.0",
+    "@capacitor/filesystem": "^9.0.0",
     "@capacitor/local-notifications": "^9.0.0",
     "firebase": "^12.19.0"
   }

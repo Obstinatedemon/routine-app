@@ -162,6 +162,17 @@ describe('Firestore store', () => {
     expect((await store.listBlockLogs('2026-12-14', '2026-12-14'))[0]).toMatchObject({ status: 'done', remark: 'Felt strong' });
   });
 
+  it('saves a whole mark with file references (RT-82), which the rules accept', async () => {
+    const { db, store, errors } = storeFor('alice');
+    await store.setBlockStatus('2026-12-14', 'gym', 'done');
+    const [log] = await store.listBlockLogs('2026-12-14', '2026-12-14');
+    const file = { id: 'f1', name: 'form.png', type: 'image/png', size: 9, addedAt: 1 };
+    await store.saveBlockLog({ ...log, remark: 'New PR', attachments: [file] });
+    await waitForPendingWrites(db);
+    expect(errors).toEqual([]);
+    expect((await store.listBlockLogs('2026-12-14', '2026-12-14'))[0]).toMatchObject({ remark: 'New PR', attachments: [file] });
+  });
+
   it('keeps objective ticks per block and day', async () => {
     const { db, store } = storeFor('alice');
     await store.setBlockChecks('2026-12-14', 'gym', ['o1', 's1']);

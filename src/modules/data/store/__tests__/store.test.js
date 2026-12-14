@@ -93,6 +93,16 @@ describe('local store: block marks', () => {
     expect(await store.listBlockLogs('2026-12-14', '2026-12-14')).toHaveLength(1);
   });
 
+  it('saves a whole mark with its remark and file references (RT-82)', async () => {
+    await store.setBlockStatus('2026-12-14', 'gym', 'done');
+    const [log] = await store.listBlockLogs('2026-12-14', '2026-12-14');
+    const file = { id: 'f1', name: 'form.png', type: 'image/png', size: 9, addedAt: 1 };
+    await store.saveBlockLog({ ...log, remark: 'New PR', attachments: [file] });
+    const [saved] = await store.listBlockLogs('2026-12-14', '2026-12-14');
+    expect(saved).toMatchObject({ id: '2026-12-14_gym', status: 'done', remark: 'New PR', attachments: [file] });
+    expect(saved.updatedAt).toBeGreaterThanOrEqual(log.updatedAt);
+  });
+
   it('lists only marks inside the date range, and tells subscribers about changes', async () => {
     const cb = jest.fn();
     store.subscribe('blockLogs', cb);
@@ -119,6 +129,8 @@ describe('first sign-in: moving local data into the account', () => {
     await device.setBlockStatus('2026-12-20', 'run', 'skipped');
     await device.setBlockStatus('2026-12-19', 'gym', 'done');
     await device.setBlockStatus('2026-12-19', 'gym', null);
+    const [run] = await device.listBlockLogs('2026-12-20', '2026-12-20').then((l) => l.filter((x) => x.blockKey === 'run'));
+    await device.saveBlockLog({ ...run, remark: 'Windy', attachments: [{ id: 'f1', name: 'map.png', type: 'image/png', size: 1, addedAt: 1 }] });
     await device.saveItem({ id: 'i1', deleted: false, updatedAt: 1, scope: 'day', scopeKey: '2026-12-20', text: 'Call' });
     await device.saveGoal({ id: 'g1', deleted: false, updatedAt: 1, horizon: 'month', text: 'Run 50 km' });
 
@@ -128,6 +140,7 @@ describe('first sign-in: moving local data into the account', () => {
     const logs = await account.listBlockLogs('2026-12-19', '2026-12-20');
     expect(logs.map((l) => `${l.date} ${l.blockKey} ${l.status}`).sort())
       .toEqual(['2026-12-20 gym done', '2026-12-20 run skipped']);
+    expect(logs.find((l) => l.blockKey === 'run')).toMatchObject({ remark: 'Windy', attachments: [{ id: 'f1' }] });
     expect((await account.listItems('day', '2026-12-20')).map((i) => i.text)).toEqual(['Call']);
     expect((await account.listGoals('month')).map((g) => g.text)).toEqual(['Run 50 km']);
   });
