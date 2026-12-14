@@ -123,6 +123,20 @@ export default class BlockForm extends LightningElement {
     this.confirmDelete = false;
   }
 
+  /** Reminders are on unless the block says remind: false. */
+  get remindOn() {
+    return this.draft.remind !== false;
+  }
+
+  get remindChecked() {
+    return String(this.remindOn);
+  }
+
+  handleRemind() {
+    this.draft = { ...this.draft, remind: !this.remindOn };
+    this.confirmDelete = false;
+  }
+
   /** When the first reminder comes; 5 minutes before unless the block says otherwise. */
   get remindOptions() {
     const current = this.draft.remindBefore === undefined || this.draft.remindBefore === ''
@@ -199,6 +213,8 @@ export default class BlockForm extends LightningElement {
     if (!block.detail || !block.detail.trim()) delete block.detail;
     for (const k of ['objectives', 'before', 'after']) if (!block[k].length) delete block[k];
     if (!block.askRemark) delete block.askRemark;
+    // Only "off" is stored; the lead time is kept, so switching back restores it.
+    if (block.remind !== false) delete block.remind;
     // Only a choice other than the default is stored.
     if (block.remindBefore === undefined || block.remindBefore === '' || Number(block.remindBefore) === DEFAULT_REMIND_BEFORE) {
       delete block.remindBefore;

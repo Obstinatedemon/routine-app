@@ -117,6 +117,15 @@ describe('Firestore store', () => {
     expect((await store.listSchedules()).map((x) => x.id)).toEqual(['a', 'b']);
   });
 
+  it('saves settings, which the rules accept, and returns the newest', async () => {
+    const { db, store, errors } = storeFor('alice');
+    expect(await store.getSettings()).toBeNull();
+    await store.saveSettings({ id: 's1', deleted: false, updatedAt: 0, quietHours: { on: true, from: '22:00', to: '07:00' } });
+    await waitForPendingWrites(db);
+    expect(errors).toEqual([]);
+    expect((await store.getSettings()).quietHours).toEqual({ on: true, from: '22:00', to: '07:00' });
+  });
+
   it('saves a remark on the done mark, which the rules accept', async () => {
     const { db, store, errors } = storeFor('alice');
     await store.setBlockStatus('2026-12-14', 'gym', 'done', 'Felt strong');

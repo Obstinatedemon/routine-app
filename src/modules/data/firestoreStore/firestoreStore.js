@@ -89,6 +89,12 @@ export function createFirestoreStore(db, uid, { onError = defaultOnError } = {})
     async saveGoal(goal) {
       upsert('goals', goal);
     },
+    async getSettings() {
+      return live(await getDocs(col('settings'))).sort((a, b) => b.updatedAt - a.updatedAt)[0] || null;
+    },
+    async saveSettings(settings) {
+      upsert('settings', settings);
+    },
     async remove(collectionName, id) {
       // Soft delete: other devices need to learn about it. Merge keeps the
       // record's other fields; a record that never existed stays a deleted stub.

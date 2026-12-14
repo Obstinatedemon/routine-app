@@ -23,6 +23,7 @@ export default class Shell extends LightningElement {
   timer;
   unsubscribe;
   unsubscribeLogs;
+  unsubscribeSettings;
   syncTimer;
   stopReminderTap;
   stopWatchingUser;
@@ -67,6 +68,8 @@ export default class Shell extends LightningElement {
     this.unsubscribe = store.subscribe('scheduleVersions', () => this.load());
     // Marking a block done or skipped cancels its remaining reminder.
     this.unsubscribeLogs = store.subscribe('blockLogs', () => this.queueReminderSync());
+    // New quiet hours apply at once.
+    this.unsubscribeSettings = store.subscribe('settings', () => this.queueReminderSync());
     this.init(store);
   }
 
@@ -75,6 +78,8 @@ export default class Shell extends LightningElement {
     this.unsubscribe = undefined;
     if (this.unsubscribeLogs) this.unsubscribeLogs();
     this.unsubscribeLogs = undefined;
+    if (this.unsubscribeSettings) this.unsubscribeSettings();
+    this.unsubscribeSettings = undefined;
     clearTimeout(this.syncTimer);
     this.schedule = null;
     this.loadedFor = '';
@@ -183,6 +188,10 @@ export default class Shell extends LightningElement {
     return this.screen === 'tasks';
   }
 
+  get isSettings() {
+    return this.screen === 'settings';
+  }
+
   /** The menu item to highlight: the full day belongs to Today. */
   get menuCurrent() {
     return this.screen === 'fullDay' ? 'today' : this.screen;
@@ -192,6 +201,7 @@ export default class Shell extends LightningElement {
   get title() {
     if (this.isTimetable) return 'Week timetable';
     if (this.isTasks) return 'Tasks';
+    if (this.isSettings) return 'Settings';
     if (this.isFullDay) return this.dateLabel;
     return 'Today';
   }

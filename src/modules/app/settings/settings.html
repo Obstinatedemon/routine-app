@@ -1,0 +1,31 @@
+<template>
+  <div class="page">
+    <button type="button" class="back" onclick={handleBack}>‹ Today</button>
+    <p lwc:if={error} class="error" role="alert">{error}</p>
+
+    <section class="card" aria-labelledby="reminders-heading">
+      <h2 id="reminders-heading">Reminders</h2>
+      <button type="button" class="switch-row" role="switch" aria-checked={quietChecked} onclick={handleQuiet}>
+        <span class="switch-text">
+          <span>Quiet hours</span>
+          <small>No block reminders during these hours</small>
+        </span>
+        <span class="track" aria-hidden="true"><span class="knob"></span></span>
+      </button>
+      <template lwc:if={quiet.on}>
+        <div class="times">
+          <label class="field">
+            <span>From</span>
+            <input type="time" name="from" value={quiet.from} onchange={handleTime} />
+          </label>
+          <label class="field">
+            <span>To</span>
+            <input type="time" name="to" value={quiet.to} onchange={handleTime} />
+          </label>
+        </div>
+        <p class="hint summary">{quietSummary}</p>
+      </template>
+      <p class="hint">To turn reminders off for one block, edit it in the Week timetable.</p>
+    </section>
+  </div>
+</template>
