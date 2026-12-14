@@ -10,138 +10,162 @@
     </button>
 
     <section class="card" aria-labelledby="reminders-heading">
-      <h2 id="reminders-heading">Reminders</h2>
-      <button type="button" class="switch-row" role="switch" aria-checked={quietChecked} onclick={handleQuiet}>
-        <span class="switch-text">
-          <span>Quiet hours</span>
-          <small>No block reminders during these hours. Alarms still ring.</small>
-        </span>
-        <span class="track" aria-hidden="true"><span class="knob"></span></span>
-      </button>
-      <template lwc:if={quiet.on}>
-        <div class="times">
-          <label class="field">
-            <span>From</span>
-            <input type="time" name="from" value={quiet.from} onchange={handleTime} />
-          </label>
-          <label class="field">
-            <span>To</span>
-            <input type="time" name="to" value={quiet.to} onchange={handleTime} />
-          </label>
-        </div>
-        <p class="hint summary">{quietSummary}</p>
+      <h2 id="reminders-heading">
+        <button type="button" class="sec-head" data-id="reminders" aria-expanded={sec.reminders.expanded} onclick={handleSection}>
+          <span>Reminders</span><span class="chev" aria-hidden="true">{sec.reminders.chevron}</span>
+        </button>
+      </h2>
+      <template lwc:if={sec.reminders.open}>
+        <button type="button" class="switch-row" role="switch" aria-checked={quietChecked} onclick={handleQuiet}>
+          <span class="switch-text">
+            <span>Quiet hours</span>
+            <small>No block reminders during these hours. Alarms still ring.</small>
+          </span>
+          <span class="track" aria-hidden="true"><span class="knob"></span></span>
+        </button>
+        <template lwc:if={quiet.on}>
+          <div class="times">
+            <label class="field">
+              <span>From</span>
+              <input type="time" name="from" value={quiet.from} onchange={handleTime} />
+            </label>
+            <label class="field">
+              <span>To</span>
+              <input type="time" name="to" value={quiet.to} onchange={handleTime} />
+            </label>
+          </div>
+          <p class="hint summary">{quietSummary}</p>
+        </template>
+        <p class="hint">To turn reminders off for one block, edit it in the Week timetable.</p>
       </template>
-      <p class="hint">To turn reminders off for one block, edit it in the Week timetable.</p>
     </section>
 
     <section class="card" aria-labelledby="streaks-heading">
-      <h2 id="streaks-heading">Streaks</h2>
-      <label class="field">
-        <span>A day counts as complete at</span>
-        <select name="streakThreshold" onchange={handleThreshold}>
-          <template for:each={thresholdOptions} for:item="o">
-            <option key={o.value} value={o.value} selected={o.selected}>{o.label}</option>
-          </template>
-        </select>
-      </label>
-      <p class="hint">Your day streak grows each day you reach this.</p>
+      <h2 id="streaks-heading">
+        <button type="button" class="sec-head" data-id="streaks" aria-expanded={sec.streaks.expanded} onclick={handleSection}>
+          <span>Streaks</span><span class="chev" aria-hidden="true">{sec.streaks.chevron}</span>
+        </button>
+      </h2>
+      <template lwc:if={sec.streaks.open}>
+        <label class="field">
+          <span>A day counts as complete at</span>
+          <select name="streakThreshold" onchange={handleThreshold}>
+            <template for:each={thresholdOptions} for:item="o">
+              <option key={o.value} value={o.value} selected={o.selected}>{o.label}</option>
+            </template>
+          </select>
+        </label>
+        <p class="hint">Your day streak grows each day you reach this.</p>
+      </template>
     </section>
 
     <section class="card" aria-labelledby="cat-heading">
-      <h2 id="cat-heading">Categories</h2>
-      <p class="hint">Give each category a colour and a short note on what it covers. The note helps the AI analysis understand it.</p>
-      <p lwc:if={catMessage} class="hint cat-message" role="status">{catMessage}</p>
-      <ul class="cats">
-        <template for:each={categoryRows} for:item="c">
-          <li key={c.key}>
-            <form lwc:if={c.editing} class="cat-form" onsubmit={handleCatSave} novalidate>
-              <label class="field">
-                <span>Name</span>
-                <input type="text" name="label" value={catDraft.label} maxlength={maxCatLabel} oninput={handleCatInput} autocomplete="off" />
-              </label>
-              <fieldset class="field swatches">
-                <legend>Colour</legend>
-                <template for:each={catColors} for:item="s">
-                  <button key={s.color} type="button" class={s.cls} style={s.style} data-color={s.color}
-                    aria-label={s.label} aria-pressed={s.checked} onclick={handleCatColor}></button>
-                </template>
-              </fieldset>
-              <label class="field">
-                <span>What it covers</span>
-                <textarea name="description" rows="3" maxlength={maxCatDescription} oninput={handleCatInput}
-                  placeholder="e.g. Strength training 4 days a week to build muscle">{catDraft.description}</textarea>
-              </label>
-              <p lwc:if={catError} class="error" role="alert">{catError}</p>
-              <div class="cat-actions">
-                <button lwc:if={canRemoveCategory} type="button" class="remove" onclick={handleCatRemove}>Remove</button>
-                <button type="button" class="later" onclick={handleCatCancel}>Cancel</button>
-                <button type="submit" class="save">Save</button>
-              </div>
-            </form>
-            <button lwc:else type="button" class="cat-row" data-key={c.key} aria-label={c.editLabel} onclick={handleCatOpen}>
-              <span class="cat-dot" style={c.dot} aria-hidden="true"></span>
-              <span class="cat-text"><span>{c.label}</span><small class={c.noteCls}>{c.note}</small></span>
-            </button>
-          </li>
-        </template>
-      </ul>
-      <form lwc:if={addingCategory} class="cat-form" onsubmit={handleCatSave} novalidate>
-        <label class="field">
-          <span>Name</span>
-          <input type="text" name="label" value={catDraft.label} maxlength={maxCatLabel} oninput={handleCatInput}
-            placeholder="e.g. Reading" autocomplete="off" />
-        </label>
-        <fieldset class="field swatches">
-          <legend>Colour</legend>
-          <template for:each={catColors} for:item="s">
-            <button key={s.color} type="button" class={s.cls} style={s.style} data-color={s.color}
-              aria-label={s.label} aria-pressed={s.checked} onclick={handleCatColor}></button>
-          </template>
-        </fieldset>
-        <label class="field">
-          <span>What it covers</span>
-          <textarea name="description" rows="3" maxlength={maxCatDescription} oninput={handleCatInput}
-            placeholder="e.g. Strength training 4 days a week to build muscle">{catDraft.description}</textarea>
-        </label>
-        <p lwc:if={catError} class="error" role="alert">{catError}</p>
-        <div class="cat-actions">
-          <button type="button" class="later" onclick={handleCatCancel}>Cancel</button>
-          <button type="submit" class="save">Add</button>
-        </div>
-      </form>
-      <button lwc:else type="button" class="cat-add" onclick={handleCatAdd}>+ Add a category</button>
-    </section>
-
-    <section class="card" aria-labelledby="time-heading">
-      <h2 id="time-heading">Time</h2>
-
-      <h3>Extra clocks</h3>
-      <p class="hint">{homeText}</p>
-      <ul lwc:if={hasClocks} class="clocks">
-        <template for:each={clockRows} for:item="c">
-          <li key={c.tz} class="clock-row">
-            <span class="clock-text"><strong>{c.city}</strong><small>{c.line}</small></span>
-            <button type="button" class="remove" data-tz={c.tz} aria-label={c.removeLabel} onclick={handleRemoveClock}>Remove</button>
-          </li>
-        </template>
-      </ul>
-      <template lwc:if={canAddClock}>
-        <label class="field">
-          <span>Add a city</span>
-          <input type="search" class="city-search" value={cityQuery} placeholder="Search cities" oninput={handleCityQuery} />
-        </label>
-        <ul lwc:if={cityResults.length} class="results">
-          <template for:each={cityResults} for:item="c">
-            <li key={c.tz}>
-              <button type="button" class="add" data-tz={c.tz} aria-label={c.addLabel} onclick={handleAddClock}>
-                <span>{c.city}</span><small>{c.tz}</small>
+      <h2 id="cat-heading">
+        <button type="button" class="sec-head" data-id="cat" aria-expanded={sec.cat.expanded} onclick={handleSection}>
+          <span>Categories</span><span class="chev" aria-hidden="true">{sec.cat.chevron}</span>
+        </button>
+      </h2>
+      <template lwc:if={sec.cat.open}>
+        <p class="hint">Give each category a colour and a short note on what it covers. The note helps the AI analysis understand it.</p>
+        <p lwc:if={catMessage} class="hint cat-message" role="status">{catMessage}</p>
+        <ul class="cats">
+          <template for:each={categoryRows} for:item="c">
+            <li key={c.key}>
+              <form lwc:if={c.editing} class="cat-form" onsubmit={handleCatSave} novalidate>
+                <label class="field">
+                  <span>Name</span>
+                  <input type="text" name="label" value={catDraft.label} maxlength={maxCatLabel} oninput={handleCatInput} autocomplete="off" />
+                </label>
+                <fieldset class="field swatches">
+                  <legend>Colour</legend>
+                  <template for:each={catColors} for:item="s">
+                    <button key={s.color} type="button" class={s.cls} style={s.style} data-color={s.color}
+                      aria-label={s.label} aria-pressed={s.checked} onclick={handleCatColor}></button>
+                  </template>
+                </fieldset>
+                <label class="field">
+                  <span>What it covers</span>
+                  <textarea name="description" rows="3" maxlength={maxCatDescription} oninput={handleCatInput}
+                    placeholder="e.g. Strength training 4 days a week to build muscle">{catDraft.description}</textarea>
+                </label>
+                <p lwc:if={catError} class="error" role="alert">{catError}</p>
+                <div class="cat-actions">
+                  <button lwc:if={canRemoveCategory} type="button" class="remove" onclick={handleCatRemove}>Remove</button>
+                  <button type="button" class="later" onclick={handleCatCancel}>Cancel</button>
+                  <button type="submit" class="save">Save</button>
+                </div>
+              </form>
+              <button lwc:else type="button" class="cat-row" data-key={c.key} aria-label={c.editLabel} onclick={handleCatOpen}>
+                <span class="cat-dot" style={c.dot} aria-hidden="true"></span>
+                <span class="cat-text"><span>{c.label}</span><small class={c.noteCls}>{c.note}</small></span>
               </button>
             </li>
           </template>
         </ul>
-        <p lwc:if={noCities} class="hint">No city matches that.</p>
+        <form lwc:if={addingCategory} class="cat-form" onsubmit={handleCatSave} novalidate>
+          <label class="field">
+            <span>Name</span>
+            <input type="text" name="label" value={catDraft.label} maxlength={maxCatLabel} oninput={handleCatInput}
+              placeholder="e.g. Reading" autocomplete="off" />
+          </label>
+          <fieldset class="field swatches">
+            <legend>Colour</legend>
+            <template for:each={catColors} for:item="s">
+              <button key={s.color} type="button" class={s.cls} style={s.style} data-color={s.color}
+                aria-label={s.label} aria-pressed={s.checked} onclick={handleCatColor}></button>
+            </template>
+          </fieldset>
+          <label class="field">
+            <span>What it covers</span>
+            <textarea name="description" rows="3" maxlength={maxCatDescription} oninput={handleCatInput}
+              placeholder="e.g. Strength training 4 days a week to build muscle">{catDraft.description}</textarea>
+          </label>
+          <p lwc:if={catError} class="error" role="alert">{catError}</p>
+          <div class="cat-actions">
+            <button type="button" class="later" onclick={handleCatCancel}>Cancel</button>
+            <button type="submit" class="save">Add</button>
+          </div>
+        </form>
+        <button lwc:else type="button" class="cat-add" onclick={handleCatAdd}>+ Add a category</button>
       </template>
-      <p lwc:else class="hint limit">{clockLimitText}</p>
+    </section>
+
+    <section class="card" aria-labelledby="time-heading">
+      <h2 id="time-heading">
+        <button type="button" class="sec-head" data-id="time" aria-expanded={sec.time.expanded} onclick={handleSection}>
+          <span>Time</span><span class="chev" aria-hidden="true">{sec.time.chevron}</span>
+        </button>
+      </h2>
+      <template lwc:if={sec.time.open}>
+
+        <h3>Extra clocks</h3>
+        <p class="hint">{homeText}</p>
+        <ul lwc:if={hasClocks} class="clocks">
+          <template for:each={clockRows} for:item="c">
+            <li key={c.tz} class="clock-row">
+              <span class="clock-text"><strong>{c.city}</strong><small>{c.line}</small></span>
+              <button type="button" class="remove" data-tz={c.tz} aria-label={c.removeLabel} onclick={handleRemoveClock}>Remove</button>
+            </li>
+          </template>
+        </ul>
+        <template lwc:if={canAddClock}>
+          <label class="field">
+            <span>Add a city</span>
+            <input type="search" class="city-search" value={cityQuery} placeholder="Search cities" oninput={handleCityQuery} />
+          </label>
+          <ul lwc:if={cityResults.length} class="results">
+            <template for:each={cityResults} for:item="c">
+              <li key={c.tz}>
+                <button type="button" class="add" data-tz={c.tz} aria-label={c.addLabel} onclick={handleAddClock}>
+                  <span>{c.city}</span><small>{c.tz}</small>
+                </button>
+              </li>
+            </template>
+          </ul>
+          <p lwc:if={noCities} class="hint">No city matches that.</p>
+        </template>
+        <p lwc:else class="hint limit">{clockLimitText}</p>
+      </template>
     </section>
   </div>
 </template>

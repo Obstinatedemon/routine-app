@@ -136,6 +136,25 @@ export default class Settings extends LightningElement {
     this.save({ clocks: this.clocks.filter((c) => c !== tz) });
   }
 
+  // ---- Collapsible sections (RT-94) ----
+
+  /** Sections start folded, so Settings fits on a screen; tap a title to open it. */
+  openSections = {};
+
+  get sec() {
+    const out = {};
+    ['reminders', 'streaks', 'cat', 'time'].forEach((id) => {
+      const open = Boolean(this.openSections[id]);
+      out[id] = { open, expanded: String(open), chevron: open ? '⌃' : '⌄' };
+    });
+    return out;
+  }
+
+  handleSection(event) {
+    const id = event.currentTarget.dataset.id;
+    this.openSections = { ...this.openSections, [id]: !this.openSections[id] };
+  }
+
   handleBack() {
     this.dispatchEvent(new CustomEvent('close'));
   }
