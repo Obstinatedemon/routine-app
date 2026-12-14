@@ -284,7 +284,6 @@ describe('app-timetable: any week (RT-85)', () => {
     expect($(el, '.add')).toBeNull();
     expect($(el, 'button.item')).toBeNull();
     expect($(el, '.item.static')).not.toBeNull();
-    expect($(el, '.day-task-open')).toBeNull();
   });
 
   it('a change made on a later week starts on that week’s first day', async () => {
@@ -320,32 +319,62 @@ describe('app-timetable: any week (RT-85)', () => {
     expect(titles(el)).toContain('Gym');
   });
 
-  it('adds a task to one block for one date, shows it, and removes it', async () => {
+  const form = (el) => $(el, 'app-block-form');
+  const formPart = (el, sel) => form(el).shadowRoot.querySelector(sel);
+
+  it('adds a task for one date in the block editor, shows it under the block, and removes it (RT-87)', async () => {
     const el = mount();
     await flush();
     await click(el, '[aria-label="Next week"]');
-    const open = entry(el, 'Gym').querySelector('.day-task-open');
-    expect(open.textContent).toBe('+ Task for Mon 21 Dec only');
-    open.click();
-    await flush();
-    const form = entry(el, 'Gym').querySelector('.day-task-add');
-    expect(form.querySelector('input').getAttribute('aria-label')).toBe('Task for Gym on Mon 21 Dec only');
-    form.querySelector('input').value = '   ';
-    form.dispatchEvent(new CustomEvent('submit', { cancelable: true }));
+    expect($(el, '.day-task-open')).toBeNull(); // no add button on the timetable
+    await click(el, `[data-id="${gymId}"]`);
+    expect(form(el).dayLabel).toBe('Mon 21 Dec');
+    expect(formPart(el, 'h3:nth-of-type(2)').textContent).toBe('Only on Mon 21 Dec');
+    const input = formPart(el, '.day-task-input');
+    expect(input.getAttribute('aria-label')).toBe('Add a task for Mon 21 Dec only');
+    input.value = '   ';
+    formPart(el, '.day-task-add button').click();
     await flush();
     expect(getStore().saveItem).not.toHaveBeenCalled();
-    form.querySelector('input').value = ' Bring towel ';
-    form.dispatchEvent(new CustomEvent('submit', { cancelable: true }));
+    input.value = ' Bring towel ';
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
     await flush();
     const saved = getStore().saveItem.mock.calls[0][0];
     expect(saved).toMatchObject({ scope: 'block', scopeKey: '2026-12-21|gym', date: '2026-12-21', blockKey: 'gym', category: 'gym', text: 'Bring towel', done: false });
-    expect([...entry(el, 'Gym').querySelectorAll('.day-task-text')].map((t) => t.textContent)).toEqual(['Bring towel']);
-    expect(entry(el, 'Gym').querySelector('.day-task-add')).toBeNull();
-    expect($(el, '.message').textContent).toBe('Added “Bring towel” to Gym on Mon 21 Dec only.');
-    entry(el, 'Gym').querySelector('.day-task-remove').click();
+    expect(input.value).toBe('');
+    expect(form(el)).not.toBeNull(); // the editor stays open; the block itself is not saved
+    expect([...form(el).shadowRoot.querySelectorAll('.day-task-text')].map((t) => t.textContent)).toEqual(['Bring towel']);
+    formPart(el, '.day-task-remove').click();
     await flush();
     expect(getStore().remove).toHaveBeenCalledWith('items', saved.id);
+    expect(formPart(el, '.day-tasks')).toBeNull();
+    form(el).dispatchEvent(new CustomEvent('cancel'));
+    await flush();
+    expect($(el, '.message').textContent).toBe('Added “Bring towel” to Gym on Mon 21 Dec only.');
     expect(entry(el, 'Gym').querySelector('.day-tasks')).toBeNull();
+  });
+
+  it('shows a date’s block tasks under the block with its date, without buttons (RT-87)', async () => {
+    getStore().listBlockItems.mockImplementation(async (date) => (date === '2026-12-21'
+      ? [{ id: 'i1', blockKey: 'gym', text: 'Bring towel', done: false, deleted: false }] : []));
+    const el = mount();
+    await flush();
+    await click(el, '[aria-label="Next week"]');
+    const task = entry(el, 'Gym').querySelector('.day-task');
+    expect(task.querySelector('.day-task-text').textContent).toBe('Bring towel');
+    expect(task.querySelector('.day-task-tag').textContent).toBe('21 Dec');
+    expect(task.querySelector('button')).toBeNull();
+    await click(el, `[data-id="${gymId}"]`);
+    expect(form(el).dayTasks).toEqual([{ id: 'i1', text: 'Bring towel', removeLabel: 'Remove Bring towel' }]);
+    getStore().listBlockItems.mockImplementation(async () => []);
+  });
+
+  it('offers no one-date tasks for a new block', async () => {
+    const el = mount();
+    await flush();
+    await click(el, '.add');
+    expect(form(el).dayLabel).toBe('');
+    expect(formPart(el, '.day-task-add')).toBeNull();
   });
 
   it('lists that date’s block tasks from the store, and offers none on a past day', async () => {
@@ -357,9 +386,9 @@ describe('app-timetable: any week (RT-85)', () => {
     await click(el, '[data-day="6"]'); // Saturday 12 Dec, before today
     expect($(el, '.date').textContent).toBe('12 December 2026');
     expect(entry(el, 'Gym').querySelector('.day-task').className).toContain('done');
-    expect(entry(el, 'Gym').querySelector('.day-task-remove')).toBeNull();
-    expect($(el, '.day-task-open')).toBeNull();
     expect($(el, '.add')).not.toBeNull(); // this week can still change from today
+    await click(el, `[data-id="${gymId}"]`);
+    expect($(el, 'app-block-form').dayLabel).toBe(''); // no tasks for a past day
     getStore().listBlockItems.mockImplementation(async () => []);
   });
 
@@ -373,7 +402,8 @@ describe('app-timetable: any week (RT-85)', () => {
     expect($(el, '.add')).not.toBeNull();
     await click(el, '[data-day="0"]');
     expect($(el, '.date').textContent).toBe('20 December 2026');
-    expect($(el, '.day-task-open')).not.toBeNull();
+    await click(el, 'button.item');
+    expect($(el, 'app-block-form').dayLabel).toBe('Sun 20 Dec');
   });
 
   it('goes to a date late in a week without overshooting it', async () => {
@@ -405,11 +435,10 @@ describe('app-timetable: any week (RT-85)', () => {
     const el = mount();
     await flush();
     await click(el, '[aria-label="Next week"]');
-    entry(el, 'Gym').querySelector('.day-task-open').click();
-    await flush();
+    await click(el, `[data-id="${gymId}"]`);
     expect(el.back()).toBe(true);
     await flush();
-    expect(entry(el, 'Gym').querySelector('.day-task-add')).toBeNull();
+    expect($(el, 'app-block-form')).toBeNull();
     expect(el.back()).toBe(true);
     await flush();
     expect(week(el)[0]).toBe('This week');

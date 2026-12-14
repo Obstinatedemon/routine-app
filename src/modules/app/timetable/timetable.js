@@ -30,9 +30,8 @@ export default class Timetable extends LightningElement {
   versions = [];
   /** Weeks away from this one (RT-85). */
   weekOffset = 0;
-  /** Tasks added to blocks for the date on show, and the block whose add field is open. */
+  /** Tasks added to blocks for the date on show. */
   dayItems = [];
-  addingKey = '';
   /** The first day chip (RT-57). */
   weekStart = DEFAULT_WEEK_START;
   unsubscribe;
@@ -118,7 +117,6 @@ export default class Timetable extends LightningElement {
   moveWeek(offset) {
     this.weekOffset = offset;
     this.message = '';
-    this.addingKey = '';
     this.loadDayItems();
   }
 
@@ -149,21 +147,21 @@ export default class Timetable extends LightningElement {
 
   // ---- Tasks for one date (RT-85) ----
 
-  handleDayTaskOpen(event) {
-    this.addingKey = event.currentTarget.dataset.key;
+  /** "Mon 14 Dec" for the block editor when tasks for that date can be added there (RT-87). */
+  get editingDayLabel() {
+    return this.editing && this.editing.key && this.canAddTasks ? fmtDayDate(this.selectedDate) : '';
+  }
+
+  get editingDayTasks() {
+    const key = this.editing && this.editing.key;
+    return this.dayItems.filter((i) => i.blockKey === key).map((i) => ({ id: i.id, text: i.text, removeLabel: `Remove ${i.text}` }));
   }
 
   async handleDayTaskAdd(event) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const input = form.querySelector('input');
-    const text = input.value.trim();
-    const block = this.shown && this.shown.blocks.find((x) => x.key === form.dataset.key);
-    if (!block || !text) return;
-    input.value = '';
+    const text = event.detail.text;
+    const block = this.editing;
     const item = newTask({ scope: 'block', d: noonOf(this.selectedDate), text, category: block.category, blockKey: block.key });
     this.dayItems = [...this.dayItems, item];
-    this.addingKey = '';
     try {
       await getStore().saveItem(item);
       this.message = `Added “${text}” to ${block.title} on ${fmtDayDate(this.selectedDate)} only.`;
@@ -174,7 +172,7 @@ export default class Timetable extends LightningElement {
   }
 
   async handleDayTaskRemove(event) {
-    const id = event.currentTarget.dataset.id;
+    const id = event.detail.id;
     this.dayItems = this.dayItems.filter((i) => i.id !== id);
     try {
       await getStore().remove('items', id);
@@ -251,10 +249,6 @@ export default class Timetable extends LightningElement {
       this.editing = null;
       return true;
     }
-    if (this.addingKey) {
-      this.addingKey = '';
-      return true;
-    }
     if (this.weekOffset !== 0) {
       this.handleThisWeek();
       return true;
@@ -285,19 +279,17 @@ export default class Timetable extends LightningElement {
   get blocks() {
     if (!this.shown) return [];
     const when = fmtDayDate(this.selectedDate);
+    const tag = when.slice(4);
     return blocksForDay(this.shown.blocks, this.selectedDay).map((b) => {
       const dayTasks = this.dayItems.filter((i) => i.blockKey === b.key)
-        .map((i) => ({ id: i.id, text: i.text, cls: i.done ? 'day-task done' : 'day-task', removeLabel: `Remove ${i.text}` }));
+        .map((i) => ({ id: i.id, text: i.text, tag, cls: i.done ? 'day-task done' : 'day-task' }));
       return {
         ...b,
         meta: [b.range, b.category, b.optional ? 'optional' : null, dateRangeLabel(b, this.today)]
           .filter(Boolean).join(' · '),
         dayTasks,
         hasDayTasks: dayTasks.length > 0,
-        dayTasksLabel: `Tasks for ${b.title} on ${when}`,
-        adding: this.addingKey === b.key,
-        addLabel: `Task for ${b.title} on ${when} only`,
-        openLabel: `+ Task for ${when} only`
+        dayTasksLabel: `Tasks for ${b.title} on ${when} only`
       };
     });
   }
@@ -313,7 +305,6 @@ export default class Timetable extends LightningElement {
   handleDay(event) {
     this.selectedDay = Number(event.currentTarget.dataset.day);
     this.message = '';
-    this.addingKey = '';
     this.loadDayItems();
   }
 

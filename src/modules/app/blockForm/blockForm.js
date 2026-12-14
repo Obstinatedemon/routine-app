@@ -18,6 +18,42 @@ export default class BlockForm extends LightningElement {
   /** The date the change starts on unless the user picks another. */
   @api applyFrom = '';
 
+  /** "Mon 14 Dec" when tasks can be added for that date only; empty hides the section (RT-87). */
+  @api dayLabel = '';
+  /** The block's tasks for that date: [{ id, text }]. */
+  @api dayTasks = [];
+
+  get hasDayTasks() {
+    return this.dayTasks.length > 0;
+  }
+
+  get dayTasksLabel() {
+    return `Tasks for ${this.dayLabel} only`;
+  }
+
+  get dayAddLabel() {
+    return `Add a task for ${this.dayLabel} only`;
+  }
+
+  /** Enter in the field adds the task, not the whole block form. */
+  handleDayTaskKey(event) {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    this.handleDayTaskAdd();
+  }
+
+  handleDayTaskAdd() {
+    const input = this.template.querySelector('.day-task-input');
+    const text = input.value.trim();
+    if (!text) return;
+    input.value = '';
+    this.dispatchEvent(new CustomEvent('daytaskadd', { detail: { text } }));
+  }
+
+  handleDayTaskRemove(event) {
+    this.dispatchEvent(new CustomEvent('daytaskremove', { detail: { id: event.currentTarget.dataset.id } }));
+  }
+
   _block = {};
   draft = { days: [] };
   errors = {};
