@@ -24,6 +24,7 @@
 
     <main class="view">
       <template lwc:if={isToday}>
+        <app-reminder-card onchange={handleRemindersChanged}></app-reminder-card>
         <app-today schedule={schedule} now={now}></app-today>
       </template>
 

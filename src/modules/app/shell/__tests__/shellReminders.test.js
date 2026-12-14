@@ -1,0 +1,94 @@
+import { createElement } from 'lwc';
+import Shell from 'app/shell';
+import { getStore } from 'data/store';
+import { applyChange } from 'data/model';
+import { watchUser } from 'data/auth';
+import { onReminderTap, syncReminders } from 'data/reminders';
+
+jest.mock('data/auth', () => ({ watchUser: jest.fn(), signOut: jest.fn(), signIn: jest.fn(), canSignIn: () => true }));
+jest.mock('data/reminders', () => ({
+  syncReminders: jest.fn(() => Promise.resolve(0)),
+  onReminderTap: jest.fn(() => () => {}),
+  reminderState: jest.fn(() => Promise.resolve('unsupported')),
+  enableReminders: jest.fn(),
+  allowExactReminders: jest.fn(),
+  REMIND_OPTIONS: [],
+  DEFAULT_REMIND_BEFORE: 5
+}));
+
+const flush = async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); };
+const $ = (el, sel) => el.shadowRoot.querySelector(sel);
+
+beforeEach(() => {
+  localStorage.clear();
+  jest.clearAllMocks();
+  watchUser.mockImplementation((cb) => {
+    cb({ uid: 'u1', name: 'Me', email: 'me@example.com' });
+    return () => {};
+  });
+  jest.useFakeTimers({ now: new Date(2026, 11, 14, 9, 0) });
+});
+
+afterEach(() => {
+  jest.useRealTimers();
+  document.body.replaceChildren();
+});
+
+async function mount() {
+  const el = createElement('app-shell', { is: Shell });
+  document.body.appendChild(el);
+  await flush();
+  return el;
+}
+
+describe('app-shell: reminders', () => {
+  it('plans reminders once the timetable loads, after a short pause', async () => {
+    await mount();
+    expect(syncReminders).not.toHaveBeenCalled();
+    jest.advanceTimersByTime(1500);
+    expect(syncReminders).toHaveBeenCalledTimes(1);
+    expect(syncReminders.mock.calls[0][0]).toBe(getStore());
+  });
+
+  it('plans again after a timetable change and after a block is marked, once per burst', async () => {
+    await mount();
+    jest.advanceTimersByTime(1500);
+    const store = getStore();
+    const [v] = await store.listSchedules();
+    for (const x of applyChange([v], '2026-12-14', { type: 'remove', id: v.blocks[0].id })) await store.saveSchedule(x);
+    await store.setBlockStatus('2026-12-14', 'gym', 'done');
+    await flush();
+    jest.advanceTimersByTime(1500);
+    expect(syncReminders).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows the reminder card on Today, and plans at once when reminders are turned on', async () => {
+    const el = await mount();
+    jest.advanceTimersByTime(1500);
+    const card = $(el, 'app-reminder-card');
+    expect(card).not.toBeNull();
+    card.dispatchEvent(new CustomEvent('change', { detail: { state: 'on' } }));
+    jest.advanceTimersByTime(0);
+    expect(syncReminders).toHaveBeenCalledTimes(2);
+  });
+
+  it('opens Today when a reminder is tapped', async () => {
+    const el = await mount();
+    $(el, '.menu').click();
+    await flush();
+    $(el, 'app-nav-drawer').dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'tasks' } }));
+    await flush();
+    expect($(el, 'app-task-lists')).not.toBeNull();
+    onReminderTap.mock.calls[0][0]();
+    await flush();
+    expect($(el, 'app-today')).not.toBeNull();
+  });
+
+  it('plans again when the app comes back to the front', async () => {
+    await mount();
+    jest.advanceTimersByTime(1500);
+    document.dispatchEvent(new Event('visibilitychange'));
+    jest.advanceTimersByTime(1500);
+    expect(syncReminders).toHaveBeenCalledTimes(2);
+  });
+});

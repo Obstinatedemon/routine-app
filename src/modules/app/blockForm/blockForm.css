@@ -13,7 +13,7 @@ h3 { margin: 4px 0 0; font-size: 18px; }
 .field { display: grid; gap: 6px; margin: 0; padding: 0; border: 0; min-width: 0; }
 .field > span, legend { font-size: 14px; color: var(--muted); padding: 0; }
 legend { margin-bottom: 6px; }
-input[type='text'], input[type='time'], input[type='date'], input[type='number'] {
+input[type='text'], input[type='time'], input[type='date'], input[type='number'], select {
   min-height: 44px; width: 100%; padding: 8px 12px;
   border: 1px solid var(--line); border-radius: 12px;
   background: var(--bg); color: var(--ink); font: 16px var(--font);

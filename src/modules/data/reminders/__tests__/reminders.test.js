@@ -1,0 +1,170 @@
+import { Capacitor } from '@capacitor/core';
+import { LocalNotifications } from '@capacitor/local-notifications';
+import {
+  planReminders, reminderId, syncReminders, reminderState, enableReminders, allowExactReminders, onReminderTap, PLAN_DAYS
+} from 'data/reminders';
+import { createLocalStore } from 'data/store';
+
+jest.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: jest.fn(() => true) } }));
+jest.mock('@capacitor/local-notifications', () => ({
+  LocalNotifications: {
+    checkPermissions: jest.fn(),
+    requestPermissions: jest.fn(),
+    checkExactNotificationSetting: jest.fn(),
+    changeExactNotificationSetting: jest.fn(),
+    createChannel: jest.fn(() => Promise.resolve()),
+    getPending: jest.fn(),
+    cancel: jest.fn(() => Promise.resolve()),
+    schedule: jest.fn(() => Promise.resolve()),
+    addListener: jest.fn()
+  }
+}));
+
+const gym = { id: 'g', key: 'gym', title: 'Gym', start: '08:30', end: '10:30', days: [1, 2, 3, 4, 5, 6], category: 'gym' };
+const run = { id: 'r', key: 'run', title: 'Run', start: '17:00', end: '18:00', days: [1], category: 'run', remindBefore: 60 };
+const version = (id, effectiveFrom, blocks) => ({ id, updatedAt: 1, deleted: false, effectiveFrom, dayDetails: {}, blocks });
+const at = (y, m, d, h, min) => new Date(y, m, d, h, min).getTime();
+// Monday 14 Dec 2026, 8:00 AM
+const now = new Date(2026, 11, 14, 8, 0);
+
+describe('planReminders', () => {
+  it('reminds 5 minutes before and at the start by default, with the time and category', () => {
+    const plan = planReminders([version('v', '2026-12-01', [gym])], now, { days: 1 });
+    expect(plan.map((r) => [r.at, r.title, r.body])).toEqual([
+      [at(2026, 11, 14, 8, 25), 'Gym in 5 minutes', '8:30 AM–10:30 AM · Gym'],
+      [at(2026, 11, 14, 8, 30), 'Gym starts now', '8:30 AM–10:30 AM · Gym']
+    ]);
+    expect(plan[0]).toMatchObject({ date: '2026-12-14', blockKey: 'gym' });
+  });
+
+  it('uses the block’s own lead time, or only the start', () => {
+    const quiet = { ...gym, remindBefore: 0 };
+    const titles = planReminders([version('v', '2026-12-01', [quiet, run])], now, { days: 1 }).map((r) => r.title);
+    expect(titles).toEqual(['Gym starts now', 'Run in 1 hour', 'Run starts now']);
+    const ten = planReminders([version('v', '2026-12-01', [{ ...gym, remindBefore: 10 }])], now, { days: 1 });
+    expect(ten[0]).toMatchObject({ title: 'Gym in 10 minutes', at: at(2026, 11, 14, 8, 20) });
+  });
+
+  it('skips reminders already in the past', () => {
+    const plan = planReminders([version('v', '2026-12-01', [gym])], new Date(2026, 11, 14, 8, 27), { days: 1 });
+    expect(plan.map((r) => r.title)).toEqual(['Gym starts now']);
+  });
+
+  it('plans a week ahead by default, on the block’s days only', () => {
+    const plan = planReminders([version('v', '2026-12-01', [gym])], now);
+    expect(PLAN_DAYS).toBe(7);
+    // Mon 14 to Sun 20: gym on Mon–Sat = 6 days, 2 reminders each.
+    expect(plan).toHaveLength(12);
+    expect(new Set(plan.map((r) => r.date))).toEqual(new Set(['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19']));
+    expect(plan.map((r) => r.at)).toEqual([...plan.map((r) => r.at)].sort((a, b) => a - b));
+  });
+
+  it('follows planned changes and repeat dates', () => {
+    const later = version('v2', '2026-12-16', [{ ...gym, start: '07:00', end: '08:00' }]);
+    const ended = { ...run, endDate: '2026-12-13' };
+    const plan = planReminders([version('v1', '2026-12-01', [gym, ended]), later], now, { days: 3 });
+    expect(plan.filter((r) => r.title === 'Gym starts now').map((r) => new Date(r.at).getHours()))
+      .toEqual([8, 8, 7]);
+    expect(plan.some((r) => r.blockKey === 'run')).toBe(false);
+  });
+
+  it('gives no reminders for blocks already done or skipped that day', () => {
+    const plan = planReminders([version('v', '2026-12-01', [gym])], now, { days: 2, marked: new Set(['2026-12-14_gym']) });
+    expect(plan.map((r) => r.date)).toEqual(['2026-12-15', '2026-12-15']);
+  });
+
+  it('keeps ids stable between plans and different for each reminder', () => {
+    const a = planReminders([version('v', '2026-12-01', [gym, run])], now);
+    const b = planReminders([version('v', '2026-12-01', [gym, run])], new Date(2026, 11, 14, 7, 0));
+    expect(a.map((r) => r.id)).toEqual(b.map((r) => r.id));
+    expect(new Set(a.map((r) => r.id)).size).toBe(a.length);
+    for (const r of a) expect(r.id).toBeGreaterThan(0);
+    for (const r of a) expect(r.id).toBeLessThan(2 ** 31);
+    expect(reminderId('x')).toBe(reminderId('x'));
+  });
+
+  it('gives nothing before the first timetable', () => {
+    expect(planReminders([version('v', '2027-01-01', [gym])], now, { days: 3 })).toEqual([]);
+  });
+});
+
+describe('syncReminders and permissions', () => {
+  let store;
+  beforeEach(async () => {
+    jest.clearAllMocks();
+    Capacitor.isNativePlatform.mockReturnValue(true);
+    localStorage.clear();
+    store = createLocalStore('test');
+    await store.saveSchedule(version('v', '2026-12-01', [gym]));
+    LocalNotifications.getPending.mockResolvedValue({ notifications: [{ id: 1 }, { id: 2 }] });
+  });
+
+  it('replaces every pending reminder with a fresh plan, exact even when idle', async () => {
+    LocalNotifications.checkPermissions.mockResolvedValue({ display: 'granted' });
+    expect(await syncReminders(store, now)).toBe(12);
+    expect(LocalNotifications.cancel).toHaveBeenCalledWith({ notifications: [{ id: 1 }, { id: 2 }] });
+    const sent = LocalNotifications.schedule.mock.calls[0][0].notifications;
+    expect(sent).toHaveLength(12);
+    expect(sent[0]).toMatchObject({ title: 'Gym in 5 minutes', channelId: 'blocks',
+      schedule: { at: new Date(at(2026, 11, 14, 8, 25)), allowWhileIdle: true }, extra: { date: '2026-12-14', blockKey: 'gym' } });
+    expect(LocalNotifications.createChannel).toHaveBeenCalledWith(expect.objectContaining({ id: 'blocks', importance: 4 }));
+  });
+
+  it('leaves out blocks already marked', async () => {
+    LocalNotifications.checkPermissions.mockResolvedValue({ display: 'granted' });
+    await store.setBlockStatus('2026-12-14', 'gym', 'done');
+    expect(await syncReminders(store, now)).toBe(10);
+  });
+
+  it('never schedules, and so never prompts, before the user turned reminders on', async () => {
+    LocalNotifications.checkPermissions.mockResolvedValue({ display: 'prompt' });
+    expect(await syncReminders(store, now)).toBe(0);
+    expect(LocalNotifications.schedule).not.toHaveBeenCalled();
+    expect(LocalNotifications.requestPermissions).not.toHaveBeenCalled();
+  });
+
+  it('does nothing on the web', async () => {
+    Capacitor.isNativePlatform.mockReturnValue(false);
+    expect(await syncReminders(store, now)).toBe(0);
+    expect(await reminderState()).toBe('unsupported');
+    expect(LocalNotifications.checkPermissions).not.toHaveBeenCalled();
+    const stop = onReminderTap(() => {});
+    stop();
+    expect(LocalNotifications.addListener).not.toHaveBeenCalled();
+  });
+
+  it('reports where permissions stand', async () => {
+    const state = async (display, exact) => {
+      LocalNotifications.checkPermissions.mockResolvedValue({ display });
+      LocalNotifications.checkExactNotificationSetting.mockResolvedValue({ exact_alarm: exact });
+      return reminderState();
+    };
+    expect(await state('prompt', 'denied')).toBe('prompt');
+    expect(await state('prompt-with-rationale', 'denied')).toBe('prompt');
+    expect(await state('denied', 'granted')).toBe('denied');
+    expect(await state('granted', 'denied')).toBe('inexact');
+    expect(await state('granted', 'granted')).toBe('on');
+  });
+
+  it('asks for permission or opens the exact-timing setting only when told to', async () => {
+    LocalNotifications.checkPermissions.mockResolvedValue({ display: 'granted' });
+    LocalNotifications.checkExactNotificationSetting.mockResolvedValue({ exact_alarm: 'granted' });
+    expect(await enableReminders()).toBe('on');
+    expect(LocalNotifications.requestPermissions).toHaveBeenCalledTimes(1);
+    expect(await allowExactReminders()).toBe('on');
+    expect(LocalNotifications.changeExactNotificationSetting).toHaveBeenCalledTimes(1);
+  });
+
+  it('calls back when a reminder is tapped, and stops listening', async () => {
+    const remove = jest.fn();
+    LocalNotifications.addListener.mockReturnValue(Promise.resolve({ remove }));
+    const cb = jest.fn();
+    const stop = onReminderTap(cb);
+    expect(LocalNotifications.addListener.mock.calls[0][0]).toBe('localNotificationActionPerformed');
+    LocalNotifications.addListener.mock.calls[0][1]({ actionId: 'tap' });
+    expect(cb).toHaveBeenCalled();
+    stop();
+    await Promise.resolve();
+    expect(remove).toHaveBeenCalled();
+  });
+});
