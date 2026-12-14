@@ -21,9 +21,3 @@ button {
 .primary { border: 0; background: var(--accent); color: #fff; }
 .secondary { border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
 .danger { justify-self: start; border: 1px solid var(--line); background: none; color: var(--danger); }
-.tasks { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.tasks li { display: flex; align-items: center; gap: 8px; min-height: 44px; }
-.tasks li span { flex-grow: 1; overflow-wrap: anywhere; }
-.remove-task { width: 44px; padding: 0; border: 0; background: none; color: var(--muted); font-size: 22px; }
-.task-add { display: flex; gap: 8px; }
-.task-add input { flex-grow: 1; min-width: 0; }

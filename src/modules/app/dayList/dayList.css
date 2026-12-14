@@ -94,3 +94,46 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
   justify-self: start; min-height: 44px; padding: 0 4px; border: 0; background: none;
   color: var(--accent-ink); font: 600 14px var(--font); text-decoration: underline;
 }
+
+/* Edit from the row (RT-81). */
+.act.edit { background: #5f6368; }
+.add-block {
+  justify-self: start; min-height: 44px; padding: 0 16px; border: 1px dashed var(--accent); border-radius: 12px;
+  background: none; color: var(--accent-ink); font: 600 15px var(--font);
+}
+
+/* Each block's tasks fold out under it (RT-81). */
+.block-tasks { grid-column: 2; display: grid; }
+.tasks-toggle {
+  display: flex; align-items: center; justify-content: space-between; min-height: 40px; padding: 0 10px;
+  border: 0; background: none; color: var(--muted); font: 600 14px var(--font); text-align: left;
+}
+.chevron { display: inline-block; line-height: 1; transition: transform 150ms ease-out; }
+.chevron.open { transform: rotate(180deg); }
+.tasks-panel { display: grid; gap: 4px; padding: 0 4px 8px 10px; }
+.block-task-list { display: grid; margin: 0; padding: 0; list-style: none; }
+.block-task { display: flex; align-items: center; gap: 8px; min-height: 44px; border-bottom: 1px solid var(--line); }
+.block-task:last-child { border-bottom: 0; }
+.block-task label { display: flex; align-items: center; gap: 10px; flex-grow: 1; min-width: 0; cursor: pointer; }
+.block-task input { width: 22px; height: 22px; margin: 0; flex-shrink: 0; }
+.task-text { font-size: 15px; overflow-wrap: anywhere; }
+.block-task.done .task-text { color: var(--muted); text-decoration: line-through; }
+.today-tag { flex-shrink: 0; padding: 2px 8px; border-radius: 10px; background: var(--card); color: var(--muted); font-size: 12px; }
+.task-remove { width: 44px; height: 44px; flex-shrink: 0; border: 0; background: none; color: var(--muted); font-size: 22px; }
+.task-add { display: flex; gap: 8px; }
+.task-add input {
+  flex-grow: 1; min-width: 0; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--bg); color: var(--ink); font: 16px var(--font);
+}
+.task-add button {
+  min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--bg); color: var(--ink); font: 600 15px var(--font);
+}
+input.round {
+  appearance: none; -webkit-appearance: none; border: 2px solid var(--muted); border-radius: 50%; background: var(--bg);
+}
+input.round:checked {
+  border-color: var(--accent); background: var(--accent)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.5l4 4 8-9' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / 70% no-repeat;
+}

@@ -1,7 +1,7 @@
 import { LightningElement, api } from 'lwc';
 import { getStore } from 'data/store';
 import {
-  blocksForDate, blockNotes, categoryInfo, currentAndNext, dateKey, dayOf, todayKey, fmtClock, fmtMinutes, newTask, plansByDate, taskWhen, todaysTasks, upcomingBlocks
+  blocksForDate, blockNotes, categoryInfo, currentAndNext, dateKey, dayOf, todayKey, fmtClock, fmtMinutes, plansByDate, taskWhen, todaysTasks, upcomingBlocks
 } from 'data/model';
 import { inARowText, loadOwnStreaks } from 'data/streaks';
 import { clockInfo } from 'data/clocks';
@@ -277,27 +277,6 @@ export default class Today extends LightningElement {
     }
   }
 
-  /** Adds a task to the running block for today only; the timetable stays as it is (RT-78). */
-  async handleBlockTaskAdd(event) {
-    event.preventDefault();
-    const b = this.currentBlock;
-    const input = event.currentTarget.querySelector('input');
-    const text = input.value.trim();
-    if (!b || !text) return;
-    const item = newTask({ scope: 'block', d: dayOf(this._now), text, category: b.category, blockKey: b.key });
-    this.blockItems = [...this.blockItems, item];
-    input.value = '';
-    this.announcement = `Added ${text} to ${b.title} for today`;
-    this.error = '';
-    try {
-      await getStore().saveItem(item);
-    } catch (e) {
-      this.error = 'Couldn’t save that. Try again.';
-      this.announcement = this.error;
-      await this.loadTasks();
-    }
-  }
-
   /** Save the remark on today's done mark. The block is already done, so an empty remark just closes the panel. */
   async handleRemarkSave() {
     const b = this.currentBlock;
@@ -394,7 +373,6 @@ export default class Today extends LightningElement {
         notes: notes.join(' · '),
         // One checklist (RT-78): tasks set in the timetable, then those added for today only.
         objectives: [...(b.objectives || []), ...mine.map((i) => ({ id: TODAY_TASK + i.id, text: i.text }))],
-        addLabel: `Add a task to ${b.title} for today only`,
         after: b.after || [],
         afterLine: listLine(b.after),
         // The after list is a hint until the block is done, then a checklist.

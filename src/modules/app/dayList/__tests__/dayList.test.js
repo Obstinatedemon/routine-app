@@ -198,7 +198,7 @@ describe('app-day-list: swap or skip for today only (RT-54)', () => {
     expect(rowFor(el, 'Gym').querySelector('.actions').classList.contains('hidden')).toBe(false);
     expect(rowFor(el, 'Gym').querySelector('.more').getAttribute('aria-expanded')).toBe('true');
     expect(rowFor(el, 'Gym').querySelector('.act.swap').getAttribute('tabindex')).toBe('0');
-    expect(rowFor(el, 'Gym').querySelector('.row').style.transform).toBe('translateX(-168px)');
+    expect(rowFor(el, 'Gym').querySelector('.row').style.transform).toBe('translateX(-252px)');
   });
 
   it('swipe left opens the actions; a short swipe springs back', async () => {
@@ -362,23 +362,12 @@ describe('app-day-list: calendar and today-only changes (RT-79)', () => {
     expect((await plan()).added).toEqual([]);
   });
 
-  it('changes a timetable block for today and keeps its tasks for today in the form', async () => {
-    const lunchKey = schedule.blocks.find((b) => b.title === 'Lunch').key;
-    await getStore().saveItem({ id: 'other', updatedAt: 1, deleted: false, kind: 'task', done: false, scope: 'block',
-      scopeKey: `2026-12-14|${lunchKey}`, date: '2026-12-14', blockKey: lunchKey, category: 'meal', text: 'Pack salad' });
+  it('changes a timetable block for today from the calendar', async () => {
     const el = await mount();
     await toCalendar(el);
     await send(cal(el), 'open', { key: gymKey });
     expect(form(el).block.title).toBe('Gym');
     expect(form(el).removable).toBe(false);
-    await send(form(el), 'addtask', { text: 'Foam roll' });
-    expect(form(el).tasks.map((t) => t.text)).toEqual(['Foam roll']);
-    const saved = await getStore().listBlockItems('2026-12-14');
-    const mine = saved.filter((i) => i.blockKey === gymKey);
-    expect(mine).toMatchObject([{ text: 'Foam roll', date: '2026-12-14' }]);
-    await send(form(el), 'removetask', { id: mine[0].id });
-    expect(form(el).tasks).toEqual([]);
-    expect((await getStore().listBlockItems('2026-12-14')).map((i) => i.text)).toEqual(['Pack salad']);
     await send(form(el), 'save', { title: 'Swim', category: 'run', start: '07:00', end: '08:00' });
     const p = await plan();
     expect(p.edits[gymKey]).toEqual({ title: 'Swim', category: 'run' });
@@ -411,5 +400,116 @@ describe('app-day-list: calendar and today-only changes (RT-79)', () => {
     $(el, '.banner .bar-btn').click();
     await flush();
     expect((await plan()).times[gymKey]).toEqual({ start: '10:00', end: '12:00' });
+  });
+});
+
+describe('app-day-list: edit blocks and their tasks in the list (RT-81)', () => {
+  beforeEach(() => { localStorage.clear(); forgetStreakCache(getStore()); });
+  const form = (el) => $(el, 'app-day-block-form');
+  const send = async (node, type, detail) => { node.dispatchEvent(new CustomEvent(type, { detail })); await flush(); };
+  const click = async (node) => { node.click(); await flush(); };
+  const plan = async () => (await getStore().listDayPlans('2026-12-14', '2026-12-14'))[0];
+  const gymKey = schedule.blocks.find((b) => b.title === 'Gym').key;
+  const lunchKey = schedule.blocks.find((b) => b.title === 'Lunch').key;
+  const withTasks = { ...schedule, blocks: schedule.blocks.map((b) => (b.key === gymKey
+    ? { ...b, objectives: [{ id: 'o1', text: 'Warm-up' }, { id: 'o2', text: 'Stretching' }] } : b)) };
+  const item = (id, blockKey, text, done = false) => ({ id, updatedAt: 1, deleted: false, kind: 'task', done, scope: 'block',
+    scopeKey: `2026-12-14|${blockKey}`, date: '2026-12-14', blockKey, category: 'gym', text });
+  async function mountWith(sched = withTasks) {
+    const el = createElement('app-day-list', { is: DayList });
+    el.schedule = sched;
+    el.now = monday930;
+    document.body.appendChild(el);
+    await flush();
+    return el;
+  }
+  const tasksOf = (el, title) => rowFor(el, title).querySelector('.block-tasks');
+  const openTasks = async (el, title) => click(tasksOf(el, title).querySelector('.tasks-toggle'));
+  const taskTexts = (el, title) => [...tasksOf(el, title).querySelectorAll('.task-text')].map((t) => t.textContent);
+
+  it('Edit in a row opens the block form for today; Add opens an empty one', async () => {
+    const el = await mountWith();
+    await click(rowFor(el, 'Gym').querySelector('.more'));
+    await click(rowFor(el, 'Gym').querySelector('.act.edit'));
+    expect(form(el).block.title).toBe('Gym');
+    expect(rowFor(el, 'Gym').querySelector('.actions').classList.contains('hidden')).toBe(true);
+    await send(form(el), 'save', { title: 'Swim', category: 'run', start: '07:00', end: '08:00' });
+    expect((await plan()).edits[gymKey]).toEqual({ title: 'Swim', category: 'run' });
+    await click($(el, '.add-block'));
+    expect(form(el).block).toBeNull();
+    await send(form(el), 'save', { title: 'Dentist', category: 'personal', start: '16:00', end: '17:00' });
+    expect(rowFor(el, 'Dentist')).toBeTruthy();
+  });
+
+  it('folds each block’s tasks: the timetable’s, then today’s, with a count', async () => {
+    await getStore().saveItem(item('i1', gymKey, 'Foam roll', true));
+    await getStore().saveItem(item('i2', lunchKey, 'Pack salad'));
+    const el = await mountWith();
+    const toggle = tasksOf(el, 'Gym').querySelector('.tasks-toggle');
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(toggle.textContent).toContain('Tasks · 1 of 3 done');
+    expect(tasksOf(el, 'Gym').querySelector('.tasks-panel')).toBeNull();
+    await openTasks(el, 'Gym');
+    expect(tasksOf(el, 'Gym').querySelector('.tasks-toggle').getAttribute('aria-expanded')).toBe('true');
+    expect(taskTexts(el, 'Gym')).toEqual(['Warm-up', 'Stretching', 'Foam roll']);
+    const removes = [...tasksOf(el, 'Gym').querySelectorAll('.task-remove')];
+    expect(removes.map((r) => r.getAttribute('aria-label'))).toEqual(['Remove Foam roll']); // only today's can go
+    expect(tasksOf(el, 'Gym').querySelector('input.round').checked).toBe(false);
+    await openTasks(el, 'Gym');
+    expect(tasksOf(el, 'Gym').querySelector('.tasks-panel')).toBeNull();
+  });
+
+  it('ticks a timetable task for today, and a today-only task on itself', async () => {
+    await getStore().saveItem(item('i1', gymKey, 'Foam roll'));
+    const el = await mountWith();
+    await openTasks(el, 'Gym');
+    const boxes = () => [...tasksOf(el, 'Gym').querySelectorAll('input[type="checkbox"]')];
+    await click(boxes()[1]);
+    expect(await getStore().listBlockChecks('2026-12-14')).toMatchObject([{ blockKey: gymKey, checked: ['o2'] }]);
+    await click(boxes()[2]);
+    expect((await getStore().listBlockItems('2026-12-14'))[0].done).toBe(true);
+    expect((await getStore().listBlockChecks('2026-12-14'))[0].checked).toEqual(['o2']);
+    expect(tasksOf(el, 'Gym').querySelector('.tasks-toggle').textContent).toContain('2 of 3 done');
+  });
+
+  it('adds and removes a task for today only; the timetable stays the same', async () => {
+    const el = await mountWith();
+    await openTasks(el, 'Lunch');
+    const addForm = tasksOf(el, 'Lunch').querySelector('.task-add');
+    expect(addForm.querySelector('input').getAttribute('aria-label')).toBe('Add a task to Lunch for today');
+    addForm.querySelector('input').value = '   ';
+    await send(addForm, 'submit');
+    expect(await getStore().listBlockItems('2026-12-14')).toEqual([]);
+    addForm.querySelector('input').value = ' Pack salad ';
+    await send(addForm, 'submit');
+    expect(taskTexts(el, 'Lunch')).toEqual(['Pack salad']);
+    expect(await getStore().listBlockItems('2026-12-14')).toMatchObject([{ text: 'Pack salad', blockKey: lunchKey, date: '2026-12-14' }]);
+    await click(tasksOf(el, 'Lunch').querySelector('.task-remove'));
+    expect(taskTexts(el, 'Lunch')).toEqual([]);
+    expect(await getStore().listBlockItems('2026-12-14')).toEqual([]);
+    expect(await getStore().listSchedules()).toEqual([]);
+  });
+
+  it('shows tasks only in the list, not in the calendar', async () => {
+    const el = await mountWith();
+    await click($(el, '.tab[data-view="calendar"]'));
+    expect($(el, '.block-tasks')).toBeNull();
+  });
+
+  it('a past day shows its tasks read-only, with no add or remove', async () => {
+    await getStore().saveSchedule(withTasks);
+    await getStore().saveItem(item('i1', gymKey, 'Foam roll', true));
+    const el = createElement('app-day-list', { is: DayList });
+    el.date = '2026-12-14';
+    el.now = new Date(2026, 11, 15, 9, 0);
+    document.body.appendChild(el);
+    await flush();
+    await flush();
+    expect(tasksOf(el, 'Lunch')).toBeNull(); // nothing to show
+    await openTasks(el, 'Gym');
+    expect(taskTexts(el, 'Gym')).toEqual(['Warm-up', 'Stretching', 'Foam roll']);
+    expect([...tasksOf(el, 'Gym').querySelectorAll('input')].every((i) => i.disabled)).toBe(true);
+    expect(tasksOf(el, 'Gym').querySelector('.task-add')).toBeNull();
+    expect(tasksOf(el, 'Gym').querySelector('.task-remove')).toBeNull();
   });
 });

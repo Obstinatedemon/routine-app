@@ -38,13 +38,12 @@ describe('app-day-block-form (RT-79)', () => {
     expect(save).toHaveBeenCalledWith(expect.objectContaining({ detail: { title: 'Swim', category: 'run', start: '07:00', end: '08:00' } }));
   });
 
-  it('adds a new block, with no tasks or remove until it exists', async () => {
+  it('adds a new block, with no remove until it exists', async () => {
     const el = mount();
     await flush();
     expect($(el, 'h2').textContent).toBe('Add a block for today');
     expect($(el, '[name="title"]').value).toBe('');
     expect($(el, '[name="category"]').value).toBe('personal');
-    expect($(el, '.task-add')).toBeNull();
     expect($(el, '.danger')).toBeNull();
   });
 
@@ -69,26 +68,15 @@ describe('app-day-block-form (RT-79)', () => {
     expect(save).toHaveBeenCalledTimes(1);
   });
 
-  it('lists today’s tasks, adds and removes them, and offers Remove for an added block', async () => {
-    const el = mount({ block: gym, tasks: [{ id: 'i1', text: 'Foam roll' }], removable: true });
-    const addtask = jest.fn();
-    const removetask = jest.fn();
+  it('offers Remove for an added block, and no task fields: tasks are edited in the list (RT-81)', async () => {
+    const el = mount({ block: gym, removable: true });
     const remove = jest.fn();
     const cancel = jest.fn();
-    el.addEventListener('addtask', addtask);
-    el.addEventListener('removetask', removetask);
     el.addEventListener('remove', remove);
     el.addEventListener('cancel', cancel);
     await flush();
-    expect($$(el, '.tasks li span').map((s) => s.textContent)).toEqual(['Foam roll']);
-    $(el, '.task-add input').value = '  Stretch ';
-    await submit(el, '.task-add');
-    expect(addtask).toHaveBeenCalledWith(expect.objectContaining({ detail: { text: 'Stretch' } }));
-    expect($(el, '.task-add input').value).toBe('');
-    await submit(el, '.task-add');
-    expect(addtask).toHaveBeenCalledTimes(1);
-    $(el, '.remove-task').click();
-    expect(removetask).toHaveBeenCalledWith(expect.objectContaining({ detail: { id: 'i1' } }));
+    expect($(el, 'h3')).toBeNull();
+    expect($$(el, 'input').map((i) => i.name)).toEqual(['title', 'start', 'end']);
     $(el, '.danger').click();
     expect(remove).toHaveBeenCalled();
     $(el, '.secondary').click();
