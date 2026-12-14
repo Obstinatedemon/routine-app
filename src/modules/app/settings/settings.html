@@ -3,6 +3,12 @@
     <button type="button" class="back" onclick={handleBack}>‹ Today</button>
     <p lwc:if={error} class="error" role="alert">{error}</p>
 
+    <button type="button" class="card profile-card" onclick={handleProfile}>
+      <img lwc:if={profilePhoto} class="avatar" src={profilePhoto} alt="" />
+      <span lwc:else class="avatar letter" aria-hidden="true">{profileInitial}</span>
+      <span class="profile-text"><strong>{profileName}</strong><small>Edit profile ›</small></span>
+    </button>
+
     <section class="card" aria-labelledby="reminders-heading">
       <h2 id="reminders-heading">Reminders</h2>
       <button type="button" class="switch-row" role="switch" aria-checked={quietChecked} onclick={handleQuiet}>

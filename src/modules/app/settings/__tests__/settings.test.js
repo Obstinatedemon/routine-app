@@ -250,3 +250,20 @@ describe('app-settings: categories (RT-90)', () => {
   });
 });
 
+
+describe('app-settings: profile card (RT-93)', () => {
+  it('shows the name and photo, or asks for a profile, and opens it', async () => {
+    let el = await mount();
+    expect($(el, '.profile-text strong').textContent).toBe('Add your profile');
+    expect($(el, '.avatar.letter').textContent).toBe('?');
+    document.body.replaceChildren();
+    await store.saveSettings({ id: 's', updatedAt: 1, deleted: false, profile: { name: 'asha', photo: 'data:image/jpeg;base64,AA' } });
+    el = await mount();
+    expect($(el, '.profile-text strong').textContent).toBe('asha');
+    expect($(el, 'img.avatar').getAttribute('src')).toBe('data:image/jpeg;base64,AA');
+    const open = jest.fn();
+    el.addEventListener('profile', open);
+    $(el, '.profile-card').click();
+    expect(open).toHaveBeenCalled();
+  });
+});

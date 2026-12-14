@@ -71,7 +71,11 @@
       </template>
 
       <template lwc:elseif={isSettings}>
-        <app-settings onclose={handleBackToToday}></app-settings>
+        <app-settings onclose={handleBackToToday} onprofile={handleProfile}></app-settings>
+      </template>
+
+      <template lwc:elseif={isProfile}>
+        <app-profile user={user} first={profileFirst} onclose={handleProfileClose}></app-profile>
       </template>
     </main>
 

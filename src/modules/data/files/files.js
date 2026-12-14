@@ -157,3 +157,37 @@ export async function deleteFile(ref) {
     // Already gone, or never on this device.
   }
 }
+
+// ---- Profile photo (RT-93) ----
+
+/** Side of the square profile photo, in pixels. */
+export const PHOTO_PX = 160;
+
+/**
+ * A profile photo, cropped square from its centre and shrunk to 160 px as a
+ * JPEG data URL (about 10 KB), small enough to keep in the settings record on
+ * the free Firestore plan. Rejects a file that is not an image.
+ * @param {Blob} file
+ * @returns {Promise<string>}
+ */
+export async function shrinkPhoto(file) {
+  if (!(file.type || '').startsWith('image/')) throw new Error('not an image');
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const i = new Image();
+      i.onload = () => resolve(i);
+      i.onerror = reject;
+      i.src = url;
+    });
+    const side = Math.min(img.naturalWidth, img.naturalHeight);
+    const canvas = document.createElement('canvas');
+    canvas.width = PHOTO_PX;
+    canvas.height = PHOTO_PX;
+    const ctx = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
+    ctx.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, PHOTO_PX, PHOTO_PX);
+    return canvas.toDataURL('image/jpeg', 0.75);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}

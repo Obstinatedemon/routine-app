@@ -140,6 +140,28 @@ export default class Settings extends LightningElement {
     this.dispatchEvent(new CustomEvent('close'));
   }
 
+  // ---- Profile (RT-93) ----
+
+  get profile() {
+    return (this.settings && this.settings.profile) || {};
+  }
+
+  get profileName() {
+    return this.profile.name || 'Add your profile';
+  }
+
+  get profilePhoto() {
+    return this.profile.photo || '';
+  }
+
+  get profileInitial() {
+    return (this.profile.name || '?').charAt(0).toUpperCase();
+  }
+
+  handleProfile() {
+    this.dispatchEvent(new CustomEvent('profile'));
+  }
+
   // ---- Categories (RT-90) ----
 
   /** The category open in the editor: { key, label, color, description, isNew }, or null. */

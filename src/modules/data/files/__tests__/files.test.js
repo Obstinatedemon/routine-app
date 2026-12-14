@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { Capacitor } from '@capacitor/core';
 import { Filesystem } from '@capacitor/filesystem';
 import { FileViewer } from '@capacitor/file-viewer';
-import { MAX_FILE_BYTES, deleteFile, extOf, fileUrl, isImage, openFile, saveFile, sizeText } from 'data/files';
+import { MAX_FILE_BYTES, PHOTO_PX, shrinkPhoto, deleteFile, extOf, fileUrl, isImage, openFile, saveFile, sizeText } from 'data/files';
 
 jest.mock('@capacitor/core', () => ({
   Capacitor: { isNativePlatform: jest.fn(() => false), convertFileSrc: jest.fn((u) => `https://localhost/_capacitor_file_${u}`) }
@@ -108,5 +108,30 @@ describe('data/files on the phone (app data folder)', () => {
     expect(await openFile(ref)).toBe(false);
     expect(await fileUrl(ref)).toBeNull();
     await expect(deleteFile(ref)).resolves.toBeUndefined(); // already gone is fine
+  });
+});
+
+describe('shrinkPhoto (RT-93)', () => {
+  it('refuses a file that is not an image', async () => {
+    await expect(shrinkPhoto(new Blob(['x'], { type: 'application/pdf' }))).rejects.toThrow('not an image');
+  });
+
+  it('crops a photo square from its centre to 160 px as a JPEG', async () => {
+    const draw = jest.fn();
+    const RealImage = global.Image;
+    global.Image = class {
+      constructor() { this.naturalWidth = 400; this.naturalHeight = 300; }
+      set src(v) { this.url = v; setTimeout(() => this.onload(), 0); }
+    };
+    URL.createObjectURL = jest.fn(() => 'blob:1');
+    URL.revokeObjectURL = jest.fn();
+    jest.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ drawImage: draw });
+    const toUrl = jest.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/jpeg;base64,AA');
+    await expect(shrinkPhoto(new Blob(['x'], { type: 'image/png' }))).resolves.toBe('data:image/jpeg;base64,AA');
+    expect(draw).toHaveBeenCalledWith(expect.anything(), 50, 0, 300, 300, 0, 0, PHOTO_PX, PHOTO_PX);
+    expect(toUrl).toHaveBeenCalledWith('image/jpeg', 0.75);
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:1');
+    global.Image = RealImage;
+    jest.restoreAllMocks();
   });
 });
