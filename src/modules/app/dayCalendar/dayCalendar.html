@@ -1,15 +1,22 @@
 <template>
   <div class="calendar">
-    <p class="hint">Hold a block and drag it to move it, or tap it to change it. Changes are <strong>for today only</strong>.</p>
-    <button type="button" class="add" onclick={handleAdd}>+ Add a block for today</button>
-    <p lwc:if={isEmpty} class="empty">Nothing planned today.</p>
+    <template lwc:if={editableToday}>
+      <p class="hint">Hold a block and drag it to move it, or tap it to change it. Changes are <strong>for today only</strong>.</p>
+      <button type="button" class="add" onclick={handleAdd}>+ Add a block for today</button>
+    </template>
+    <p lwc:if={isEmpty} class="empty">{emptyText}</p>
     <div lwc:else class="grid" style={gridStyle}>
       <template for:each={hours} for:item="h">
         <div key={h.key} class="hour" style={h.style} aria-hidden="true"><span>{h.label}</span></div>
       </template>
       <div class="lane">
         <template for:each={items} for:item="e">
-          <button key={e.key} type="button" class={e.cls} style={e.style} data-key={e.key} aria-label={e.label}
+          <a lwc:if={e.isMeeting} key={e.key} class={e.cls} style={e.style} href={e.joinUrl} target="_blank"
+            rel="noopener noreferrer" aria-label={e.label}>
+            <span class="title">{e.title}</span>
+            <span class="range">{e.range}</span>
+          </a>
+          <button lwc:else key={e.key} type="button" class={e.cls} style={e.style} data-key={e.key} aria-label={e.label}
             onclick={handleOpen} ontouchstart={handleTouchStart} ontouchmove={handleTouchMove}
             ontouchend={handleTouchEnd} ontouchcancel={handleTouchEnd}>
             <span class="title">{e.title}</span>

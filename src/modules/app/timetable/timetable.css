@@ -107,3 +107,69 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .tt-m-time { font-size: 13px; color: #475569; font-variant-numeric: tabular-nums; }
 .tt-m-title { font-size: 15px; overflow-wrap: anywhere; }
 .tt-m-join { padding: 4px 12px; border-radius: 14px; background: #2563eb; color: #fff; font-size: 13px; font-weight: 600; text-decoration: none; }
+
+/* ---- Calendar, as in Teams on mobile (RT-108). Later rules win. ---- */
+.month { margin: 0; font-size: 19px; font-weight: 800; letter-spacing: -0.2px; }
+.today-btn {
+  min-height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--card); color: var(--ink); font: 700 14px var(--font); cursor: pointer;
+}
+.add { border-radius: 999px; min-height: 40px; }
+.more { border-radius: 50%; width: 40px; min-height: 40px; background: var(--card); }
+.week .step { width: 40px; height: 40px; border-radius: 50%; background: var(--card); font-size: 20px; }
+.week-text strong { font-size: 15px; }
+
+.chips {
+  gap: 0; padding: 8px 4px; border-radius: var(--radius); background: var(--card); box-shadow: var(--shadow);
+}
+.chip {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 68px; padding: 4px 0;
+  border: 0; border-radius: 14px; background: none; color: var(--ink); cursor: pointer;
+}
+.chip .short { font-size: 12px; font-weight: 600; color: var(--muted); }
+.chip .num {
+  display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 50%;
+  font-size: 16px; font-weight: 700;
+}
+.chip.today .num { background: var(--accent-soft); color: var(--accent-ink); }
+.chip.on { background: none; color: var(--ink); }
+.chip.on .num { background: var(--ink); color: var(--bg); }
+.chip .m-dot { position: static; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
+.chip .m-dot.none { background: transparent; }
+
+.controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.seg { display: flex; padding: 3px; border-radius: 999px; background: var(--fill); }
+.seg-btn {
+  min-height: 36px; padding: 0 16px; border: 0; border-radius: 999px; background: none;
+  color: var(--ink); font: 700 13px var(--font); cursor: pointer;
+}
+.seg-btn.on { background: var(--card); box-shadow: 0 1px 3px rgba(22, 24, 29, 0.12); }
+.filters { display: flex; gap: 6px; }
+.filter-btn {
+  min-height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--card); color: var(--ink); font: 700 13px var(--font); cursor: pointer;
+}
+.filter-btn.on { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+
+.card { padding: 14px 8px 8px; box-shadow: var(--shadow); }
+.day-card { touch-action: pan-y; }
+.tt-meetings { margin: 0 10px 4px; }
+.list > li.entry { display: flex; align-items: stretch; gap: 10px; padding: 6px 8px; }
+.list > li + li { border-top: 0; }
+.when { display: flex; flex-direction: column; width: 62px; flex-shrink: 0; padding-top: 10px; }
+.start { font-size: 13px; font-weight: 700; }
+.length { font-size: 12px; color: var(--muted); }
+.bar-mark { width: 4px; flex-shrink: 0; border-radius: 2px; margin: 8px 0; }
+.b-body, .m-body { display: flex; flex-direction: column; flex-grow: 1; min-width: 0; }
+.m-body { justify-content: center; padding: 8px 0; }
+.item { min-height: 48px; padding: 8px 4px; }
+.objectives { margin: 0 4px 6px; padding: 0; list-style: none; display: grid; gap: 2px; }
+.objective { font-size: 14px; color: var(--ink); }
+.objective::before { content: '○ '; color: var(--muted); }
+.tt-meet .tt-m-title { font-weight: 600; }
+.tt-meet .tt-m-time { font-size: 13px; color: var(--muted); }
+.tt-m-join {
+  align-self: center; padding: 7px 14px; border-radius: 999px; background: var(--accent); color: #fff;
+  font: 700 13px var(--font); text-decoration: none;
+}
+.swipe-hint { margin: 0 4px; font-size: 12px; color: var(--muted); text-align: center; }

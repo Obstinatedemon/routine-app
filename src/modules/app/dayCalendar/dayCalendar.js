@@ -26,6 +26,10 @@ export default class DayCalendar extends LightningElement {
   @api statusByKey = {};
   /** Minutes into the day now, for the red line; -1 for none. */
   @api nowMin = -1;
+  /** Meetings from the calendars (RT-108): drawn on the grid, never moved. { id, title, joinUrl, startMin, endMin } */
+  @api meetings = [];
+  /** Another day's plan (RT-108): no moving, no adding for today; a tap still opens a block. */
+  @api viewOnly = false;
 
   /** A hold or drag under way: { key, y, startMin, endMin, delta, active, timer }. */
   drag = null;
@@ -38,7 +42,7 @@ export default class DayCalendar extends LightningElement {
 
   /** The grid runs from the hour before the first block to the hour after the last. */
   get range() {
-    const list = this.blocks;
+    const list = [...this.blocks, ...(this.meetings || [])];
     if (!list.length) return { from: getDayStart(), to: getDayStart() + 60 };
     const first = Math.min(...list.map((b) => b.startMin));
     const last = Math.max(...list.map((b) => Math.max(b.endMin, b.startMin + 30)));
@@ -72,12 +76,17 @@ export default class DayCalendar extends LightningElement {
   get items() {
     const { from } = this.range;
     const d = this.drag && this.drag.active ? this.drag : null;
+    const meetingItems = (this.meetings || []).map((m) => ({
+      b: { key: `m:${m.id}`, title: m.title, joinUrl: m.joinUrl, meeting: true },
+      startMin: m.startMin,
+      endMin: Math.max(m.endMin, m.startMin)
+    }));
     const list = this.blocks.map((b) => {
       const shift = d && d.key === b.key ? d.delta : 0;
       const startMin = b.startMin + shift;
       const endMin = Math.max(b.endMin, b.startMin) + shift;
       return { b, startMin, endMin };
-    }).sort((x, y) => x.startMin - y.startMin || y.endMin - x.endMin);
+    }).concat(meetingItems).sort((x, y) => x.startMin - y.startMin || y.endMin - x.endMin);
 
     /** @type {Array<{ end: number }>} */
     let columns = [];
@@ -108,26 +117,38 @@ export default class DayCalendar extends LightningElement {
     closeGroup();
 
     return placed.map(({ b, startMin, endMin, col, cols }) => {
-      const status = this.statusByKey[b.key];
-      const { color, tint } = categoryInfo(b.category);
+      const status = b.meeting ? '' : this.statusByKey[b.key];
+      const { color, tint } = b.meeting ? { color: 'var(--meeting, #6366f1)', tint: 'var(--meeting-soft, #eef0ff)' } : categoryInfo(b.category);
       const height = Math.max(MIN_HEIGHT, (endMin - startMin) * PX_PER_MIN);
       const width = 100 / cols;
       const moving = d && d.key === b.key;
       const range = endMin > startMin ? `${fmtClock(startMin)}–${fmtClock(endMin)}` : fmtClock(startMin);
       return {
         key: b.key,
+        isMeeting: !!b.meeting,
+        joinUrl: b.joinUrl || '',
         title: b.title,
         range,
-        cls: ['event', status ? `is-${status}` : '', moving ? 'is-moving' : '', height < 40 ? 'short' : ''].filter(Boolean).join(' '),
+        cls: ['event', b.meeting ? 'meeting' : '', status ? `is-${status}` : '', moving ? 'is-moving' : '', height < 40 ? 'short' : ''].filter(Boolean).join(' '),
         style: `top: ${(startMin - from) * PX_PER_MIN}px; height: ${height}px; left: ${col * width}%; width: calc(${width}% - 4px); `
           + `background: ${tint}; border-left-color: ${color};`,
-        label: `${b.title}, ${range}${status ? `, ${status}` : ''}. Tap to change it for today, or hold and drag to move it.`
+        label: b.meeting ? `Meeting: ${b.title}, ${range}${b.joinUrl ? '. Tap to join.' : ''}`
+          : this.viewOnly ? `${b.title}, ${range}. Tap to change it.`
+          : `${b.title}, ${range}${status ? `, ${status}` : ''}. Tap to change it for today, or hold and drag to move it.`
       };
     });
   }
 
   get isEmpty() {
-    return this.blocks.length === 0;
+    return this.blocks.length === 0 && !(this.meetings && this.meetings.length);
+  }
+
+  get emptyText() {
+    return this.viewOnly ? 'Nothing planned.' : 'Nothing planned today.';
+  }
+
+  get editableToday() {
+    return !this.viewOnly;
   }
 
   // ---- Hold, then drag (touch) ----
@@ -136,7 +157,7 @@ export default class DayCalendar extends LightningElement {
     const key = event.currentTarget.dataset.key;
     const b = this.blocks.find((x) => x.key === key);
     const t = event.touches && event.touches[0];
-    if (!b || !t) return;
+    if (!b || !t || this.viewOnly) return;
     this.dragged = false;
     const drag = { key, y: t.clientY, startMin: b.startMin, endMin: Math.max(b.endMin, b.startMin), delta: 0, active: false, timer: 0 };
     drag.timer = setTimeout(() => {
