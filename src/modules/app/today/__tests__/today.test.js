@@ -731,3 +731,31 @@ describe('check-ins (RT-69)', () => {
     expect($(el, '.checkin')).toBeNull();
   });
 });
+
+describe('upcoming meetings (RT-102)', () => {
+  it('folds the next 7 days of meetings under a count, even with none today', async () => {
+    const meet = (id, date, start, title) => getStore().saveMeeting({ id, updatedAt: 1, deleted: false, source: 'phone', calendarId: 'c', eventId: id,
+      date, start, end: '07:30', allDay: false, title, joinUrl: 'https://teams.microsoft.com/l/' + id });
+    await meet('u1', '2026-12-16', '07:00', 'Team sync');
+    await meet('u2', '2026-12-15', '07:00', 'Daily');
+    await meet('u3', '2026-12-30', '07:00', 'Too far');
+    const el = mount(new Date(2026, 11, 14, 9, 0));
+    await flush();
+    await flush();
+    expect($(el, '.meetings')).toBeNull();
+    expect(text(el, '.up-toggle')).toMatch(/^Upcoming meetings \(2\)/);
+    expect($(el, '.up-day')).toBeNull();
+    $(el, '.up-toggle').click();
+    await flush();
+    expect($(el, '.up-toggle').getAttribute('aria-expanded')).toBe('true');
+    expect(all(el, '.up-date')).toEqual(['Tue, 15 Dec', 'Wed, 16 Dec']);
+    expect(all(el, '.up-day .m-title')).toEqual(['Daily', 'Team sync']);
+    expect($(el, '.up-day .m-join').getAttribute('href')).toBe('https://teams.microsoft.com/l/u2');
+  });
+
+  it('shows nothing when no meetings are coming up', async () => {
+    const el = mount(new Date(2026, 11, 14, 9, 0));
+    await flush();
+    expect($(el, '.up-meetings')).toBeNull();
+  });
+});

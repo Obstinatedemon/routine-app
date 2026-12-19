@@ -1,7 +1,7 @@
 import { LightningElement, api } from 'lwc';
 import { getStore } from 'data/store';
 import { currentCheckin, slotOf } from 'data/checkins';
-import { meetingRows, setPlacement } from 'data/meetings';
+import { UPCOMING_DAYS, meetingRows, setPlacement, upcomingMeetingDays } from 'data/meetings';
 import {
   blocksForDate, blockNotes, categoryInfo, currentAndNext, dateKey, dayOf, daySeconds, todayKey, fmtClock, fmtMinutes, plansByDate, taskWhen, todaysTasks, upcomingBlocks
 } from 'data/model';
@@ -226,11 +226,19 @@ export default class Today extends LightningElement {
   /** Today's meetings from the calendars (RT-35). */
   meetings = [];
 
+  /** The next days' meetings (RT-102), and whether that list is open. */
+  upcomingMeetings = [];
+  upcomingOpen = false;
+
   async loadMeetings() {
     const date = todayKey(this._now);
+    const [y, mo, d] = date.split('-').map(Number);
+    const last = dateKey(new Date(y, mo - 1, d + UPCOMING_DAYS, 12));
     try {
-      const list = await getStore().listMeetings(date, date);
-      if (date === todayKey(this._now)) this.meetings = list;
+      const list = await getStore().listMeetings(date, last);
+      if (date !== todayKey(this._now)) return;
+      this.meetings = list.filter((m) => m.date === date);
+      this.upcomingMeetings = upcomingMeetingDays(list, date);
     } catch (e) {
       console.error('Meetings', e);
     }
@@ -245,6 +253,23 @@ export default class Today extends LightningElement {
 
   get meetingsToday() {
     return this.meetingRowsAll.filter((m) => this.showHiddenMeetings || !m.hidden);
+  }
+
+  get hasUpcomingMeetings() {
+    return this.upcomingMeetings.length > 0;
+  }
+
+  get upcomingMeetingsLabel() {
+    const n = this.upcomingMeetings.reduce((sum, d) => sum + d.items.length, 0);
+    return `Upcoming meetings (${n})`;
+  }
+
+  get upcomingExpanded() {
+    return String(this.upcomingOpen);
+  }
+
+  handleUpcomingMeetings() {
+    this.upcomingOpen = !this.upcomingOpen;
   }
 
   get hasMeetings() {
