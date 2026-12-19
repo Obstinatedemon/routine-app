@@ -53,3 +53,8 @@
 
 button:focus-visible, a:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---- Clean and minimal (RT-110): floating cards, pill buttons. Later rules win. ---- */
+.meet { border: 0; border-radius: var(--radius); box-shadow: var(--shadow); }
+.add-task { border-radius: 999px; }
+.join { border-radius: 999px; }

@@ -144,3 +144,6 @@ input.round:checked {
   background: var(--accent); color: #fff; font: 600 15px var(--font);
 }
 app-block-note { display: block; padding-top: 4px; }
+
+/* ---- Clean and minimal (RT-110): floating cards, pill buttons. Later rules win. ---- */
+.add-block { border-radius: 999px; }

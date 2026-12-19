@@ -61,3 +61,7 @@ button.primary, button.secondary, button.danger { min-height: 48px; border-radiu
 .secondary { background: var(--bg); color: var(--ink); border: 1px solid var(--line); }
 .danger { background: none; color: var(--danger); }
 button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ---- Clean and minimal (RT-110): floating cards, pill buttons. Later rules win. ---- */
+.form { border: 0; border-radius: var(--radius); box-shadow: var(--shadow); }
+.add button, .primary, .secondary { border-radius: 999px; }

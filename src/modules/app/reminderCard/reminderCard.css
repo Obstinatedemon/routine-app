@@ -8,3 +8,7 @@ p { margin: 0; font-size: 15px; line-height: 1.4; }
 .primary { border: 0; background: var(--accent); color: #fff; }
 .secondary { border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
 button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ---- Clean and minimal (RT-110): floating cards, pill buttons. Later rules win. ---- */
+.card { border: 0; border-radius: var(--radius); box-shadow: var(--shadow); }
+.primary, .secondary { border-radius: 999px; }

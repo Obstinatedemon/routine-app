@@ -56,3 +56,10 @@ select, input, textarea {
 .undone { font-size: 13px; color: var(--muted); }
 button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---- Clean and minimal (RT-110): floating cards, pill buttons. Later rules win. ---- */
+.card, .voice { border: 0; border-radius: var(--radius); box-shadow: var(--shadow); }
+.primary, .ghost { border-radius: 999px; }
+.msg.ai { border-radius: 20px 20px 20px 6px; box-shadow: var(--shadow); }
+.proposal { border-radius: 16px; }
+.msg.user { border-radius: 20px 20px 6px 20px; }
