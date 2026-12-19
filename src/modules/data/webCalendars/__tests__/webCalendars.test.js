@@ -1,6 +1,6 @@
 import { createLocalStore } from 'data/store';
 import {
-  authUrl, forgetToken, readAccount, readEvents, removeAccountMeetings, signInProblem, syncWebMeetings, tokenFor
+  authUrl, forgetToken, pkcePair, readAccount, readEvents, redeemCode, removeAccountMeetings, signInProblem, syncWebMeetings, tokenFor
 } from 'data/webCalendars';
 
 const json = (body, status = 200) => Promise.resolve({ ok: status < 400, status, json: () => Promise.resolve(body) });
@@ -28,10 +28,36 @@ describe('web calendars (RT-34)', () => {
     expect(m.searchParams.get('prompt')).toBeNull();
   });
 
+  it('signs in to Microsoft with a code and PKCE, not the implicit flow (RT-101)', async () => {
+    const m = new URL(authUrl('microsoft', { redirectUri: 'https://x/oauth.html', state: 's3', challenge: 'abc' }));
+    expect(m.searchParams.get('response_type')).toBe('code');
+    expect(m.searchParams.get('response_mode')).toBe('fragment');
+    expect(m.searchParams.get('code_challenge')).toBe('abc');
+    expect(m.searchParams.get('code_challenge_method')).toBe('S256');
+    expect(m.searchParams.get('prompt')).toBe('select_account');
+    const node = require('crypto');
+    if (!global.crypto.subtle) Object.defineProperty(global.crypto, 'subtle', { value: node.webcrypto.subtle, configurable: true });
+    const { verifier, challenge } = await pkcePair();
+    expect(verifier).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(challenge).toBe(node.createHash('sha256').update(verifier).digest('base64url'));
+  });
+
+  it('swaps the code for a token, and shows Microsoft’s error code when that fails', async () => {
+    fetch.mockReturnValueOnce(json({ access_token: 'at', expires_in: 3599 }));
+    expect(await redeemCode({ code: 'c1', verifier: 'v1', redirectUri: 'https://x/oauth.html' })).toEqual({ token: 'at', expiresIn: 3599 });
+    const [url, init] = fetch.mock.calls[0];
+    expect(url).toBe('https://login.microsoftonline.com/common/oauth2/v2.0/token');
+    const body = new URLSearchParams(init.body);
+    expect([body.get('grant_type'), body.get('code'), body.get('code_verifier'), body.get('redirect_uri')]).toEqual(['authorization_code', 'c1', 'v1', 'https://x/oauth.html']);
+    fetch.mockReturnValueOnce(json({ error: 'invalid_request', error_description: 'AADSTS9002326: Cross-origin token redemption is permitted only for the Single-Page Application client-type.' }, 400));
+    await expect(redeemCode({ code: 'c2', verifier: 'v2', redirectUri: 'https://x/oauth.html' })).rejects.toThrow('Couldn’t sign in to that account (AADSTS9002326). Try again.');
+  });
+
   it('explains an organisation block in plain words', () => {
     expect(signInProblem('access_denied', 'AADSTS65001: The user or administrator has not consented').code).toBe('admin');
     expect(signInProblem('access_denied', 'The user cancelled').code).toBe('cancelled');
     expect(signInProblem('server_error').code).toBe('failed');
+    expect(signInProblem('server_error').message).toBe('Couldn’t sign in to that account (server_error). Try again.');
   });
 
   it('keeps tokens in this tab only, and treats an almost-expired one as gone', () => {

@@ -25,6 +25,8 @@ export const PROVIDERS = {
   microsoft: {
     label: 'Microsoft',
     authUrl: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize',
+    // Microsoft signs single-page apps in with a code and PKCE (RT-101), not the implicit flow.
+    tokenUrl: 'https://login.microsoftonline.com/common/oauth2/v2.0/token',
     scope: 'openid email User.Read Calendars.Read',
     clientId: () => CONFIG.microsoftClientId || ''
   }
@@ -92,23 +94,59 @@ export function signInProblem(error, description = '') {
     return new CalendarError('Your organisation needs to approve Routine before it can read this calendar. Ask your IT team, or add the account on your phone and read it there.', 'admin');
   }
   if (/access_denied|cancel/i.test(d)) return new CalendarError('Sign-in was cancelled. Nothing was connected.', 'cancelled');
-  return new CalendarError('Couldn’t sign in to that account. Try again.', 'failed');
+  const code = (/AADSTS\d+/.exec(d) || [])[0] || error;
+  return new CalendarError(`Couldn’t sign in to that account${code ? ` (${code})` : ''}. Try again.`, 'failed');
+}
+
+const base64url = (/** @type {ArrayBuffer | Uint8Array} */ bytes) =>
+  btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+/**
+ * A PKCE pair: a random verifier kept in the page, and its SHA-256 challenge sent to sign in.
+ * @returns {Promise<{ verifier: string, challenge: string }>}
+ */
+export async function pkcePair() {
+  const verifier = base64url(crypto.getRandomValues(new Uint8Array(32)));
+  const challenge = base64url(await crypto.subtle.digest('SHA-256', Uint8Array.from(verifier, (ch) => ch.charCodeAt(0))));
+  return { verifier, challenge };
+}
+
+/**
+ * Swap Microsoft's one-time code for an access token (the verifier proves it is this page).
+ * @param {{ code: string, verifier: string, redirectUri: string }} o
+ * @returns {Promise<{ token: string, expiresIn: number }>}
+ */
+export async function redeemCode({ code, verifier, redirectUri }) {
+  const p = PROVIDERS.microsoft;
+  const res = await fetch(p.tokenUrl, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ client_id: p.clientId(), grant_type: 'authorization_code', code, redirect_uri: redirectUri, code_verifier: verifier, scope: p.scope }).toString()
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.access_token) throw signInProblem(data.error || 'token_failed', data.error_description || '');
+  return { token: data.access_token, expiresIn: Number(data.expires_in) || 3600 };
 }
 
 /**
  * The sign-in page's URL for a popup.
  * @param {Provider} provider
- * @param {{ redirectUri: string, state: string, hint?: string }} o
+ * @param {{ redirectUri: string, state: string, hint?: string, challenge?: string }} o
  */
-export function authUrl(provider, { redirectUri, state, hint }) {
+export function authUrl(provider, { redirectUri, state, hint, challenge }) {
   const p = PROVIDERS[provider];
   const q = new URLSearchParams({
     client_id: p.clientId(),
     redirect_uri: redirectUri,
-    response_type: 'token',
+    response_type: provider === 'microsoft' ? 'code' : 'token',
     scope: p.scope,
     state
   });
+  if (provider === 'microsoft') {
+    q.set('response_mode', 'fragment');
+    q.set('code_challenge', challenge || '');
+    q.set('code_challenge_method', 'S256');
+  }
   // A new account picks which one; a refresh goes straight to the known one.
   if (hint) q.set('login_hint', hint);
   else q.set('prompt', 'select_account');
@@ -121,11 +159,14 @@ export function authUrl(provider, { redirectUri, state, hint }) {
  * @param {string} [hint]  an account to refresh, without choosing again
  * @returns {Promise<{ token: string, expiresIn: number }>}
  */
-function popupSignIn(provider, hint) {
+async function popupSignIn(provider, hint) {
+  // Open the window first (still inside the tap, so it isn't blocked), then point it at the sign-in page.
+  const win = window.open('', 'routine-calendar', 'width=480,height=640');
+  const pkce = provider === 'microsoft' ? await pkcePair() : null;
   return new Promise((resolve, reject) => {
     const state = Math.random().toString(36).slice(2);
     const redirectUri = `${location.origin}/oauth.html`;
-    const win = window.open(authUrl(provider, { redirectUri, state, hint }), 'routine-calendar', 'width=480,height=640');
+    if (win) win.location.href = authUrl(provider, { redirectUri, state, hint, challenge: pkce ? pkce.challenge : undefined });
     if (!win) {
       reject(new CalendarError('The sign-in window was blocked. Allow pop-ups for Routine and try again.', 'blocked'));
       return;
@@ -140,6 +181,7 @@ function popupSignIn(provider, hint) {
       const r = new URLSearchParams(event.data.hash.replace(/^#/, ''));
       if (r.get('state') !== state) return;
       if (r.get('error')) done(() => reject(signInProblem(r.get('error'), r.get('error_description') || '')));
+      else if (pkce) done(() => redeemCode({ code: r.get('code') || '', verifier: pkce.verifier, redirectUri }).then(resolve, reject));
       else done(() => resolve({ token: r.get('access_token') || '', expiresIn: Number(r.get('expires_in')) || 3600 }));
     };
     window.addEventListener('message', onMessage);
