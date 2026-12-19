@@ -15,6 +15,7 @@ afterEach(() => document.body.replaceChildren());
 
 async function mount() {
   const el = createElement('app-task-lists', { is: TaskLists });
+  el.startLevel = 'day'; // the Overview (RT-109) has its own tests
   el.schedule = ensureBlockIds(SEED);
   el.now = mon;
   document.body.appendChild(el);

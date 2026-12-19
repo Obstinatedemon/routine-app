@@ -1,7 +1,5 @@
 <template>
   <div class="page">
-    <button type="button" class="back" onclick={handleBack}>‹ Today</button>
-
     <template lwc:if={editing}>
       <app-task-editor task={editing} is-new={editingNew} schedule={schedule} now={now} onclose={handleEditorClose}></app-task-editor>
     </template>
@@ -26,6 +24,33 @@
 
     <p lwc:if={error} class="error" role="alert">{error}</p>
 
+      <template lwc:if={isOverview}>
+        <p lwc:if={overviewEmpty} class="card empty">No tasks yet. Add one below.</p>
+        <template for:each={sections} for:item="s">
+          <section key={s.id} class="card section" aria-label={s.label}>
+            <button type="button" class="sec-head" data-id={s.id} aria-expanded={s.expanded} onclick={handleSection}>
+              <span class={s.titleCls}>{s.label}</span>
+              <span class="sec-count">{s.countText}</span>
+              <span class={s.chevron} aria-hidden="true">⌄</span>
+            </button>
+            <ul lwc:if={s.open} class="list">
+              <template for:each={s.rows} for:item="t">
+                <li key={t.id} class={t.cls}>
+                  <label>
+                    <input type="checkbox" class="round" data-id={t.id} checked={t.done} onchange={handleToggle}>
+                    <span class="dot" style={t.dot} aria-hidden="true"></span>
+                    <span class="text">{t.text}<span lwc:if={t.when} class="when">{t.when}</span></span>
+                  </label>
+                  <button type="button" class="edit" data-id={t.id} aria-label={t.editLabel} onclick={handleEdit}>Edit</button>
+                  <button type="button" class="delete" data-id={t.id} aria-label={t.deleteLabel} onclick={handleDelete}>×</button>
+                </li>
+              </template>
+            </ul>
+          </section>
+        </template>
+      </template>
+
+      <template lwc:if={showPeriod}>
       <div lwc:if={hasPeriods} class="period">
         <button type="button" class="step" aria-label={prevLabel} onclick={handlePrev}>‹</button>
         <div class="period-text">
@@ -58,10 +83,12 @@
         </ul>
       </section>
 
+      </template>
+
       <section class="card">
         <h2 lwc:if={isDay} class="card-title">Extra tasks</h2>
-        <p lwc:if={isEmpty} class="empty">{emptyText}</p>
-        <ul lwc:else class="list">
+        <p lwc:if={showEmpty} class="empty">{emptyText}</p>
+        <ul lwc:if={showRows} class="list">
           <template for:each={rows} for:item="t">
             <li key={t.id} class={t.cls}>
               <label>
