@@ -40,3 +40,6 @@ mark { padding: 0 1px; border-radius: 3px; background: #f6d7c3; color: inherit; 
   border-radius: 12px; background: var(--card); font-size: 14px;
 }
 .undo { min-height: 40px; border: 0; background: none; color: var(--accent-ink); font: 600 15px var(--font); }
+
+/* ---- Clean and minimal (RT-110): floating cards, pill buttons. Later rules win. ---- */
+.result { border: 0; border-radius: var(--radius); box-shadow: var(--shadow); }

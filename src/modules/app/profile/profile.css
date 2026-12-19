@@ -38,3 +38,7 @@ input, select {
 }
 .primary:disabled { opacity: 0.6; }
 button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ---- Clean and minimal (RT-110): floating cards, pill buttons. Later rules win. ---- */
+.card { border: 0; border-radius: var(--radius); box-shadow: var(--shadow); }
+.primary { border-radius: 999px; }

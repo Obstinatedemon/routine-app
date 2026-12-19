@@ -32,3 +32,6 @@ h2 { margin: 0; font-size: 18px; color: var(--ink); }
 .legend .cell { width: 16px; min-height: 16px; border-radius: 4px; }
 
 button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ---- Clean and minimal (RT-110): floating cards, pill buttons. Later rules win. ---- */
+.card { border: 0; border-radius: var(--radius); box-shadow: var(--shadow); }
