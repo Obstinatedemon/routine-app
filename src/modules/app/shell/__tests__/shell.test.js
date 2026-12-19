@@ -203,6 +203,15 @@ describe('app-shell', () => {
     expect($(el, 'h1').textContent).toBe('Settings');
   });
 
+  it('opens Meetings from the menu (RT-103)', async () => {
+    const el = await mount();
+    await openMenu(el);
+    inDrawer(el, '[data-id="meetings"]').click();
+    await flush();
+    expect($(el, 'h1').textContent).toBe('Meetings');
+    expect($(el, 'app-meetings')).not.toBeNull();
+  });
+
   it('opens the Assistant from the menu (RT-40)', async () => {
     const el = await mount();
     await openMenu(el);

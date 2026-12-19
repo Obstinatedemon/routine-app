@@ -70,6 +70,10 @@
         <app-day-list date={historyDate} now={now} onclose={handleBackToHistory}></app-day-list>
       </template>
 
+      <template lwc:elseif={isMeetings}>
+        <app-meetings now={now}></app-meetings>
+      </template>
+
       <template lwc:elseif={isAssistant}>
         <app-assistant now={now} draft={assistantDraft} onnavigate={handleNavigate}></app-assistant>
       </template>

@@ -10,6 +10,7 @@ const ICONS = {
   notifications: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4',
   history: 'M4 4h4v4H4zM10 4h4v4h-4zM16 4h4v4h-4zM4 10h4v4H4zM10 10h4v4h-4zM4 16h4v4H4z',
   assistant: 'M4 5h16v11H9l-5 4zM8 10h.01M12 10h.01M16 10h.01',
+  meetings: 'M3 7h12v10H3zM15 10l6-3v10l-6-3',
   signOut: 'M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10'
 };
 
@@ -20,6 +21,7 @@ const ITEMS = [
   { id: 'timetable', label: 'Week timetable' },
   { id: 'tasks', label: 'Tasks' },
   { id: 'goals', label: 'Goals' },
+  { id: 'meetings', label: 'Meetings' },
   { id: 'history', label: 'History' },
   { id: 'notifications', label: 'Notifications' },
   { id: 'assistant', label: 'Assistant' },

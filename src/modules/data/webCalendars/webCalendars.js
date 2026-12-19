@@ -5,7 +5,7 @@
 // tokens stay in this browser tab's session storage, never in the database, and
 // last about an hour; after that "Refresh" asks again. Components use this
 // through data/webCalendars; meetings are stored through data/store.
-import { meetingsFromEvents, replaceMeetings, MEETING_DAYS } from 'data/meetings';
+import { meetingsFromEvents, replaceMeetings, MEETING_DAYS, MEETING_DAYS_BACK } from 'data/meetings';
 import { dateKey } from 'data/model';
 
 /* global __CALENDAR_CONFIG__ */
@@ -301,7 +301,7 @@ export async function syncWebMeetings(store, now = new Date()) {
   /** @type {WebCalendarAccount[]} */
   const accounts = (settings && settings.webCalendars) || [];
   const titles = !(settings && settings.meetingTitles === false);
-  const from = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const from = new Date(now.getFullYear(), now.getMonth(), now.getDate() - MEETING_DAYS_BACK);
   const to = new Date(now.getFullYear(), now.getMonth(), now.getDate() + MEETING_DAYS);
   let changed = 0;
   const needSignIn = [];
