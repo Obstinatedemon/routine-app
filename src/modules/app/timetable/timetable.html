@@ -8,10 +8,20 @@
 
     <template lwc:else>
       <div class="bar">
-        <h2 class="month">{monthTitle}</h2>
+        <label class="month-pick" title="Go to a date">
+          <span class="month" role="heading" aria-level="2">{monthTitle}</span>
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+            stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg>
+          <span class="sr-only">, go to a date</span>
+          <input type="date" name="goto" value={selectedDate} onclick={handleGoToPick} onchange={handleGoTo}>
+        </label>
+        <button lwc:if={showTodayButton} type="button" class="today-btn" onclick={handleThisWeek}>Today</button>
         <div class="bar-end">
-          <button lwc:if={showTodayButton} type="button" class="today-btn" onclick={handleThisWeek}>Today</button>
-          <button lwc:if={canEdit} type="button" class="add" onclick={handleAdd}>+ Add block</button>
+          <div class="seg" role="group" aria-label="View">
+            <template for:each={viewTabs} for:item="v">
+              <button key={v.id} type="button" class={v.cls} data-view={v.id} aria-pressed={v.pressed} onclick={handleView}>{v.label}</button>
+            </template>
+          </div>
           <button type="button" class="more" aria-label="Timetable file" aria-haspopup="true"
             aria-expanded={moreExpanded} onclick={handleMore}>⋮</button>
           <div lwc:if={moreOpen} class="more-menu" role="menu">
@@ -47,12 +57,6 @@
           <span lwc:if={isNamedWeek}>{weekRange}</span>
         </div>
         <button type="button" class="step" aria-label="Next week" onclick={handleNextWeek}>›</button>
-        <label class="goto" title="Go to a date">
-          <span class="sr-only">Go to a date</span>
-          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-            stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16v14H4zM4 10h16M9 3v4M15 3v4"></path></svg>
-          <input type="date" name="goto" value={selectedDate} onclick={handleGoToPick} onchange={handleGoTo}>
-        </label>
       </div>
       <div lwc:if={notThisWeek} class="jump">
         <button type="button" class="link" onclick={handleThisWeek}>Back to this week</button>
@@ -66,11 +70,6 @@
       </div>
 
       <div class="controls">
-        <div class="seg" role="group" aria-label="View">
-          <template for:each={viewTabs} for:item="v">
-            <button key={v.id} type="button" class={v.cls} data-view={v.id} aria-pressed={v.pressed} onclick={handleView}>{v.label}</button>
-          </template>
-        </div>
         <div class="filters" role="group" aria-label="Show">
           <template for:each={filterTabs} for:item="f">
             <button key={f.id} type="button" class={f.cls} data-filter={f.id} aria-pressed={f.pressed} onclick={handleFilter}>{f.label}</button>
@@ -84,9 +83,8 @@
         <button type="button" class="link" onclick={handleTogglePlanned}>{planned.action}</button>
       </div>
 
-      <section class="card day-card" ontouchstart={handleSwipeStart} ontouchend={handleSwipeEnd}>
-        <p class="label">{selectedLabel}</p>
-        <p class="date">{selectedDateText}</p>
+      <section class={dayCardCls} ontouchstart={handleSwipeStart} ontouchend={handleSwipeEnd}>
+        <p class="day-head"><span lwc:if={selectedRel} class="rel">{selectedRel} · </span><span class="label">{selectedLabel}</span><span class="date">{selectedDateText}</span></p>
         <p lwc:if={isPastWeek} class="readonly">A past week is view only.</p>
         <div lwc:if={hasDayMeetings} class="tt-meetings">
           <p class="tt-m-head">Meetings · {dayMeetingsLabel} <span class="tt-m-note">from your calendar</span></p>

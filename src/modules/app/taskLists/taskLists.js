@@ -83,6 +83,22 @@ export default class TaskLists extends LightningElement {
   /** Counts loads, so a slow answer for an old view never replaces a newer one. */
   loads = 0;
 
+  /** The app's + button (RT-112): a new task with all its details. */
+  @api addTask() {
+    this.handleNewDetailed();
+  }
+
+  wasEditing = false;
+
+  renderedCallback() {
+    // The app's + button hides while the task editor is open (RT-112).
+    const editing = !!this.editing;
+    if (editing !== this.wasEditing) {
+      this.wasEditing = editing;
+      this.dispatchEvent(new CustomEvent('editingchange', { detail: { editing } }));
+    }
+  }
+
   connectedCallback() {
     const store = getStore();
     const offs = ['items', 'blockChecks', 'dayPlans', 'scheduleVersions'].map((c) => store.subscribe(c, () => this.load()));

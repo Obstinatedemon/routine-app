@@ -273,3 +273,57 @@ input.round:checked {
 .up .title { font-size: 17px; }
 .up .task { padding-left: 0; color: var(--muted); }
 .up .before { margin-left: 0; }
+
+/* ---- As on the design (RT-112). ---- */
+/* The date is above the title now; the clock is one quiet line. */
+.clock { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 0 4px; }
+.clock .date { display: none; }
+.time { gap: 4px; }
+.hm { font-size: 17px; font-weight: 700; letter-spacing: 0; }
+.sec { display: none; }
+.period { font-size: 15px; font-weight: 700; }
+.extra-clocks { display: flex; gap: 12px; padding: 0; border: 0; }
+.extra-clocks li { display: flex; align-items: baseline; gap: 4px; }
+.zone-time { font-size: 14px; }
+
+/* Check-in: a white card in the app colours. */
+.checkin { margin: 0; padding: 16px 18px; background: var(--card); color: var(--ink); box-shadow: var(--shadow); border-radius: var(--radius); }
+.checkin .c-title { font-size: 15px; }
+.checkin .c-body { color: var(--muted); }
+.checkin .open-chat { border-radius: 999px; background: var(--accent); }
+
+/* Now: an orange dot before NOW, a big title and one wide Mark done. */
+.now h2 { display: flex; align-items: center; gap: 8px; font-size: 12px; letter-spacing: 0.08em; }
+.now h2::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.now .dot.big { display: none; }
+.now .when { font-size: 14px; }
+.now .actions { display: flex; flex-direction: column-reverse; gap: 6px; }
+.now .actions .primary { min-height: 50px; font-size: 16px; font-weight: 700; }
+.now .actions .secondary { align-self: center; min-height: 40px; padding: 0 18px; background: none; color: var(--muted); }
+
+/* Earlier today: how many are still open. */
+.open-pill {
+  flex-shrink: 0; padding: 3px 9px; border-radius: 999px; background: #fef3c7; color: #92400e; font-size: 12px; font-weight: 700;
+}
+@media (prefers-color-scheme: dark) { .open-pill { background: #451a03; color: #fcd34d; } }
+
+/* Coming up: one tag line (UP NEXT · IN 59 MIN) over the title. */
+.up .head { justify-content: flex-start; gap: 6px; }
+.up .label, .up .in { font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.up .in::before { content: '· '; }
+.up.divided .label, .up.divided .in { color: var(--accent-ink); }
+.up .what { align-items: baseline; }
+.up .when { font-size: 13px; }
+
+/* Meetings today: initials, the title and time, a Join pill. */
+.meetings { padding: 14px 18px 8px; }
+.meetings h2 { font-size: 15px; letter-spacing: 0; text-transform: none; color: var(--ink); }
+.meet { gap: 12px; border-bottom: 0; }
+.m-avatar {
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 44px; height: 44px; border-radius: 50%;
+  font-size: 15px; font-weight: 700;
+}
+.m-body { display: grid; gap: 2px; flex-grow: 1; min-width: 0; }
+.m-body .m-time { min-width: 0; }
+.m-title { font-size: 16px; font-weight: 600; }
+.m-join { border-radius: 999px; padding: 8px 16px; }

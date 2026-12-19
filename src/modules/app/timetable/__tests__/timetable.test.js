@@ -84,7 +84,7 @@ describe('app-timetable', () => {
 
   it('adds a new block for the selected day', async () => {
     const el = mount();
-    $(el, '.add').click();
+    el.addBlock();
     await flush();
     const form = $(el, 'app-block-form');
     expect(form.block.days).toEqual([1]);
@@ -112,7 +112,7 @@ describe('app-timetable', () => {
 
   it('closes the form on cancel without saving; the tabs replace the back link (RT-105)', async () => {
     const el = mount();
-    $(el, '.add').click();
+    el.addBlock();
     await flush();
     $(el, 'app-block-form').dispatchEvent(new CustomEvent('cancel'));
     await flush();
@@ -144,7 +144,7 @@ describe('repeat dates', () => {
 
   it('starts a new block today', async () => {
     const el = mount();
-    $(el, '.add').click();
+    el.addBlock();
     await flush();
     expect($(el, 'app-block-form').block.startDate).toBe('2026-12-14');
   });
@@ -257,12 +257,15 @@ describe('app-timetable: any week (RT-85)', () => {
     expect(week(el)).toEqual(['30 Nov – 6 Dec']);
   });
 
-  it('puts the date picker on a calendar icon in the week line and opens it on tap', async () => {
+  it('opens the date picker from the month title, with the view switch beside it (RT-112)', async () => {
     const el = mount();
     await flush();
-    const label = $(el, '.week .goto');
-    expect(label.querySelector('.sr-only').textContent).toBe('Go to a date');
-    expect(label.querySelector('svg').getAttribute('aria-hidden')).toBe('true');
+    const label = $(el, '.bar .month-pick');
+    expect(label.querySelector('.month').textContent).toBe('December 2026');
+    expect(label.querySelector('.month').getAttribute('role')).toBe('heading');
+    expect(label.querySelector('.sr-only').textContent).toBe(', go to a date');
+    expect([...el.shadowRoot.querySelectorAll('.bar .seg button')].map((b) => b.textContent)).toEqual(['Agenda', 'Day']);
+    expect($(el, '.add')).toBeNull(); // the app's + button adds blocks now
     const input = label.querySelector('input[name="goto"]');
     input.showPicker = jest.fn();
     input.click();
@@ -294,7 +297,10 @@ describe('app-timetable: any week (RT-85)', () => {
     await click(el, '[aria-label="Previous week"]');
     expect(week(el)).toEqual(['Last week', '7–13 Dec']);
     expect($(el, '.readonly').textContent).toBe('A past week is view only.');
-    expect($(el, '.add')).toBeNull();
+    el.addBlock(); // the app's + button
+    await flush();
+    expect($(el, 'app-block-form')).toBeNull();
+    expect($(el, '.message').textContent).toContain('A past week is view only');
     expect($(el, 'button.item')).toBeNull();
     expect($(el, '.item.static')).not.toBeNull();
   });
@@ -303,7 +309,8 @@ describe('app-timetable: any week (RT-85)', () => {
     const el = mount();
     await flush();
     await click(el, '[aria-label="Next week"]');
-    await click(el, '.add');
+    el.addBlock();
+    await flush();
     expect($(el, 'app-block-form').applyFrom).toBe('2026-12-21');
     expect($(el, 'app-block-form').block.startDate).toBe('2026-12-21');
     $(el, 'app-block-form').dispatchEvent(new CustomEvent('cancel'));
@@ -385,7 +392,8 @@ describe('app-timetable: any week (RT-85)', () => {
   it('offers no one-date tasks for a new block', async () => {
     const el = mount();
     await flush();
-    await click(el, '.add');
+    el.addBlock();
+    await flush();
     expect(form(el).dayLabel).toBe('');
     expect(formPart(el, '.day-task-add')).toBeNull();
   });
@@ -401,7 +409,7 @@ describe('app-timetable: any week (RT-85)', () => {
     await click(el, '[data-day="1"]'); // Monday 14 Dec, before today
     expect($(el, '.date').textContent).toBe('14 December 2026');
     expect(entry(el, 'Gym').querySelector('.day-task').className).toContain('done');
-    expect($(el, '.add')).not.toBeNull(); // this week can still change from today
+    expect($(el, '.readonly')).toBeNull(); // this week can still change from today
     await click(el, `[data-id="${gymId}"]`);
     expect($(el, 'app-block-form').dayLabel).toBe(''); // no tasks for a past day
     getStore().listBlockItems.mockImplementation(async () => []);
@@ -414,7 +422,7 @@ describe('app-timetable: any week (RT-85)', () => {
     document.body.appendChild(el);
     await flush();
     expect(week(el)).toEqual(['This week', '14–20 Dec']);
-    expect($(el, '.add')).not.toBeNull();
+    expect($(el, '.readonly')).toBeNull();
     await click(el, '[data-day="0"]');
     expect($(el, '.date').textContent).toBe('20 December 2026');
     await click(el, 'button.item');
@@ -643,5 +651,43 @@ describe('calendar views (RT-108)', () => {
     await press(el, '.today-btn');
     expect($(el, '.date').textContent).toBe('14 December 2026');
     expect($(el, '.today-btn')).toBeNull();
+  });
+});
+
+describe('app-timetable: as on the design (RT-112)', () => {
+  const flush = async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); };
+  const $ = (el, sel) => el.shadowRoot.querySelector(sel);
+  const make = async (today) => {
+    const el = createElement('app-timetable', { is: Timetable });
+    el.schedule = ensureBlockIds({ ...SEED });
+    el.today = today;
+    document.body.appendChild(el);
+    await flush();
+    return el;
+  };
+
+  it('heads the day with Today or Tomorrow, in the accent on today', async () => {
+    const el = await make('2026-12-14');
+    expect($(el, '.day-head').textContent).toBe('Today · Monday14 December 2026');
+    expect($(el, '.day-card').classList.contains('is-today')).toBe(true);
+    $(el, '[data-day="2"]').click();
+    await flush();
+    expect($(el, '.rel').textContent).toBe('Tomorrow · ');
+    expect($(el, '.day-card').classList.contains('is-today')).toBe(false);
+    $(el, '[data-day="3"]').click();
+    await flush();
+    expect($(el, '.rel')).toBeNull();
+  });
+
+  it('tells the app when the block form opens and closes', async () => {
+    const el = await make('2026-12-14');
+    const seen = [];
+    el.addEventListener('editingchange', (e) => seen.push(e.detail.editing));
+    el.addBlock();
+    await flush();
+    expect(seen).toEqual([true]);
+    el.back();
+    await flush();
+    expect(seen).toEqual([true, false]);
   });
 });

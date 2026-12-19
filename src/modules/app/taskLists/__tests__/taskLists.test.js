@@ -384,3 +384,21 @@ describe('app-task-lists: Overview by when (RT-109)', () => {
     expect($(el, '.period')).toBeNull();
   });
 });
+
+describe('the app\'s + button (RT-112)', () => {
+  it('opens a new task in the editor, and says when the editor opens and closes', async () => {
+    const el = await mount();
+    const seen = [];
+    el.addEventListener('editingchange', (e) => seen.push(e.detail.editing));
+    el.addTask();
+    await flush();
+    const editor = el.shadowRoot.querySelector('app-task-editor');
+    expect(editor).not.toBeNull();
+    expect(editor.isNew).toBe(true);
+    expect(seen).toEqual([true]);
+    el.back();
+    await flush();
+    expect(el.shadowRoot.querySelector('app-task-editor')).toBeNull();
+    expect(seen).toEqual([true, false]);
+  });
+});
