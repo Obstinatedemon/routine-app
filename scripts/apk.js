@@ -30,6 +30,8 @@ function main() {
   const apk = join(root, NAMED_APK);
   copyFileSync(join(root, APK), apk);
   console.log(`\n✓ APK ready: ${apk}`);
+  // npm run deliver installs it instead of opening the folder.
+  if (process.env.ROUTINE_NO_OPEN) return;
   const folder = join(apk, '..');
   if (process.platform === 'win32') spawnSync('explorer', [folder]);
   else if (process.platform === 'darwin') spawnSync('open', [folder]);

@@ -11,6 +11,7 @@ jest.mock('data/store', () => {
     listSchedules: jest.fn(),
     getSettings: jest.fn(() => Promise.resolve(null)),
     listBlockItems: jest.fn(() => Promise.resolve([])),
+    listMeetings: jest.fn(() => Promise.resolve([])),
     saveItem: jest.fn(() => Promise.resolve()),
     remove: jest.fn(() => Promise.resolve()),
     subscribe: jest.fn(() => () => {})
@@ -513,5 +514,34 @@ describe('app-timetable: timetable file (RT-72)', () => {
     await flush();
     expect(opened).toHaveBeenCalledTimes(1);
     expect($(el, '.more-menu')).toBeNull();
+  });
+});
+
+describe('meetings in the week (RT-104)', () => {
+  const meeting = (id, date, start, title, extra = {}) => ({ id, updatedAt: 1, deleted: false, source: 'phone', calendarId: 'c', eventId: id,
+    date, start, end: '10:00', allDay: false, title, joinUrl: '', ...extra });
+
+  it('marks days with meetings and lists the chosen day’s, apart from the blocks', async () => {
+    getStore().listMeetings.mockImplementation((from, to) => Promise.resolve([
+      meeting('m1', '2026-12-14', '09:30', 'Stand-up', { joinUrl: 'https://teams.microsoft.com/meet/9?p=a' }),
+      meeting('m2', '2026-12-16', '09:00', 'Review'),
+      meeting('m3', '2026-12-14', '08:00', 'Hidden one', { placement: 'hidden' })
+    ].filter((m) => m.date >= from && m.date <= to)));
+    const el = mount();
+    await flush();
+    await flush();
+    const dots = [...el.shadowRoot.querySelectorAll('.chip')].filter((c) => c.querySelector('.m-dot')).map((c) => c.dataset.day);
+    expect(dots).toEqual(['1', '3']);
+    expect([...el.shadowRoot.querySelectorAll('.tt-m-title')].map((t) => t.textContent)).toEqual(['Stand-up']);
+    expect($(el, '.tt-m-head').textContent).toMatch(/^Meetings · 1 meeting/);
+    expect($(el, '.tt-m-join').getAttribute('href')).toBe('https://teams.microsoft.com/meet/9?p=a');
+    expect(getStore().saveSchedule).not.toHaveBeenCalled();
+  });
+
+  it('shows no meetings part on a day without any', async () => {
+    getStore().listMeetings.mockResolvedValue([]);
+    const el = mount();
+    await flush();
+    expect($(el, '.tt-meetings')).toBeNull();
   });
 });
