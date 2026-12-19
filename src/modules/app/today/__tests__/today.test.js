@@ -80,6 +80,15 @@ describe('app-today', () => {
     expect(all(el, '.up .task')[0]).toBe('Skin care · Cetaphil, Vitamin C, CeraVe, sunscreen; Triclenz on wash days · Hair wash: Triclenz');
   });
 
+  it('starts each Coming up row with a badge of its start time in the block colour', () => {
+    const el = mount(new Date(2026, 11, 14, 9, 30));
+    expect(all(el, '.up .badge')).toEqual(['10:40', '10:55']);
+    const badge = $(el, '.up .badge');
+    expect(badge.getAttribute('aria-hidden')).toBe('true');
+    expect(badge.getAttribute('style')).toContain('color-mix');
+    expect($(el, '.up .dot')).toBeNull();
+  });
+
   it('shows free time between blocks, with no progress bar', () => {
     const el = mount(new Date(2026, 11, 14, 10, 35)); // gym ended 10:30, shower at 10:40
     expect(text(el, '.now .title')).toBe('Free time');

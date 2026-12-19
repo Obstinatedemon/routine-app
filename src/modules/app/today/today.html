@@ -200,21 +200,23 @@
       </button>
       <template lwc:if={comingOpen} for:each={upcoming} for:item="u">
         <div key={u.id} class={u.cls}>
-          <div class="head">
-            <span class="label">{u.label}</span>
-            <span class="in">{u.inText}</span>
+          <span class="badge" style={u.badgeStyle} aria-hidden="true">{u.badge}</span>
+          <div class="up-body">
+            <div class="head">
+              <span class="label">{u.label}</span>
+              <span class="in">{u.inText}</span>
+            </div>
+            <div class="what">
+              <span class="title">{u.title}</span>
+              <span class="when">{u.time}</span>
+            </div>
+            <span class="task">{u.taskLine}</span>
+            <div lwc:if={u.beforeLine} class="before">
+              <strong>Before you start</strong>
+              <span>{u.beforeLine}</span>
+            </div>
+            <span lwc:if={u.afterLine} class="task"><strong>After:</strong> {u.afterLine}</span>
           </div>
-          <div class="what">
-            <span class="dot" style={u.dotStyle} aria-hidden="true"></span>
-            <span class="title">{u.title}</span>
-            <span class="when">{u.time}</span>
-          </div>
-          <span class="task">{u.taskLine}</span>
-          <div lwc:if={u.beforeLine} class="before">
-            <strong>Before you start</strong>
-            <span>{u.beforeLine}</span>
-          </div>
-          <span lwc:if={u.afterLine} class="task"><strong>After:</strong> {u.afterLine}</span>
         </div>
       </template>
     </section>

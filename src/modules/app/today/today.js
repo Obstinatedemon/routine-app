@@ -496,6 +496,8 @@ export default class Today extends LightningElement {
         beforeLine: listLine(u.before),
         afterLine: listLine(u.after),
         dotStyle: `background: ${color}`,
+        badge: fmtClock(u.startMin).replace(/\s?[AP]M$/i, ''),
+        badgeStyle: `color: ${color}; background: color-mix(in srgb, ${color} 14%, transparent)`,
         cls: i === 0 ? 'up divided' : 'up'
       };
     });

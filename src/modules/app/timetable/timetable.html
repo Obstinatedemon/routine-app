@@ -47,13 +47,15 @@
           <span lwc:if={isNamedWeek}>{weekRange}</span>
         </div>
         <button type="button" class="step" aria-label="Next week" onclick={handleNextWeek}>›</button>
-      </div>
-      <div class="jump">
-        <button lwc:if={notThisWeek} type="button" class="link" onclick={handleThisWeek}>Back to this week</button>
-        <label class="goto">
-          <span>Go to</span>
-          <input type="date" name="goto" value={selectedDate} onchange={handleGoTo}>
+        <label class="goto" title="Go to a date">
+          <span class="sr-only">Go to a date</span>
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16v14H4zM4 10h16M9 3v4M15 3v4"></path></svg>
+          <input type="date" name="goto" value={selectedDate} onclick={handleGoToPick} onchange={handleGoTo}>
         </label>
+      </div>
+      <div lwc:if={notThisWeek} class="jump">
+        <button type="button" class="link" onclick={handleThisWeek}>Back to this week</button>
       </div>
 
       <div class="chips" role="group" aria-label="Day">

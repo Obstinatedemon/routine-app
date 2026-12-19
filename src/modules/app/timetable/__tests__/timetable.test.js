@@ -257,6 +257,20 @@ describe('app-timetable: any week (RT-85)', () => {
     expect(week(el)).toEqual(['30 Nov – 6 Dec']);
   });
 
+  it('puts the date picker on a calendar icon in the week line and opens it on tap', async () => {
+    const el = mount();
+    await flush();
+    const label = $(el, '.week .goto');
+    expect(label.querySelector('.sr-only').textContent).toBe('Go to a date');
+    expect(label.querySelector('svg').getAttribute('aria-hidden')).toBe('true');
+    const input = label.querySelector('input[name="goto"]');
+    input.showPicker = jest.fn();
+    input.click();
+    expect(input.showPicker).toHaveBeenCalled();
+    input.showPicker = () => { throw new Error('not allowed'); };
+    expect(() => input.click()).not.toThrow();
+  });
+
   it('goes to the week and day of a picked date, as far as next month', async () => {
     const el = mount();
     await flush();

@@ -173,6 +173,10 @@ export default class Timetable extends LightningElement {
     this.moveWeek(Math.floor(days / 7));
   }
 
+  handleGoToPick(event) {
+    try { event.target.showPicker?.(); } catch { /* not supported: the tap opens it */ }
+  }
+
   handleGoTo(event) {
     if (event.target.value) this.goTo(event.target.value);
   }
