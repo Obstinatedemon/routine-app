@@ -37,3 +37,6 @@
 .now::before {
   content: ''; position: absolute; left: 0; top: -4px; width: 10px; height: 10px; border-radius: 5px; background: #d93025;
 }
+
+/* Meetings from the calendars (RT-108): links, never moved. */
+.event.meeting { display: flex; flex-direction: column; text-decoration: none; color: var(--ink); }

@@ -12,6 +12,10 @@ jest.mock('data/store', () => {
     getSettings: jest.fn(() => Promise.resolve(null)),
     listBlockItems: jest.fn(() => Promise.resolve([])),
     listMeetings: jest.fn(() => Promise.resolve([])),
+    // The Day view of today shows the full day (RT-108).
+    listBlockLogs: jest.fn(() => Promise.resolve([])),
+    listBlockChecks: jest.fn(() => Promise.resolve([])),
+    listDayPlans: jest.fn(() => Promise.resolve([])),
     saveItem: jest.fn(() => Promise.resolve()),
     remove: jest.fn(() => Promise.resolve()),
     subscribe: jest.fn(() => () => {})
@@ -106,7 +110,7 @@ describe('app-timetable', () => {
     expect(schedule.blocks.some((b) => b.id === temple.id)).toBe(true);
   });
 
-  it('closes the form on cancel without saving, and fires close on back', async () => {
+  it('closes the form on cancel without saving; the tabs replace the back link (RT-105)', async () => {
     const el = mount();
     $(el, '.add').click();
     await flush();
@@ -115,10 +119,7 @@ describe('app-timetable', () => {
     expect($(el, 'app-block-form')).toBeNull();
     expect(getStore().saveSchedule).not.toHaveBeenCalled();
 
-    const onClose = jest.fn();
-    el.addEventListener('close', onClose);
-    $(el, '.link').click();
-    expect(onClose).toHaveBeenCalledTimes(1);
+    expect([...el.shadowRoot.querySelectorAll('.link')].map((l) => l.textContent)).not.toContain('‹ Today');
   });
 });
 
@@ -530,7 +531,7 @@ describe('meetings in the week (RT-104)', () => {
     const el = mount();
     await flush();
     await flush();
-    const dots = [...el.shadowRoot.querySelectorAll('.chip')].filter((c) => c.querySelector('.m-dot')).map((c) => c.dataset.day);
+    const dots = [...el.shadowRoot.querySelectorAll('.chip')].filter((c) => c.querySelector('.m-dot:not(.none)')).map((c) => c.dataset.day);
     expect(dots).toEqual(['1', '3']);
     expect([...el.shadowRoot.querySelectorAll('.tt-m-title')].map((t) => t.textContent)).toEqual(['Stand-up']);
     expect($(el, '.tt-m-head').textContent).toMatch(/^Meetings · 1 meeting/);
@@ -543,5 +544,90 @@ describe('meetings in the week (RT-104)', () => {
     const el = mount();
     await flush();
     expect($(el, '.tt-meetings')).toBeNull();
+  });
+});
+
+describe('calendar views (RT-108)', () => {
+  const meeting = (id, date, start, end, title, extra = {}) => ({ id, updatedAt: 1, deleted: false, source: 'phone', calendarId: 'c', eventId: id,
+    date, start, end, allDay: false, title, joinUrl: '', ...extra });
+  const titles = (el) => [...el.shadowRoot.querySelectorAll('.list > li')].map((li) => (li.querySelector('.title') || li.querySelector('.tt-m-title')).textContent);
+  const press = async (el, sel) => { $(el, sel).click(); await flush(); };
+  const swipe = async (el, from, to) => {
+    const card = $(el, '.day-card');
+    const start = new CustomEvent('touchstart');
+    start.touches = [{ clientX: from, clientY: 300 }];
+    card.dispatchEvent(start);
+    const end = new CustomEvent('touchend');
+    end.changedTouches = [{ clientX: to, clientY: 305 }];
+    card.dispatchEvent(end);
+    await flush();
+  };
+
+  beforeEach(() => {
+    getStore().listMeetings.mockImplementation((from, to) => Promise.resolve([
+      meeting('m1', '2026-12-14', '09:30', '10:00', 'Stand-up', { joinUrl: 'https://meet.google.com/a-b-c' })
+    ].filter((m) => m.date >= from && m.date <= to)));
+  });
+
+  it('shows the month and lists blocks and meetings together by time, with the meeting’s length', async () => {
+    const el = mount();
+    await flush();
+    await flush();
+    expect($(el, '.month').textContent).toBe('December 2026');
+    const list = titles(el);
+    expect(list).toContain('Stand-up');
+    const meet = [...el.shadowRoot.querySelectorAll('.list > li.meeting')][0];
+    expect(meet.querySelector('.start').textContent).toBe('9:30 AM');
+    expect(meet.querySelector('.length').textContent).toBe('30 min');
+    const gymAt = list.indexOf('Gym');
+    expect(gymAt).toBeGreaterThanOrEqual(0);
+    expect(list.indexOf('Stand-up')).toBeGreaterThan(gymAt); // Gym 8:30, stand-up 9:30
+  });
+
+  it('filters to routine or meetings only', async () => {
+    const el = mount();
+    await flush();
+    await flush();
+    await press(el, '[data-filter="meetings"]');
+    expect(titles(el)).toEqual(['Stand-up']);
+    expect($(el, '[data-filter="meetings"]').getAttribute('aria-pressed')).toBe('true');
+    await press(el, '[data-filter="routine"]');
+    expect(titles(el)).not.toContain('Stand-up');
+    expect(titles(el)).toContain('Gym');
+  });
+
+  it('shows the Day view as today’s movable grid, and another day’s as view only', async () => {
+    const el = mount();
+    el.now = new Date(2026, 11, 14, 9, 0);
+    await flush();
+    await flush();
+    await press(el, '[data-view="day"]');
+    const day = $(el, 'app-day-list');
+    expect(day).not.toBeNull();
+    expect(day.embedded).toBe(true);
+    expect(day.meetings).toEqual([{ id: 'm1', title: 'Stand-up', joinUrl: 'https://meet.google.com/a-b-c', startMin: 570, endMin: 600 }]);
+    await press(el, '.chip[data-day="2"]');
+    expect($(el, 'app-day-list')).toBeNull();
+    const grid = $(el, 'app-day-calendar');
+    expect(grid.viewOnly).toBe(true);
+    expect(grid.blocks.length).toBeGreaterThan(0);
+  });
+
+  it('changes the day with a swipe, and the week at its edge', async () => {
+    const el = mount();
+    await flush();
+    expect($(el, '.chip[aria-pressed="true"]').dataset.day).toBe('1'); // Monday 14 Dec
+    await swipe(el, 300, 100); // left: next day
+    expect($(el, '.chip[aria-pressed="true"]').dataset.day).toBe('2');
+    await swipe(el, 100, 300); // right: back
+    await swipe(el, 100, 300); // right again: Sunday, the week before
+    expect($(el, '.chip[aria-pressed="true"]').dataset.day).toBe('0');
+    expect($(el, '.date').textContent).toBe('13 December 2026');
+    expect($(el, '.week-text strong').textContent).toBe('Last week');
+    await swipe(el, 100, 130); // too short: nothing
+    expect($(el, '.date').textContent).toBe('13 December 2026');
+    await press(el, '.today-btn');
+    expect($(el, '.date').textContent).toBe('14 December 2026');
+    expect($(el, '.today-btn')).toBeNull();
   });
 });

@@ -8,8 +8,9 @@
 
     <template lwc:else>
       <div class="bar">
-        <button type="button" class="link" onclick={handleBack}>‹ Today</button>
+        <h2 class="month">{monthTitle}</h2>
         <div class="bar-end">
+          <button lwc:if={showTodayButton} type="button" class="today-btn" onclick={handleThisWeek}>Today</button>
           <button lwc:if={canEdit} type="button" class="add" onclick={handleAdd}>+ Add block</button>
           <button type="button" class="more" aria-label="Timetable file" aria-haspopup="true"
             aria-expanded={moreExpanded} onclick={handleMore}>⋮</button>
@@ -58,8 +59,21 @@
       <div class="chips" role="group" aria-label="Day">
         <template for:each={days} for:item="d">
           <button key={d.day} type="button" class={d.cls} data-day={d.day}
-            aria-pressed={d.pressed} aria-label={d.label} onclick={handleDay}>{d.short}<span class="num">{d.num}</span><span lwc:if={d.hasMeeting} class="m-dot" aria-hidden="true"></span></button>
+            aria-pressed={d.pressed} aria-label={d.label} onclick={handleDay}><span class="short">{d.letter}</span><span class="num">{d.num}</span><span class={d.dotCls} aria-hidden="true"></span></button>
         </template>
+      </div>
+
+      <div class="controls">
+        <div class="seg" role="group" aria-label="View">
+          <template for:each={viewTabs} for:item="v">
+            <button key={v.id} type="button" class={v.cls} data-view={v.id} aria-pressed={v.pressed} onclick={handleView}>{v.label}</button>
+          </template>
+        </div>
+        <div class="filters" role="group" aria-label="Show">
+          <template for:each={filterTabs} for:item="f">
+            <button key={f.id} type="button" class={f.cls} data-filter={f.id} aria-pressed={f.pressed} onclick={handleFilter}>{f.label}</button>
+          </template>
+        </div>
       </div>
 
       <p lwc:if={message} class="message" role="status">{message}</p>
@@ -68,46 +82,71 @@
         <button type="button" class="link" onclick={handleTogglePlanned}>{planned.action}</button>
       </div>
 
-      <section class="card">
+      <section class="card day-card" ontouchstart={handleSwipeStart} ontouchend={handleSwipeEnd}>
         <p class="label">{selectedLabel}</p>
         <p class="date">{selectedDateText}</p>
         <p lwc:if={isPastWeek} class="readonly">A past week is view only.</p>
-        <p lwc:if={isEmpty} class="empty">No blocks on {selectedLabel}.</p>
-        <ul class="list">
-          <template for:each={blocks} for:item="b">
-            <li key={b.id} class="entry">
-              <button lwc:if={canEdit} type="button" class="item" data-id={b.id} onclick={handleOpen}>
-                <span class="title">{b.title}</span>
-                <span class="meta">{b.meta}</span>
-              </button>
-              <div lwc:else class="item static">
-                <span class="title">{b.title}</span>
-                <span class="meta">{b.meta}</span>
-              </div>
-              <ul lwc:if={b.hasDayTasks} class="day-tasks" aria-label={b.dayTasksLabel}>
-                <template for:each={b.dayTasks} for:item="t">
-                  <li key={t.id} class={t.cls}>
-                    <span class="day-task-text">{t.text}</span>
-                    <span class="day-task-tag">{t.tag}</span>
-                  </li>
-                </template>
-              </ul>
-            </li>
-          </template>
-        </ul>
-        <div lwc:if={hasDayMeetings} class="tt-meetings" aria-label="Meetings on this day">
+        <div lwc:if={hasDayMeetings} class="tt-meetings">
           <p class="tt-m-head">Meetings · {dayMeetingsLabel} <span class="tt-m-note">from your calendar</span></p>
-          <ul class="tt-m-list">
-            <template for:each={dayMeetings} for:item="m">
-              <li key={m.id} class="tt-meet">
-                <span class="tt-m-time">{m.time}</span>
-                <span class="tt-m-title">{m.title}</span>
-                <a lwc:if={m.joinUrl} class="tt-m-join" href={m.joinUrl} target="_blank" rel="noopener noreferrer">Join</a>
+        </div>
+
+        <template lwc:if={isAgenda}>
+          <p lwc:if={isEmpty} class="empty">Nothing on {selectedLabel}.</p>
+          <ul class="list">
+            <template for:each={agenda} for:item="a">
+              <li key={a.key} class={a.cls}>
+                <span class="when">
+                  <span class="start">{a.start}</span>
+                  <span class="length">{a.length}</span>
+                </span>
+                <span class="bar-mark" style={a.barStyle} aria-hidden="true"></span>
+                <template lwc:if={a.isMeeting}>
+                  <span class="m-body">
+                    <span class="tt-m-title">{a.title}</span>
+                    <span class="tt-m-time">{a.time}</span>
+                  </span>
+                  <a lwc:if={a.joinUrl} class="tt-m-join" href={a.joinUrl} target="_blank" rel="noopener noreferrer">Join</a>
+                </template>
+                <template lwc:else>
+                  <div class="b-body">
+                    <button lwc:if={canEdit} type="button" class="item" data-id={a.id} onclick={handleOpen}>
+                      <span class="title">{a.title}</span>
+                      <span class="meta">{a.meta}</span>
+                    </button>
+                    <div lwc:else class="item static">
+                      <span class="title">{a.title}</span>
+                      <span class="meta">{a.meta}</span>
+                    </div>
+                    <ul lwc:if={a.hasObjectives} class="objectives" aria-label={a.objectivesLabel}>
+                      <template for:each={a.objectives} for:item="o">
+                        <li key={o.id} class="objective">{o.text}</li>
+                      </template>
+                    </ul>
+                    <ul lwc:if={a.hasDayTasks} class="day-tasks" aria-label={a.dayTasksLabel}>
+                      <template for:each={a.dayTasks} for:item="t">
+                        <li key={t.id} class={t.cls}>
+                          <span class="day-task-text">{t.text}</span>
+                          <span class="day-task-tag">{t.tag}</span>
+                        </li>
+                      </template>
+                    </ul>
+                  </div>
+                </template>
               </li>
             </template>
           </ul>
-        </div>
+        </template>
+
+        <template lwc:else>
+          <template lwc:if={isTodaySelected}>
+            <app-day-list schedule={schedule} now={nowDate} embedded meetings={gridMeetings}></app-day-list>
+          </template>
+          <template lwc:else>
+            <app-day-calendar blocks={gridBlocks} meetings={gridMeetings} view-only onopen={handleGridOpen}></app-day-calendar>
+          </template>
+        </template>
       </section>
+      <p class="swipe-hint">Swipe left or right to change the day.</p>
       <p class="hint">Each change starts on the date you pick: today, or the first day of a later week. Earlier days keep the timetable they had. Open a block to add a task for that date only.</p>
 
     </template>

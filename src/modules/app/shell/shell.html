@@ -43,7 +43,7 @@
       </template>
 
       <template lwc:elseif={isTimetable}>
-        <app-timetable schedule={schedule} today={todayKey} onclose={handleBackToToday}></app-timetable>
+        <app-timetable schedule={schedule} today={todayKey} now={now} onclose={handleBackToToday}></app-timetable>
       </template>
 
       <template lwc:elseif={isTasks}>

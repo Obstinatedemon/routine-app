@@ -26,6 +26,10 @@ const OPEN_PX = 252;
 export default class DayList extends LightningElement {
   /** The timetable version in effect today. */
   @api schedule;
+  /** Shown inside the Calendar's Day view (RT-108): no back link or view switch, always the hour grid. */
+  @api embedded = false;
+  /** The day's meetings for the hour grid: { id, title, joinUrl, startMin, endMin }. */
+  @api meetings = [];
 
   /** A past day to show (dateKey), from History; empty for today. */
   @api
@@ -155,7 +159,7 @@ export default class DayList extends LightningElement {
   // ---- Calendar view and today-only changes (RT-79) ----
 
   get isCalendar() {
-    return this.editable && this.view === 'calendar';
+    return this.editable && (this.embedded || this.view === 'calendar');
   }
 
   get isList() {
@@ -582,6 +586,14 @@ export default class DayList extends LightningElement {
 
   handleFilter(event) {
     this.filter = event.target.value;
+  }
+
+  get showChrome() {
+    return !this.embedded;
+  }
+
+  get showTabs() {
+    return this.editable && !this.embedded;
   }
 
   get backLabel() {

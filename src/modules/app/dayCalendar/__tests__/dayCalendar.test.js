@@ -141,3 +141,22 @@ describe('app-day-calendar (RT-79)', () => {
     expect(add).toHaveBeenCalled();
   });
 });
+
+describe('meetings and view only (RT-108)', () => {
+  it('draws meetings as links that cannot be moved, and hides today’s tools when view only', async () => {
+    const el = createElement('app-day-calendar', { is: DayCalendar });
+    el.blocks = [];
+    el.meetings = [{ id: 'm1', title: 'Stand-up', joinUrl: 'https://meet.google.com/x', startMin: 570, endMin: 600 }];
+    el.viewOnly = true;
+    document.body.appendChild(el);
+    await Promise.resolve();
+    await Promise.resolve();
+    const m = el.shadowRoot.querySelector('a.event.meeting');
+    expect(m.getAttribute('href')).toBe('https://meet.google.com/x');
+    expect(m.getAttribute('aria-label')).toBe('Meeting: Stand-up, 9:30 AM–10:00 AM. Tap to join.');
+    expect(el.shadowRoot.querySelector('.add')).toBeNull();
+    expect(el.shadowRoot.querySelector('.hint')).toBeNull();
+    expect(el.shadowRoot.querySelector('.empty')).toBeNull();
+    document.body.removeChild(el);
+  });
+});

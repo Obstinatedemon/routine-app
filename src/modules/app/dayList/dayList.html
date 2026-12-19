@@ -1,8 +1,8 @@
 <template>
   <div class="page">
-    <button type="button" class="back" onclick={handleBack}>{backLabel}</button>
+    <button lwc:if={showChrome} type="button" class="back" onclick={handleBack}>{backLabel}</button>
 
-    <div lwc:if={editable} class="tabs" role="group" aria-label="View">
+    <div lwc:if={showTabs} class="tabs" role="group" aria-label="View">
       <template for:each={viewTabs} for:item="t">
         <button key={t.id} type="button" class={t.cls} aria-pressed={t.pressed} data-view={t.id} onclick={handleView}>{t.label}</button>
       </template>
@@ -20,7 +20,7 @@
     <button lwc:if={canReset} type="button" class="reset" onclick={handleReset}>Reset today to my weekly timetable</button>
 
     <template lwc:if={isCalendar}>
-      <app-day-calendar blocks={blocks} status-by-key={statusByKey} now-min={nowMin}
+      <app-day-calendar blocks={blocks} meetings={meetings} status-by-key={statusByKey} now-min={nowMin}
         onmove={handleCalMove} onopen={handleCalOpen} onadd={handleCalAdd}></app-day-calendar>
     </template>
 

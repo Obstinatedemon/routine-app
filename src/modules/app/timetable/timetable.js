@@ -3,7 +3,7 @@ import { getStore } from 'data/store';
 import { upcomingMeetingDays } from 'data/meetings';
 import { exportTimetable, importTimetable, readTimetable, saveBackup, timetableName, timetablePreview } from 'data/backup';
 import {
-  WEEK, DEFAULT_WEEK_START, addDays, dayOf, weekOrder, applyChange, blocksForDay, dateRangeLabel, fmtDayDate, newTask
+  WEEK, DEFAULT_WEEK_START, addDays, dayOf, weekOrder, applyChange, blocksForDay, categoryInfo, dateRangeLabel, fmtClock, fmtDayDate, newTask
 } from 'data/model';
 
 /** A dateKey() as noon on that day. @param {string} key */
@@ -12,6 +12,20 @@ const noonOf = (key) => {
   return new Date(y, m - 1, d, 12);
 };
 const dayMonth = (key) => noonOf(key).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+/** "HH:MM" as minutes. @param {string} t */
+const toMin = (t) => {
+  const [hh, mm] = String(t || '0:0').split(':').map(Number);
+  return hh * 60 + mm;
+};
+/** "30 min", "1 h", "1 h 30 min". @param {number} m */
+const lengthText = (m) => {
+  if (!(m > 0)) return '';
+  const hrs = Math.floor(m / 60);
+  const min = m % 60;
+  return [hrs ? `${hrs} h` : '', min ? `${min} min` : ''].filter(Boolean).join(' ');
+};
+/** A sideways move this long changes the day (RT-108). */
+const SWIPE_PX = 60;
 
 /**
  * The timetable editor: pick a week and a day, see its blocks in time order,
@@ -26,6 +40,15 @@ export default class Timetable extends LightningElement {
   @api schedule;
   /** dateKey() of today: edits take effect from this date. */
   @api today;
+  /** The time now, for the Day view of today (RT-108). */
+  @api now;
+
+  /** Agenda (a list by time) or Day (an hour grid), as in Teams (RT-108). */
+  view = 'agenda';
+  /** all | routine | meetings */
+  filter = 'all';
+  /** Where a swipe started. */
+  swipeStart = null;
 
   selectedDay = dayOf(new Date()).getDay();
   /** Every version, to find a change planned after today. */
@@ -301,6 +324,8 @@ export default class Timetable extends LightningElement {
       const today = key === this.today;
       return {
         ...w,
+        letter: w.long.charAt(0),
+        dotCls: this.weekMeetings.some((m) => m.date === key) ? 'm-dot' : 'm-dot none',
         num: String(noonOf(key).getDate()),
         label: `${w.long} ${dayMonth(key)}${today ? ', today' : ''}${this.weekMeetings.some((m) => m.date === key) ? ', has meetings' : ''}`,
         pressed: String(on),
@@ -330,10 +355,6 @@ export default class Timetable extends LightningElement {
         dayTasksLabel: `Tasks for ${b.title} on ${when} only`
       };
     });
-  }
-
-  get isEmpty() {
-    return this.blocks.length === 0;
   }
 
   get allBlocks() {
@@ -366,6 +387,131 @@ export default class Timetable extends LightningElement {
 
   handleBack() {
     this.dispatchEvent(new CustomEvent('close'));
+  }
+
+  // ---- Calendar (RT-108) ----
+
+  get monthTitle() {
+    return noonOf(this.selectedDate).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+  }
+
+  get showTodayButton() {
+    return this.selectedDate !== this.today;
+  }
+
+  get viewTabs() {
+    return [['agenda', 'Agenda'], ['day', 'Day']].map(([id, label]) => ({
+      id, label, pressed: String(this.view === id), cls: this.view === id ? 'seg-btn on' : 'seg-btn'
+    }));
+  }
+
+  get filterTabs() {
+    return [['all', 'All'], ['routine', 'Routine'], ['meetings', 'Meetings']].map(([id, label]) => ({
+      id, label, pressed: String(this.filter === id), cls: this.filter === id ? 'filter-btn on' : 'filter-btn'
+    }));
+  }
+
+  handleView(event) {
+    this.view = event.currentTarget.dataset.view;
+  }
+
+  handleFilter(event) {
+    this.filter = event.currentTarget.dataset.filter;
+  }
+
+  get isAgenda() {
+    return this.view === 'agenda';
+  }
+
+  get isTodaySelected() {
+    return this.selectedDate === this.today;
+  }
+
+  get nowDate() {
+    return this.now || noonOf(this.today);
+  }
+
+  /** Blocks and meetings of the chosen day in one list, by time. */
+  get agenda() {
+    const showBlocks = this.filter !== 'meetings';
+    const showMeetings = this.filter !== 'routine';
+    const blocks = showBlocks ? this.blocks.map((b) => {
+      const { color } = categoryInfo(b.category);
+      const objectives = (b.objectives || []).map((o) => ({ id: o.id, text: o.text }));
+      return {
+        ...b,
+        key: `b-${b.id}`,
+        isMeeting: false,
+        cls: 'entry',
+        start: fmtClock(b.startMin),
+        length: lengthText(b.endMin - b.startMin),
+        barStyle: `background: ${color}`,
+        objectives,
+        hasObjectives: objectives.length > 0,
+        objectivesLabel: `Tasks in ${b.title}`,
+        at: b.startMin
+      };
+    }) : [];
+    const meetings = showMeetings ? this.dayMeetings.map((m) => {
+      const raw = this.rawMeeting(m);
+      const at = raw.allDay ? -1 : toMin(raw.start);
+      return {
+        key: `m-${m.id}`,
+        isMeeting: true,
+        cls: 'entry meeting tt-meet',
+        title: m.title,
+        time: m.time,
+        joinUrl: m.joinUrl,
+        start: raw.allDay ? 'All day' : fmtClock(at),
+        length: raw.allDay ? '' : lengthText(toMin(raw.end) - at),
+        barStyle: 'background: var(--meeting, #6366f1)',
+        at
+      };
+    }) : [];
+    return [...blocks, ...meetings].sort((a, b) => a.at - b.at);
+  }
+
+  /** The stored meeting behind a row of dayMeetings, with its raw times. */
+  rawMeeting(m) {
+    return this.weekMeetings.find((x) => x.id === m.id) || m;
+  }
+
+  get isEmpty() {
+    return this.agenda.length === 0;
+  }
+
+  /** The Day view's blocks for another day: view only, tap to edit the week plan. */
+  get gridBlocks() {
+    return this.filter === 'meetings' ? [] : this.blocks;
+  }
+
+  get gridMeetings() {
+    if (this.filter === 'routine') return [];
+    return this.dayMeetings.map((m) => this.rawMeeting(m)).filter((m) => !m.allDay).map((m) => ({
+      id: m.id, title: m.title, joinUrl: m.joinUrl, startMin: toMin(m.start), endMin: toMin(m.end)
+    }));
+  }
+
+  handleGridOpen(event) {
+    if (!this.canEdit) return;
+    const b = this.blocks.find((x) => x.key === event.detail.key);
+    if (b) this.editing = this.shown.blocks.find((x) => x.id === b.id) || null;
+  }
+
+  /** A swipe left shows the next day, right the day before; past the week's edge, the week moves too. */
+  handleSwipeStart(event) {
+    const t = event.touches && event.touches[0];
+    this.swipeStart = t ? { x: t.clientX, y: t.clientY } : null;
+  }
+
+  handleSwipeEnd(event) {
+    const s = this.swipeStart;
+    this.swipeStart = null;
+    const t = event.changedTouches && event.changedTouches[0];
+    if (!s || !t) return;
+    const dx = t.clientX - s.x;
+    if (Math.abs(dx) < SWIPE_PX || Math.abs(dx) < Math.abs(t.clientY - s.y) * 1.5) return;
+    this.goTo(addDays(this.selectedDate, dx < 0 ? 1 : -1));
   }
 
   // ---- Timetable file (RT-72) ----
