@@ -11,7 +11,9 @@ import { syncPhoneMeetings } from 'data/meetings';
 jest.mock('data/meetings', () => ({
   syncPhoneMeetings: jest.fn(() => Promise.resolve(0)),
   meetingRows: jest.fn(() => []),
-  setPlacement: jest.fn(() => Promise.resolve())
+  setPlacement: jest.fn(() => Promise.resolve()),
+  upcomingMeetingDays: jest.fn(() => []),
+  UPCOMING_DAYS: 7
 }));
 
 jest.mock('data/firebase', () => ({ firebaseApp: jest.fn() }));

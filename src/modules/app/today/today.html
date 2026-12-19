@@ -117,6 +117,28 @@
       <button lwc:if={hiddenMeetingsLabel} type="button" class="show-hidden" onclick={handleShowHidden}>{hiddenMeetingsLabel}</button>
     </section>
 
+    <section lwc:if={hasUpcomingMeetings} class="up-meetings" aria-label="Upcoming meetings">
+      <button type="button" class="up-toggle" aria-expanded={upcomingExpanded} onclick={handleUpcomingMeetings}>
+        <span>{upcomingMeetingsLabel}</span><span class="chev" aria-hidden="true">▾</span>
+      </button>
+      <template lwc:if={upcomingOpen}>
+        <template for:each={upcomingMeetings} for:item="d">
+          <div key={d.date} class="up-day">
+            <h3 class="up-date">{d.label}</h3>
+            <ul class="meet-list">
+              <template for:each={d.items} for:item="m">
+                <li key={m.id} class="meet">
+                  <span class="m-time">{m.time}</span>
+                  <span class="m-body"><span class="m-title">{m.title}</span></span>
+                  <a lwc:if={m.joinUrl} class="m-join" href={m.joinUrl} target="_blank" rel="noopener noreferrer">Join</a>
+                </li>
+              </template>
+            </ul>
+          </div>
+        </template>
+      </template>
+    </section>
+
     <section lwc:if={hasUpcoming} class="upcoming" aria-label="Coming up">
       <template for:each={upcoming} for:item="u">
         <div key={u.id} class={u.cls}>

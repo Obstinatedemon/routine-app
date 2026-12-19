@@ -1,6 +1,6 @@
 import { createLocalStore } from 'data/store';
 import { phoneCalendarAccess, phoneCalendarsSupported, readPhoneEvents } from 'data/calendars';
-import { joinLinkOf, meetingRows, meetingsFromEvents, placeMeeting, replaceMeetings, setPlacement, stableId, syncPhoneMeetings } from 'data/meetings';
+import { joinLinkOf, meetingRows, upcomingMeetingDays, meetingsFromEvents, placeMeeting, replaceMeetings, setPlacement, stableId, syncPhoneMeetings } from 'data/meetings';
 
 jest.mock('data/calendars', () => ({
   phoneCalendarsSupported: jest.fn(() => true),
@@ -144,5 +144,29 @@ describe('meetings (RT-35)', () => {
       expect(stored.find((m) => m.id === inWork.id)).toMatchObject({ title: 'Renamed', placement: 'hidden' });
       expect(stored.find((m) => m.id === atGym.id).placement).toBeUndefined();
     });
+  });
+});
+
+describe('upcoming meetings (RT-102)', () => {
+  const m = (id, date, start, title, extra = {}) => ({ id, updatedAt: 1, deleted: false, source: 'phone', calendarId: 'c', eventId: id,
+    date, start, end: start === '' ? '' : '23:59', allDay: false, title, joinUrl: '', ...extra });
+
+  it('groups the coming days, leaving out today, hidden and deleted meetings', () => {
+    const days = upcomingMeetingDays([
+      m('a', '2026-12-14', '09:00', 'Today'),
+      m('b', '2026-12-16', '15:00', 'Review', { end: '15:30', joinUrl: 'https://teams.microsoft.com/l/x' }),
+      m('c', '2026-12-15', '10:00', 'Plan', { end: '10:30' }),
+      m('d', '2026-12-16', '09:00', 'Stand-up', { end: '09:15' }),
+      m('e', '2026-12-16', '11:00', 'Gone', { deleted: true }),
+      m('f', '2026-12-17', '11:00', 'Hidden', { placement: 'hidden' }),
+      m('g', '2026-12-17', '00:00', 'Holiday', { allDay: true })
+    ], '2026-12-14');
+    expect(days.map((d) => [d.date, d.label, d.items.map((i) => i.title)])).toEqual([
+      ['2026-12-15', 'Tue, 15 Dec', ['Plan']],
+      ['2026-12-16', 'Wed, 16 Dec', ['Stand-up', 'Review']],
+      ['2026-12-17', 'Thu, 17 Dec', ['Holiday']]
+    ]);
+    expect(days[1].items[1]).toEqual({ id: 'b', title: 'Review', time: '3:00 PM–3:30 PM', joinUrl: 'https://teams.microsoft.com/l/x' });
+    expect(days[2].items[0].time).toBe('All day');
   });
 });

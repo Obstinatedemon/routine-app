@@ -198,6 +198,37 @@ export function setPlacement(store, m, placement) {
  * @param {Meeting[]} meetings
  * @param {Array<{ key: string, title: string, startMin: number, endMin: number, optional?: boolean, takesMeetings?: boolean }>} blocks  that day's blocks
  */
+export const UPCOMING_DAYS = 7;
+
+/**
+ * Meetings after today, for the next UPCOMING_DAYS days, grouped by day (RT-102).
+ * Hidden ones are left out.
+ * @param {Meeting[]} meetings
+ * @param {string} today  dateKey() of today
+ * @returns {{ date: string, label: string, items: { id: string, time: string, title: string, joinUrl: string }[] }[]}
+ */
+export function upcomingMeetingDays(meetings, today) {
+  const fmt = new Intl.DateTimeFormat('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
+  /** @type {Map<string, Meeting[]>} */
+  const byDate = new Map();
+  for (const m of meetings) {
+    if (m.deleted || m.date <= today || m.placement === PLACEMENTS.HIDDEN) continue;
+    byDate.set(m.date, [...(byDate.get(m.date) || []), m]);
+  }
+  return [...byDate.keys()].sort().map((date) => {
+    const [y, mo, d] = date.split('-').map(Number);
+    const items = byDate.get(date)
+      .sort((a, b) => Number(b.allDay) - Number(a.allDay) || a.start.localeCompare(b.start) || a.title.localeCompare(b.title))
+      .map((m) => ({
+        id: m.id,
+        title: m.title,
+        time: m.allDay ? 'All day' : `${fmtClock(toMin(m.start))}–${fmtClock(toMin(m.end))}`,
+        joinUrl: m.joinUrl || ''
+      }));
+    return { date, label: fmt.format(new Date(y, mo - 1, d, 12)), items };
+  });
+}
+
 export function meetingRows(meetings, blocks) {
   const real = blocks.filter((b) => b.endMin > b.startMin);
   return [...meetings]
