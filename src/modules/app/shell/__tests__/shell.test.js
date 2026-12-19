@@ -349,7 +349,7 @@ describe('Android Back button (RT-76)', () => {
     const el = await mount();
     await go(el, 'timetable');
     const tt = $(el, 'app-timetable');
-    tt.shadowRoot.querySelector('.add').click();
+    tt.addBlock();
     await flush();
     expect(tt.shadowRoot.querySelector('app-block-form')).not.toBeNull();
     await back();
@@ -386,5 +386,77 @@ describe('Android Back button (RT-76)', () => {
     expect($(el, 'h1').textContent).toBe('You');
     await back();
     expect($(el, 'h1').textContent).toBe('Today');
+  });
+});
+
+describe('the + button (RT-112)', () => {
+  const sheet = (el) => $(el, '.sheet');
+
+  it('on Today asks Task or Time block, and a block opens the Calendar block form', async () => {
+    const el = await mount();
+    expect($(el, '.date').textContent).toBe('Monday, 14 December'); // the date sits above Today now
+    const fab = $(el, '.fab');
+    expect(fab.getAttribute('aria-label')).toBe('Create a task or time block');
+    expect(fab.getAttribute('aria-expanded')).toBe('false');
+    fab.click();
+    await flush();
+    expect(sheet(el).getAttribute('role')).toBe('dialog');
+    expect($(el, '.sheet-title').textContent).toBe('Create');
+    expect(el.shadowRoot.activeElement).toBe($(el, '.new-task'));
+    expect($(el, '.fab')).toBeNull();
+    $(el, '.new-block').click();
+    await flush();
+    expect($(el, 'h1').textContent).toBe('Calendar');
+    expect(sheet(el)).toBeNull();
+    expect($(el, 'app-timetable').shadowRoot.querySelector('app-block-form')).not.toBeNull();
+    expect($(el, '.fab')).toBeNull(); // hidden while the form is open
+  });
+
+  it('a task opens the Tasks editor for a new task', async () => {
+    const el = await mount();
+    $(el, '.fab').click();
+    await flush();
+    $(el, '.new-task').click();
+    await flush();
+    expect($(el, 'h1').textContent).toBe('Tasks');
+    const tasks = $(el, 'app-task-lists');
+    expect(tasks.shadowRoot.querySelector('app-task-editor')).not.toBeNull();
+    expect($(el, '.fab')).toBeNull();
+    await mockBack();
+    await flush();
+    expect(tasks.shadowRoot.querySelector('app-task-editor')).toBeNull();
+    expect($(el, '.fab')).not.toBeNull(); // back once the editor closes
+  });
+
+  it('on Tasks opens a new task straight away', async () => {
+    const el = await mount();
+    await tab(el, 'tasks');
+    const fab = $(el, '.fab');
+    expect(fab.getAttribute('aria-label')).toBe('New task');
+    expect(fab.getAttribute('aria-haspopup')).toBeNull();
+    fab.click();
+    await flush();
+    expect(sheet(el)).toBeNull();
+    expect($(el, 'app-task-lists').shadowRoot.querySelector('app-task-editor')).not.toBeNull();
+  });
+
+  it('closes the sheet with the scrim or Escape, and shows only on Today, Calendar and Tasks', async () => {
+    const el = await mount();
+    $(el, '.fab').click();
+    await flush();
+    $(el, '.scrim').click();
+    await flush();
+    expect(sheet(el)).toBeNull();
+    $(el, '.fab').click();
+    await flush();
+    sheet(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await flush();
+    expect(sheet(el)).toBeNull();
+    await tab(el, 'timetable');
+    expect($(el, '.fab')).not.toBeNull();
+    await tab(el, 'assistant');
+    expect($(el, '.fab')).toBeNull();
+    await tab(el, 'you');
+    expect($(el, '.fab')).toBeNull();
   });
 });

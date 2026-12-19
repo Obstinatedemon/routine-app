@@ -30,6 +30,22 @@ const listLine = (list) => (list || []).map((i) => i.text).join(' · ');
  * and passes the time in every second; this component reads and writes today's
  * done/skipped marks through the store.
  */
+/** Meeting avatars (RT-112): soft tints, as on the design. */
+const AVATARS = [
+  'background: #e0e7ff; color: #3730a3',
+  'background: #dcfce7; color: #166534',
+  'background: #fef3c7; color: #92400e',
+  'background: #fce7f3; color: #9d174d'
+];
+
+/** "Design review" → "DR"; one word gives its first two letters. */
+export function initialsOf(title) {
+  const words = String(title || '').match(/[\p{L}\p{N}]+/gu) || [];
+  if (!words.length) return '?';
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+  return (words[0][0] + words[1][0]).toUpperCase();
+}
+
 export default class Today extends LightningElement {
   /** The timetable version in effect today. */
   @api schedule;
@@ -179,7 +195,11 @@ export default class Today extends LightningElement {
   }
 
   get meetingsToday() {
-    return this.meetingRowsAll.filter((m) => this.showHiddenMeetings || !m.hidden);
+    return this.meetingRowsAll.filter((m) => this.showHiddenMeetings || !m.hidden).map((m, i) => ({
+      ...m,
+      initials: initialsOf(m.title),
+      avatarStyle: AVATARS[i % AVATARS.length]
+    }));
   }
 
   get hasUpcomingMeetings() {
@@ -496,6 +516,8 @@ export default class Today extends LightningElement {
         beforeLine: listLine(u.before),
         afterLine: listLine(u.after),
         dotStyle: `background: ${color}`,
+        badge: fmtClock(u.startMin).replace(/\s?[AP]M$/i, ''),
+        badgeStyle: `color: ${color}; background: color-mix(in srgb, ${color} 14%, transparent)`,
         cls: i === 0 ? 'up divided' : 'up'
       };
     });
@@ -523,6 +545,15 @@ export default class Today extends LightningElement {
     const n = this.earlierBlocks.length;
     const done = this.earlierBlocks.filter((b) => this.statusByKey[b.key] === 'done').length;
     return `${n} ${n === 1 ? 'block' : 'blocks'} · ${done} done`;
+  }
+
+  /** Missed blocks still waiting for a tick, as a pill on the heading (RT-112). */
+  get earlierOpenCount() {
+    return this.earlierBlocks.filter((b) => !this.statusByKey[b.key]).length;
+  }
+
+  get earlierOpenLabel() {
+    return `${this.earlierOpenCount} open`;
   }
 
   get earlierExpanded() {

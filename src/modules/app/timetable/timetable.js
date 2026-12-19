@@ -173,6 +173,10 @@ export default class Timetable extends LightningElement {
     this.moveWeek(Math.floor(days / 7));
   }
 
+  handleGoToPick(event) {
+    try { event.target.showPicker?.(); } catch { /* not supported: the tap opens it */ }
+  }
+
   handleGoTo(event) {
     if (event.target.value) this.goTo(event.target.value);
   }
@@ -222,6 +226,31 @@ export default class Timetable extends LightningElement {
 
   renderedCallback() {
     if (this.meetingsWeek !== this.weekStartKey) this.loadWeekMeetings();
+    // The app's + button hides while the block form is open (RT-112).
+    const editing = !!this.editing;
+    if (editing !== this.wasEditing) {
+      this.wasEditing = editing;
+      this.dispatchEvent(new CustomEvent('editingchange', { detail: { editing } }));
+    }
+  }
+
+  wasEditing = false;
+
+  /** The app's + button (RT-112): a new block on the day on show, when the week can change. */
+  @api addBlock() {
+    if (this.canEdit) this.handleAdd();
+    else this.message = 'A past week is view only. Pick this week or a later one to add a block.';
+  }
+
+  /** "Today" or "Tomorrow" before the day's name, as on the design (RT-112). */
+  get selectedRel() {
+    if (this.selectedDate === this.today) return 'Today';
+    if (this.selectedDate === addDays(this.today, 1)) return 'Tomorrow';
+    return '';
+  }
+
+  get dayCardCls() {
+    return this.selectedDate === this.today ? 'card day-card is-today' : 'card day-card';
   }
 
   async loadWeekMeetings() {

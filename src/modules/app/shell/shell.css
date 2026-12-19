@@ -55,3 +55,37 @@ h1 { margin: 0; font-size: 30px; font-weight: 800; letter-spacing: -0.6px; line-
 .tab.current { color: var(--accent-ink); }
 .tab.current .tab-icon { background: var(--accent-soft); }
 .tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 12px; }
+
+/* ---- The + button and its Create sheet (RT-112), as on the design. ---- */
+.fab {
+  position: fixed; z-index: 6; right: max(18px, calc(50vw - 380px + 18px)); bottom: calc(92px + env(safe-area-inset-bottom));
+  display: flex; align-items: center; justify-content: center; width: 58px; height: 58px;
+  border: 0; border-radius: 20px; background: var(--accent); color: #fff;
+  box-shadow: 0 8px 24px rgba(22, 24, 29, 0.22); cursor: pointer; transition: transform 120ms ease-out;
+}
+.fab:active { transform: scale(0.96); }
+.fab:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.sheet-wrap { position: fixed; inset: 0; z-index: 10; display: flex; align-items: flex-end; justify-content: center; }
+.scrim { position: absolute; inset: 0; border: 0; padding: 0; background: rgba(22, 24, 29, 0.4); cursor: pointer; }
+.sheet {
+  position: relative; width: 100%; max-width: 760px; display: grid; gap: 6px;
+  padding: 10px 16px calc(20px + env(safe-area-inset-bottom)); border-radius: 24px 24px 0 0;
+  background: var(--card); box-shadow: 0 -8px 30px rgba(22, 24, 29, 0.18); animation: sheet-up 180ms ease-out;
+}
+.grip { justify-self: center; width: 40px; height: 4px; border-radius: 2px; background: var(--line); margin-bottom: 6px; }
+.sheet-title { margin: 0 4px 6px; font-size: 17px; font-weight: 800; }
+.sheet-item {
+  display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 8px 12px;
+  border: 0; border-radius: 16px; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer;
+}
+.sheet-item:hover, .sheet-item:focus-visible { background: var(--fill); outline: none; }
+.sheet-item:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+.sheet-icon { display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 44px; height: 44px; border-radius: 14px; }
+.task-icon { background: var(--accent-soft); color: var(--accent-ink); }
+.block-icon { background: #e0e7ff; color: #3730a3; }
+.sheet-text { display: grid; gap: 2px; }
+.sheet-text strong { font-size: 16px; }
+.sheet-text span { font-size: 13px; color: var(--muted); }
+@keyframes sheet-up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .sheet { animation: none; } .fab { transition: none; } }
+@media (prefers-color-scheme: dark) { .block-icon { background: #312e81; color: #c7d2fe; } }

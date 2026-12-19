@@ -36,6 +36,7 @@
           <span id="earlier-h" class="earlier-title">Earlier today</span>
           <span class="earlier-sum">{earlierLabel}</span>
         </span>
+        <span lwc:if={earlierOpenCount} class="open-pill">{earlierOpenLabel}</span>
         <span class={earlierChevron} aria-hidden="true">⌄</span>
       </button>
       <ul lwc:if={earlierOpen} class="earlier-list">
@@ -146,13 +147,14 @@
     </section>
 
     <section lwc:if={hasMeetings} class="meetings" aria-labelledby="meet-h">
-      <h2 id="meet-h">Meetings</h2>
+      <h2 id="meet-h">Meetings today</h2>
       <ul class="meet-list">
         <template for:each={meetingsToday} for:item="m">
           <li key={m.id} class="meet">
-            <span class="m-time">{m.time}</span>
+            <span class="m-avatar" style={m.avatarStyle} aria-hidden="true">{m.initials}</span>
             <span class="m-body">
               <span class="m-title">{m.title}</span>
+              <span class="m-time">{m.time}</span>
               <span lwc:if={m.placeLabel} class="m-place-label">{m.placeLabel}</span>
               <span lwc:if={m.clash} class="m-clash">{m.clash}</span>
               <details class="m-more">
@@ -200,21 +202,23 @@
       </button>
       <template lwc:if={comingOpen} for:each={upcoming} for:item="u">
         <div key={u.id} class={u.cls}>
-          <div class="head">
-            <span class="label">{u.label}</span>
-            <span class="in">{u.inText}</span>
+          <span class="badge" style={u.badgeStyle} aria-hidden="true">{u.badge}</span>
+          <div class="up-body">
+            <div class="head">
+              <span class="label">{u.label}</span>
+              <span class="in">{u.inText}</span>
+            </div>
+            <div class="what">
+              <span class="title">{u.title}</span>
+              <span class="when">{u.time}</span>
+            </div>
+            <span class="task">{u.taskLine}</span>
+            <div lwc:if={u.beforeLine} class="before">
+              <strong>Before you start</strong>
+              <span>{u.beforeLine}</span>
+            </div>
+            <span lwc:if={u.afterLine} class="task"><strong>After:</strong> {u.afterLine}</span>
           </div>
-          <div class="what">
-            <span class="dot" style={u.dotStyle} aria-hidden="true"></span>
-            <span class="title">{u.title}</span>
-            <span class="when">{u.time}</span>
-          </div>
-          <span class="task">{u.taskLine}</span>
-          <div lwc:if={u.beforeLine} class="before">
-            <strong>Before you start</strong>
-            <span>{u.beforeLine}</span>
-          </div>
-          <span lwc:if={u.afterLine} class="task"><strong>After:</strong> {u.afterLine}</span>
         </div>
       </template>
     </section>

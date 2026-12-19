@@ -43,11 +43,13 @@
       </template>
 
       <template lwc:elseif={isTimetable}>
-        <app-timetable schedule={schedule} today={todayKey} now={now} onclose={handleBackToToday}></app-timetable>
+        <app-timetable schedule={schedule} today={todayKey} now={now} onclose={handleBackToToday}
+          oneditingchange={handleEditingChange}></app-timetable>
       </template>
 
       <template lwc:elseif={isTasks}>
-        <app-task-lists schedule={schedule} now={now} onclose={handleBackToToday}></app-task-lists>
+        <app-task-lists schedule={schedule} now={now} onclose={handleBackToToday}
+          oneditingchange={handleEditingChange}></app-task-lists>
       </template>
 
       <template lwc:elseif={isNotifications}>
@@ -90,6 +92,33 @@
         <app-profile user={user} first={profileFirst} onclose={handleProfileClose}></app-profile>
       </template>
     </main>
+
+    <button lwc:if={showFab} type="button" class="fab" aria-label={fabLabel} aria-haspopup={fabPopup}
+      aria-expanded={fabExpanded} onclick={handleFab}>
+      <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+        stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>
+    </button>
+    <div lwc:if={fabOpen} class="sheet-wrap">
+      <button type="button" class="scrim" aria-label="Close" onclick={handleFabClose}></button>
+      <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="create-h" onkeydown={handleSheetKey}>
+        <span class="grip" aria-hidden="true"></span>
+        <h2 id="create-h" class="sheet-title">Create</h2>
+        <button type="button" class="sheet-item new-task" onclick={handleNewTask}>
+          <span class="sheet-icon task-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"></path></svg>
+          </span>
+          <span class="sheet-text"><strong>Task</strong><span>A to-do for today, this week or later</span></span>
+        </button>
+        <button type="button" class="sheet-item new-block" onclick={handleNewBlock}>
+          <span class="sheet-icon block-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18M12 7v5l3 2"></path></svg>
+          </span>
+          <span class="sheet-text"><strong>Time block</strong><span>A slot in your routine, like Gym at 8:30</span></span>
+        </button>
+      </div>
+    </div>
 
     <nav lwc:if={isMainScreen} class="tabs" aria-label="Main">
       <template for:each={tabs} for:item="t">

@@ -135,7 +135,18 @@ export default class Shell extends LightningElement {
     // The browser tab names the screen, as on the web app (RT-29).
     const tab = this.user ? `${this.title} · Routine` : 'Routine';
     if (document.title !== tab) document.title = tab;
+    this.runPendingCreate();
+    // The Create sheet takes focus when it opens (RT-112).
+    if (this.fabOpen && !this.sheetFocused) {
+      this.sheetFocused = true;
+      const first = this.template.querySelector('.new-task');
+      if (first) first.focus();
+    } else if (!this.fabOpen) {
+      this.sheetFocused = false;
+    }
   }
+
+  sheetFocused = false;
 
   /** First run saves an empty timetable (RT-47); after that it reads what is stored. */
   async init(store) {
@@ -193,7 +204,80 @@ export default class Shell extends LightningElement {
   /** Show a screen; a tab's screen also becomes the tab to come back to. */
   open(screen) {
     if (MAIN.includes(screen)) this.tab = screen;
+    if (screen !== this.screen) this.childEditing = false;
     this.screen = screen;
+    this.fabOpen = false;
+  }
+
+  /* ---- The + button (RT-112): a task or a time block. ---- */
+  fabOpen = false;
+  /** Calendar or Tasks has an editor open: the + hides. */
+  childEditing = false;
+  /** What to open once the screen has rendered: 'task' or 'block'. */
+  pendingCreate = '';
+
+  get showFab() {
+    return (this.isToday || this.isTimetable || this.isTasks) && !this.childEditing && !this.fabOpen;
+  }
+
+  get fabLabel() {
+    return this.isTasks ? 'New task' : 'Create a task or time block';
+  }
+
+  get fabPopup() {
+    return this.isTasks ? null : 'dialog';
+  }
+
+  get fabExpanded() {
+    return this.isTasks ? null : String(this.fabOpen);
+  }
+
+  handleFab() {
+    if (this.isTasks) this.create('task');
+    else this.fabOpen = true;
+  }
+
+  handleFabClose() {
+    this.fabOpen = false;
+  }
+
+  handleSheetKey(event) {
+    if (event.key === 'Escape') this.fabOpen = false;
+  }
+
+  handleNewTask() {
+    this.create('task');
+  }
+
+  handleNewBlock() {
+    this.create('block');
+  }
+
+  /** @param {'task' | 'block'} kind */
+  create(kind) {
+    const screen = kind === 'task' ? 'tasks' : 'timetable';
+    this.pendingCreate = kind;
+    if (this.screen === screen) {
+      this.fabOpen = false;
+      this.runPendingCreate();
+    } else {
+      this.open(screen);
+    }
+  }
+
+  handleEditingChange(event) {
+    this.childEditing = !!event.detail.editing;
+  }
+
+  /** Opens the new task or block once its screen is on show. */
+  runPendingCreate() {
+    if (!this.pendingCreate) return;
+    const el = this.template.querySelector(this.pendingCreate === 'task' ? 'app-task-lists' : 'app-timetable');
+    if (!el) return;
+    const kind = this.pendingCreate;
+    this.pendingCreate = '';
+    if (kind === 'task') el.addTask();
+    else el.addBlock();
   }
 
   get isMainScreen() {
@@ -425,8 +509,8 @@ export default class Shell extends LightningElement {
     return this.now.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
   }
 
-  /** Today shows the date in its clock card; other views show it above the title. */
+  /** The date sits above the title, as on the design (RT-112); the full day is titled by it. */
   get showDate() {
-    return !this.isToday && !this.isFullDay && !this.isHistoryDay;
+    return !this.isFullDay && !this.isHistoryDay;
   }
 }

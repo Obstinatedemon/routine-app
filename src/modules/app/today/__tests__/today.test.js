@@ -1,5 +1,5 @@
 import { createElement } from 'lwc';
-import Today from 'app/today';
+import Today, { initialsOf } from 'app/today';
 import { SEED } from 'data/seed';
 import { ensureBlockIds, objectiveSummary } from 'data/model';
 import { getStore } from 'data/store';
@@ -78,6 +78,15 @@ describe('app-today', () => {
     expect(all(el, '.up .title')).toEqual(['Shower and morning skin care', 'Temple time']);
     expect(all(el, '.up .in')).toEqual(['in 1 h 10 min', 'in 1 h 25 min']);
     expect(all(el, '.up .task')[0]).toBe('Skin care · Cetaphil, Vitamin C, CeraVe, sunscreen; Triclenz on wash days · Hair wash: Triclenz');
+  });
+
+  it('starts each Coming up row with a badge of its start time in the block colour', () => {
+    const el = mount(new Date(2026, 11, 14, 9, 30));
+    expect(all(el, '.up .badge')).toEqual(['10:40', '10:55']);
+    const badge = $(el, '.up .badge');
+    expect(badge.getAttribute('aria-hidden')).toBe('true');
+    expect(badge.getAttribute('style')).toContain('color-mix');
+    expect($(el, '.up .dot')).toBeNull();
   });
 
   it('shows free time between blocks, with no progress bar', () => {
@@ -571,6 +580,7 @@ describe('earlier today, with details, remarks and files (RT-83)', () => {
     await flush();
     expect(text(el, '.earlier-title')).toBe('Earlier today');
     expect(text(el, '.earlier-sum')).toBe('3 blocks · 1 done');
+    expect(text(el, '.open-pill')).toBe('1 open'); // skipped counts as marked (RT-112)
     expect(head(el).getAttribute('aria-expanded')).toBe('false');
     expect($(el, '.earlier-list')).toBeNull();
     await click(head(el));
@@ -696,6 +706,9 @@ describe('meetings on Today (RT-35)', () => {
     await flush();
     expect(all(el, '.m-title')).toEqual(['Stand-up']);
     expect(text(el, '.m-time')).toBe('9:30 AM–10:00 AM');
+    expect(text(el, '.meetings h2')).toBe('Meetings today');
+    expect(text(el, '.m-avatar')).toBe('SU'); // initials, as on the design (RT-112)
+    expect($(el, '.m-avatar').getAttribute('aria-hidden')).toBe('true');
     expect(text(el, '.m-clash')).toBe('Clashes with Gym');
     expect($(el, '.m-join').getAttribute('href')).toBe('https://meet.google.com/a-b-c');
   });
@@ -772,5 +785,16 @@ describe('upcoming meetings (RT-102)', () => {
     const el = mount(new Date(2026, 11, 14, 9, 0));
     await flush();
     expect($(el, '.up-meetings')).toBeNull();
+  });
+});
+
+describe('initialsOf (RT-112)', () => {
+  it('takes the first letters of two words, or two letters of one', () => {
+    expect(initialsOf('Design review')).toBe('DR');
+    expect(initialsOf('one-to-one with Priya')).toBe('OT');
+    expect(initialsOf('Stand-up')).toBe('SU');
+    expect(initialsOf('Sync')).toBe('SY');
+    expect(initialsOf('')).toBe('?');
+    expect(initialsOf(undefined)).toBe('?');
   });
 });
