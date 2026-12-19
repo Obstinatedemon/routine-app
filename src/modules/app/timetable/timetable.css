@@ -97,3 +97,13 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   color: var(--ink); font: 16px var(--font);
 }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.chip { position: relative; }
+.m-dot { position: absolute; bottom: 4px; left: 50%; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: #2563eb; }
+.tt-meetings { margin-top: 14px; padding: 12px 14px; border-radius: 14px; background: #eff6ff; }
+.tt-m-head { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: #1e40af; }
+.tt-m-note { font-weight: 400; color: #64748b; }
+.tt-m-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.tt-meet { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; }
+.tt-m-time { font-size: 13px; color: #475569; font-variant-numeric: tabular-nums; }
+.tt-m-title { font-size: 15px; overflow-wrap: anywhere; }
+.tt-m-join { padding: 4px 12px; border-radius: 14px; background: #2563eb; color: #fff; font-size: 13px; font-weight: 600; text-decoration: none; }

@@ -58,7 +58,7 @@
       <div class="chips" role="group" aria-label="Day">
         <template for:each={days} for:item="d">
           <button key={d.day} type="button" class={d.cls} data-day={d.day}
-            aria-pressed={d.pressed} aria-label={d.label} onclick={handleDay}>{d.short}<span class="num">{d.num}</span></button>
+            aria-pressed={d.pressed} aria-label={d.label} onclick={handleDay}>{d.short}<span class="num">{d.num}</span><span lwc:if={d.hasMeeting} class="m-dot" aria-hidden="true"></span></button>
         </template>
       </div>
 
@@ -95,6 +95,18 @@
             </li>
           </template>
         </ul>
+        <div lwc:if={hasDayMeetings} class="tt-meetings" aria-label="Meetings on this day">
+          <p class="tt-m-head">Meetings · {dayMeetingsLabel} <span class="tt-m-note">from your calendar</span></p>
+          <ul class="tt-m-list">
+            <template for:each={dayMeetings} for:item="m">
+              <li key={m.id} class="tt-meet">
+                <span class="tt-m-time">{m.time}</span>
+                <span class="tt-m-title">{m.title}</span>
+                <a lwc:if={m.joinUrl} class="tt-m-join" href={m.joinUrl} target="_blank" rel="noopener noreferrer">Join</a>
+              </li>
+            </template>
+          </ul>
+        </div>
       </section>
       <p class="hint">Each change starts on the date you pick: today, or the first day of a later week. Earlier days keep the timetable they had. Open a block to add a task for that date only.</p>
 

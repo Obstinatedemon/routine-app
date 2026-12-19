@@ -1,5 +1,6 @@
 import { LightningElement, api } from 'lwc';
 import { getStore } from 'data/store';
+import { upcomingMeetingDays } from 'data/meetings';
 import { exportTimetable, importTimetable, readTimetable, saveBackup, timetableName, timetablePreview } from 'data/backup';
 import {
   WEEK, DEFAULT_WEEK_START, addDays, dayOf, weekOrder, applyChange, blocksForDay, dateRangeLabel, fmtDayDate, newTask
@@ -41,7 +42,8 @@ export default class Timetable extends LightningElement {
     const store = getStore();
     const offs = [
       store.subscribe('scheduleVersions', () => this.loadVersions()),
-      store.subscribe('items', () => this.loadDayItems())
+      store.subscribe('items', () => this.loadDayItems()),
+      store.subscribe('meetings', () => this.loadWeekMeetings())
     ];
     this.unsubscribe = () => offs.forEach((off) => off());
     this.loadVersions();
@@ -189,6 +191,43 @@ export default class Timetable extends LightningElement {
     }
   }
 
+  // ---- Meetings in the week (RT-104): shown, never part of the timetable ----
+
+  /** The week's meetings, and the first day of the week they were read for. */
+  weekMeetings = [];
+  meetingsWeek = '';
+
+  renderedCallback() {
+    if (this.meetingsWeek !== this.weekStartKey) this.loadWeekMeetings();
+  }
+
+  async loadWeekMeetings() {
+    const [from, to] = [this.weekStartKey, this.weekEndKey];
+    this.meetingsWeek = from;
+    try {
+      const list = (await getStore().listMeetings(from, to)).filter((m) => !m.deleted && m.placement !== 'hidden');
+      if (from === this.weekStartKey) this.weekMeetings = list;
+    } catch (e) {
+      console.error('Week meetings', e);
+    }
+  }
+
+  /** The chosen day's meetings, as on Today, by time. */
+  get dayMeetings() {
+    const date = this.selectedDate;
+    const day = upcomingMeetingDays(this.weekMeetings.filter((m) => m.date === date), addDays(date, -1))[0];
+    return day ? day.items : [];
+  }
+
+  get hasDayMeetings() {
+    return this.dayMeetings.length > 0;
+  }
+
+  get dayMeetingsLabel() {
+    const n = this.dayMeetings.length;
+    return n === 1 ? '1 meeting' : `${n} meetings`;
+  }
+
   disconnectedCallback() {
     if (this.unsubscribe) this.unsubscribe();
   }
@@ -263,8 +302,9 @@ export default class Timetable extends LightningElement {
       return {
         ...w,
         num: String(noonOf(key).getDate()),
-        label: `${w.long} ${dayMonth(key)}${today ? ', today' : ''}`,
+        label: `${w.long} ${dayMonth(key)}${today ? ', today' : ''}${this.weekMeetings.some((m) => m.date === key) ? ', has meetings' : ''}`,
         pressed: String(on),
+        hasMeeting: this.weekMeetings.some((m) => m.date === key),
         cls: ['chip', on ? 'on' : '', today ? 'today' : ''].filter(Boolean).join(' ')
       };
     });
