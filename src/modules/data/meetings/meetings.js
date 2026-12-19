@@ -3,11 +3,13 @@
 // device sees them, and shown in that day's plan. Meetings never change the
 // weekly timetable and never count towards streaks. Read-only: Routine never
 // writes to a calendar.
-import { dateKey, fmtClock, toMin } from 'data/model';
-import { phoneCalendarAccess, phoneCalendarsSupported, readPhoneEvents } from 'data/calendars';
+import { dateKey, fmtClock, newTask, toMin } from 'data/model';
+import { listPhoneCalendars, phoneCalendarAccess, phoneCalendarsSupported, readPhoneEvents } from 'data/calendars';
 
 /** Days ahead that are read, today included. */
-export const MEETING_DAYS = 14;
+/** Meetings are read this many days ahead, and MEETING_DAYS_BACK days back (RT-103). */
+export const MEETING_DAYS = 56;
+export const MEETING_DAYS_BACK = 28;
 
 /**
  * @typedef {{ id: string, updatedAt: number, deleted: boolean, source: 'phone' | 'google' | 'microsoft',
@@ -15,7 +17,7 @@ export const MEETING_DAYS = 14;
  *   allDay: boolean, title: string, joinUrl: string, placement?: string }} Meeting
  */
 
-const JOIN = /https:\/\/(?:teams\.microsoft\.com\/l\/meetup-join|teams\.live\.com\/meet|meet\.google\.com|[\w.-]*zoom\.us\/[jw]|[\w.-]*webex\.com\/(?:meet|join))[^\s"'<>)\]]*/i;
+const JOIN = /https:\/\/(?:teams\.microsoft\.com\/(?:l\/meetup-join|meet)\/|teams\.live\.com\/meet|meet\.google\.com|[\w.-]*zoom\.us\/[jw]|[\w.-]*webex\.com\/(?:meet|join))[^\s"'<>)\]]*/i;
 
 /**
  * The first Teams, Meet, Zoom or Webex link in any of the texts.
@@ -138,11 +140,17 @@ export async function syncPhoneMeetings(store, now = new Date()) {
   if (!phoneCalendarsSupported() || (await phoneCalendarAccess()) !== 'granted') return 0;
   const settings = await store.getSettings();
   const ids = (settings && settings.phoneCalendars) || [];
-  const from = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const from = new Date(now.getFullYear(), now.getMonth(), now.getDate() - MEETING_DAYS_BACK);
   const to = new Date(now.getFullYear(), now.getMonth(), now.getDate() + MEETING_DAYS);
   const events = await readPhoneEvents(ids, from, to);
   const titles = !(settings && settings.meetingTitles === false);
-  const fresh = meetingsFromEvents(events, 'phone', { titles });
+  // Which account each calendar belongs to, to show on the Meetings screen.
+  const accountOf = new Map();
+  try {
+    for (const g of await listPhoneCalendars()) for (const c of g.calendars) accountOf.set(c.id, g.account);
+  } catch { /* the names are only a label */ }
+  const fresh = meetingsFromEvents(events, 'phone', { titles })
+    .map((m) => (accountOf.get(m.calendarId) ? { ...m, account: accountOf.get(m.calendarId) } : m));
   let changed = await replaceMeetings(store, 'phone', fresh, dateKey(from), dateKey(new Date(to.getTime() - 1)));
   // A calendar switched off, or an account disconnected (RT-36): its meetings go everywhere.
   const chosen = new Set(ids);
@@ -153,6 +161,38 @@ export async function syncPhoneMeetings(store, now = new Date()) {
     }
   }
   return changed;
+}
+
+/**
+ * Turn a meeting into a task on its day, at its time, linked to it (RT-103).
+ * A meeting that already has a task gets no second one.
+ * @param {import('data/store').Store} store
+ * @param {Meeting} m
+ * @returns {Promise<import('data/model').Item | null>} the new task, or null if it had one
+ */
+export async function addMeetingTask(store, m) {
+  const existing = (await store.listItems('day', m.date)).find((i) => !i.deleted && i.meetingId === m.id);
+  if (existing) return null;
+  const [y, mo, d] = m.date.split('-').map(Number);
+  const task = /** @type {any} */ ({
+    ...newTask({ scope: 'day', d: new Date(y, mo - 1, d, 12), text: m.title, category: 'work' }),
+    date: m.date,
+    meetingId: m.id,
+    ...(m.allDay ? { allDay: true } : { startDate: m.date, startTime: m.start, endDate: m.date, endTime: m.end === '24:00' ? '23:59' : m.end }),
+    ...(m.joinUrl ? { joinUrl: m.joinUrl } : {})
+  });
+  await store.saveItem(task);
+  return task;
+}
+
+/**
+ * The ids of meetings that already have a task, between two dates.
+ * @param {import('data/store').Store} store
+ * @param {string} from
+ * @param {string} to
+ */
+export async function meetingTaskIds(store, from, to) {
+  return new Set((await store.listDatedItems(from, to)).filter((i) => !i.deleted && i.meetingId).map((i) => i.meetingId));
 }
 
 /** Where a meeting can go (RT-58). */

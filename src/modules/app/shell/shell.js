@@ -405,6 +405,10 @@ export default class Shell extends LightningElement {
     return this.screen === 'search';
   }
 
+  get isMeetings() {
+    return this.screen === 'meetings';
+  }
+
   get isAssistant() {
     return this.screen === 'assistant';
   }
@@ -426,6 +430,7 @@ export default class Shell extends LightningElement {
     if (this.isTasks) return 'Tasks';
     if (this.isGoals) return 'Goals';
     if (this.isNotifications) return 'Notifications';
+    if (this.isMeetings) return 'Meetings';
     if (this.isAssistant) return 'Assistant';
     if (this.isSettings) return 'Settings';
     if (this.isProfile) return 'Profile';

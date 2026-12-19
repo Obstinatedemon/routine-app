@@ -1,0 +1,50 @@
+<template>
+  <div class="page">
+    <header class="week-bar">
+      <button type="button" class="nav prev" aria-label="Previous week" onclick={handlePrev}>‹</button>
+      <div class="week-text">
+        <span class="week-label">{weekLabel}</span>
+        <span class="range">{rangeLabel} · {countLabel}</span>
+      </div>
+      <button type="button" class="nav next" aria-label="Next week" onclick={handleNext}>›</button>
+    </header>
+    <button lwc:if={notThisWeek} type="button" class="this-week" onclick={handleThisWeek}>Back to this week</button>
+
+    <p lwc:if={error} class="error" role="alert">{error}</p>
+    <p class="sr-only" aria-live="polite">{announcement}</p>
+
+    <template for:each={days} for:item="d">
+      <section key={d.key} class={d.cls} aria-label={d.label}>
+        <h2>{d.label}</h2>
+        <ul class="list">
+          <template for:each={d.items} for:item="m">
+            <li key={m.id} class={m.cls}>
+              <div class="row">
+                <span class="time">{m.time}</span>
+                <a lwc:if={m.joinUrl} class="join" href={m.joinUrl} target="_blank" rel="noopener noreferrer">Join</a>
+              </div>
+              <p class="title">{m.title}</p>
+              <p lwc:if={m.account} class="meta account">{m.account}</p>
+              <p lwc:if={m.clash} class="meta clash">{m.clash}</p>
+              <p lwc:if={m.placeLabel} class="meta place-label">{m.placeLabel}</p>
+              <div class="actions">
+                <button lwc:if={m.canAdd} type="button" class="add-task" data-id={m.id} aria-label={m.addLabel} onclick={handleAddTask}>+ Add as task</button>
+                <span lwc:if={m.added} class="task-added">✓ Task added</span>
+                <select class="place" data-id={m.id} aria-label={m.placeAria} onchange={handlePlacement}>
+                  <template for:each={m.options} for:item="o">
+                    <option key={o.value} value={o.value} selected={o.selected}>{o.label}</option>
+                  </template>
+                </select>
+              </div>
+            </li>
+          </template>
+        </ul>
+      </section>
+    </template>
+
+    <div lwc:if={isEmpty} class="empty">
+      <p class="empty-title">No meetings this week</p>
+      <p class="hint">Meetings come from the calendars you chose in Settings › Calendars, from 4 weeks back to 8 weeks ahead.</p>
+    </div>
+  </div>
+</template>

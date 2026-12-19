@@ -1,11 +1,12 @@
 import { createLocalStore } from 'data/store';
 import { phoneCalendarAccess, phoneCalendarsSupported, readPhoneEvents } from 'data/calendars';
-import { joinLinkOf, meetingRows, upcomingMeetingDays, meetingsFromEvents, placeMeeting, replaceMeetings, setPlacement, stableId, syncPhoneMeetings } from 'data/meetings';
+import { addMeetingTask, joinLinkOf, meetingRows, meetingTaskIds, upcomingMeetingDays, meetingsFromEvents, placeMeeting, replaceMeetings, setPlacement, stableId, syncPhoneMeetings } from 'data/meetings';
 
 jest.mock('data/calendars', () => ({
   phoneCalendarsSupported: jest.fn(() => true),
   phoneCalendarAccess: jest.fn(() => Promise.resolve('granted')),
-  readPhoneEvents: jest.fn(() => Promise.resolve([]))
+  readPhoneEvents: jest.fn(() => Promise.resolve([])),
+  listPhoneCalendars: jest.fn(() => Promise.resolve([{ account: 'me@work.com', kind: 'Microsoft', calendars: [{ id: 'c1', name: 'Calendar' }] }]))
 }));
 
 const at = (h, m = 0, day = 14) => new Date(2026, 11, day, h, m).getTime();
@@ -58,15 +59,16 @@ describe('meetings (RT-35)', () => {
     expect(save).toHaveBeenCalledTimes(3);
   });
 
-  it('reads the chosen phone calendars for two weeks from today', async () => {
+  it('reads the chosen phone calendars from 4 weeks back to 8 weeks ahead, with each calendar\'s account (RT-103)', async () => {
     await store.saveSettings({ id: 's', updatedAt: 1, deleted: false, phoneCalendars: ['c1'] });
     readPhoneEvents.mockResolvedValue([event()]);
     expect(await syncPhoneMeetings(store, new Date(2026, 11, 14, 8))).toBe(1);
     const [ids, from, to] = readPhoneEvents.mock.calls[0];
     expect(ids).toEqual(['c1']);
-    expect(from).toEqual(new Date(2026, 11, 14));
-    expect(to).toEqual(new Date(2026, 11, 28));
-    expect(await store.listMeetings('2026-12-14', '2026-12-14')).toHaveLength(1);
+    expect(from).toEqual(new Date(2026, 10, 16));
+    expect(to).toEqual(new Date(2027, 1, 8));
+    const [m] = await store.listMeetings('2026-12-14', '2026-12-14');
+    expect(m.account).toBe('me@work.com');
   });
 
   it('keeps titles out when meetings show as Busy only (RT-37)', async () => {
@@ -168,5 +170,27 @@ describe('upcoming meetings (RT-102)', () => {
     ]);
     expect(days[1].items[1]).toEqual({ id: 'b', title: 'Review', time: '3:00 PM–3:30 PM', joinUrl: 'https://teams.microsoft.com/l/x' });
     expect(days[2].items[0].time).toBe('All day');
+  });
+});
+
+describe('meetings screen helpers (RT-103)', () => {
+  const meeting = { id: 'mt1', updatedAt: 1, deleted: false, source: 'phone', calendarId: 'c1', eventId: 'e1', date: '2026-12-16',
+    start: '15:00', end: '15:30', allDay: false, title: 'Design review', joinUrl: 'https://teams.microsoft.com/meet/123?p=abc' };
+
+  it('finds new Teams links too', () => {
+    expect(joinLinkOf('Join: https://teams.microsoft.com/meet/2345678?p=XyZ now')).toBe('https://teams.microsoft.com/meet/2345678?p=XyZ');
+    expect(joinLinkOf('https://teams.microsoft.com/meeting-notes')).toBe('');
+  });
+
+  it('adds a meeting as a task on its day, at its time, only once', async () => {
+    const task = await addMeetingTask(store, meeting);
+    expect(task).toEqual(expect.objectContaining({ kind: 'task', scope: 'day', scopeKey: '2026-12-16', date: '2026-12-16', text: 'Design review',
+      startTime: '15:00', endTime: '15:30', meetingId: 'mt1', joinUrl: meeting.joinUrl, done: false }));
+    expect(await addMeetingTask(store, meeting)).toBeNull();
+    expect(await store.listItems('day', '2026-12-16')).toHaveLength(1);
+    expect([...(await meetingTaskIds(store, '2026-12-14', '2026-12-20'))]).toEqual(['mt1']);
+    const allDay = await addMeetingTask(store, { ...meeting, id: 'mt2', allDay: true, start: '00:00', end: '24:00' });
+    expect(allDay.allDay).toBe(true);
+    expect(allDay.startTime).toBeUndefined();
   });
 });
