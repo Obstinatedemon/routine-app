@@ -41,6 +41,7 @@ describe('app-today: no task list (RT-107)', () => {
 describe('app-task-lists: task editor (RT-55)', () => {
   async function mountLists() {
     const el = createElement('app-task-lists', { is: TaskLists });
+    el.startLevel = 'day'; // the Overview (RT-109) has its own tests
     el.schedule = schedule;
     el.now = mon;
     document.body.appendChild(el);

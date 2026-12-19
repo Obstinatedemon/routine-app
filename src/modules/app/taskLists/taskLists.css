@@ -130,3 +130,19 @@ input.round:checked {
 .btask input { width: 22px; height: 22px; margin: 0; flex-shrink: 0; }
 .btask.done .text { color: var(--muted); text-decoration: line-through; }
 .btask .when { text-decoration: none; }
+
+/* ---- Overview by when (RT-109), and the clean minimal look (RT-105). ---- */
+.card { border: 0; border-radius: var(--radius); background: var(--card); box-shadow: var(--shadow); }
+.level, .chip { border-radius: 999px; }
+.section { padding: 2px 4px 6px; }
+.sec-head {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 0 12px;
+  border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer;
+}
+.sec-head:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 12px; }
+.sec-title { flex-grow: 1; font-size: 15px; font-weight: 700; }
+.sec-title.overdue { color: #b45309; }
+.sec-count { font-size: 13px; font-weight: 600; color: var(--muted); }
+.chevron { display: inline-block; font-size: 18px; line-height: 1; color: var(--muted); transition: transform 150ms ease-out; }
+.chevron.open { transform: rotate(180deg); }
+@media (prefers-color-scheme: dark) { .sec-title.overdue { color: #fbbf24; } }

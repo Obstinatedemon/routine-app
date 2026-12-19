@@ -28,6 +28,7 @@ afterEach(() => {
 async function mount() {
   const schedule = await getStore().ensureSchedule('2026-12-14', SEED);
   const el = createElement('app-task-lists', { is: TaskLists });
+  el.startLevel = 'day'; // the Overview (RT-109) has its own tests
   el.schedule = schedule;
   el.now = NOW;
   document.body.appendChild(el);
@@ -64,7 +65,7 @@ describe('app-task-lists', () => {
 
   it('has four levels: Day, Month, Year and Anytime, with no Blocks level (RT-84)', async () => {
     const el = await mount();
-    expect($$(el, '.level').map((b) => b.textContent)).toEqual(['Day', 'Month', 'Year', 'Anytime']);
+    expect($$(el, '.level').map((b) => b.textContent)).toEqual(['Overview', 'Day', 'Month', 'Year', 'Anytime']);
   });
 
   it('adds a task to the day on show and saves it at that level', async () => {
@@ -188,12 +189,9 @@ describe('app-task-lists', () => {
     save.mockRestore();
   });
 
-  it('goes back to Today', async () => {
+  it('has no back link: the bottom tabs replace it (RT-105)', async () => {
     const el = await mount();
-    const close = jest.fn();
-    el.addEventListener('close', close);
-    $(el, '.back').click();
-    expect(close).toHaveBeenCalledTimes(1);
+    expect($(el, '.back')).toBeNull();
   });
 });
 
@@ -209,6 +207,7 @@ describe('app-task-lists: a day shows its block tasks too (RT-84)', () => {
       ? { ...b, objectives: [{ id: 'o1', text: 'Warm-up', subs: [] }, { id: 'o2', text: 'Stretching', subs: [] }] } : b)) };
     await getStore().saveSchedule(withTasks);
     const el = createElement('app-task-lists', { is: TaskLists });
+    el.startLevel = 'day'; // the Overview (RT-109) has its own tests
     el.schedule = withTasks;
     el.now = NOW;
     document.body.appendChild(el);
@@ -308,5 +307,80 @@ describe('app-task-lists: a day shows its block tasks too (RT-84)', () => {
     await level(el, 'month');
     expect($(el, '.block-tasks')).toBeNull();
     expect($(el, '.card-title')).toBeNull();
+  });
+});
+
+describe('app-task-lists: Overview by when (RT-109)', () => {
+  const item = (id, scope, scopeKey, text, over = {}) => ({ id, updatedAt: 1, deleted: false, kind: 'task', done: false,
+    scope, scopeKey, category: 'personal', text, ...over });
+  async function mountOverview() {
+    const schedule = await getStore().ensureSchedule('2026-12-14', SEED);
+    const el = createElement('app-task-lists', { is: TaskLists });
+    el.schedule = schedule;
+    el.now = NOW; // Monday 14 Dec 2026; the week runs to Sunday 20th
+    document.body.appendChild(el);
+    await flush();
+    return el;
+  }
+  const all = (el, sel) => [...el.shadowRoot.querySelectorAll(sel)];
+  const heads = (el) => all(el, '.sec-title').map((h) => h.textContent);
+  const section = (el, label) => all(el, '.section').find((s) => s.querySelector('.sec-title').textContent === label);
+  const rowTexts = (sec) => [...sec.querySelectorAll('.task .text')].map((t) => t.firstChild.textContent);
+
+  it('opens on the Overview, grouped Overdue, Today, This week, This month, This year, Later, Someday', async () => {
+    const store = getStore();
+    await store.saveItem(item('a', 'day', '2026-12-10', 'Clear emails'));
+    await store.saveItem(item('a2', 'day', '2026-12-11', 'Old done', { done: true }));
+    await store.saveItem(item('b', 'day', '2026-12-14', 'Call plumber'));
+    await store.saveItem(item('c', 'block', '2026-12-14|gym', 'Foam roll', { date: '2026-12-14', blockKey: 'gym' }));
+    await store.saveItem(item('d', 'day', '2026-12-18', 'Renew insurance'));
+    await store.saveItem(item('e', 'day', '2026-12-28', 'Send invoice'));
+    await store.saveItem(item('f', 'month', '2026-12', 'Plan trip'));
+    await store.saveItem(item('g', 'year', '2026', 'Health check'));
+    await store.saveItem(item('h', 'year', '2027', 'Learn to swim'));
+    await store.saveItem(item('i', 'global', 'global', 'Read more'));
+    await store.saveItem(item('n', 'day', '2026-12-14', 'A note', { kind: 'note' }));
+    const el = await mountOverview();
+    expect($(el, '.level.on').textContent).toBe('Overview');
+    expect(heads(el)).toEqual(['Overdue', 'Today', 'This week', 'This month', 'This year', 'Later', 'Someday']);
+    expect(rowTexts(section(el, 'Overdue'))).toEqual(['Clear emails']); // done ones from before today drop out
+    expect(rowTexts(section(el, 'Today'))).toEqual(['Call plumber', 'Foam roll']);
+    expect([...section(el, 'Today').querySelectorAll('.when')].map((w) => w.textContent)).toEqual(['under Gym']);
+    expect(rowTexts(section(el, 'This week'))).toEqual(['Renew insurance']);
+    expect(rowTexts(section(el, 'This month'))).toEqual(['Send invoice', 'Plan trip']);
+    expect(rowTexts(section(el, 'This year'))).toEqual(['Health check']);
+    expect(rowTexts(section(el, 'Later'))).toEqual(['Learn to swim']);
+    // Someday starts folded.
+    expect(section(el, 'Someday').querySelector('.sec-head').getAttribute('aria-expanded')).toBe('false');
+    expect(rowTexts(section(el, 'Someday'))).toEqual([]);
+    section(el, 'Someday').querySelector('.sec-head').click();
+    await flush();
+    expect(rowTexts(section(el, 'Someday'))).toEqual(['Read more']);
+    section(el, 'Today').querySelector('.sec-head').click();
+    await flush();
+    expect(rowTexts(section(el, 'Today'))).toEqual([]);
+    expect(section(el, 'Today').querySelector('.sec-count').textContent).toBe('2 left');
+  });
+
+  it('ticks a task where it is stored, and adds new ones to today', async () => {
+    await getStore().saveItem(item('d', 'day', '2026-12-18', 'Renew insurance'));
+    const el = await mountOverview();
+    const box = section(el, 'This week').querySelector('input');
+    box.checked = true;
+    box.dispatchEvent(new CustomEvent('change'));
+    await flush();
+    expect((await getStore().listItems('day', '2026-12-18'))[0].done).toBe(true);
+    expect(section(el, 'This week').querySelector('.sec-count').textContent).toBe('All done');
+    const form = $(el, '.card form.add');
+    form.querySelector('input').value = 'Buy milk';
+    form.dispatchEvent(new CustomEvent('submit'));
+    await flush();
+    expect((await getStore().listItems('day', '2026-12-14')).map((t) => t.text)).toEqual(['Buy milk']);
+  });
+
+  it('says so when there are no tasks', async () => {
+    const el = await mountOverview();
+    expect($(el, '.empty').textContent).toBe('No tasks yet. Add one below.');
+    expect($(el, '.period')).toBeNull();
   });
 });

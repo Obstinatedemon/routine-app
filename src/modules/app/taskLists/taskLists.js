@@ -1,20 +1,34 @@
 import { LightningElement, api } from 'lwc';
 import { getStore } from 'data/store';
 import {
-  CATEGORIES, addDays, blocksForDate, carryTask, categoryInfo, dateKey, fmtClock, itemScopeKey, newTask, periodTitle, shiftPeriod, taskWhen
+  CATEGORIES, DEFAULT_WEEK_START, addDays, blocksForDate, carryTask, categoryInfo, dateKey, fmtClock, fmtDayDate, itemScopeKey, monthKey,
+  newTask, periodTitle, shiftPeriod, taskWhen
 } from 'data/model';
 
 // The levels (FR-14): Day, Month and Year from the design; Anytime holds tasks
 // with no date (the global level). A day shows its block tasks too (RT-84), so
 // there is no separate Blocks level.
 const LEVELS = [
+  { id: 'overview', label: 'Overview' },
   { id: 'day', label: 'Day' },
   { id: 'month', label: 'Month' },
   { id: 'year', label: 'Year' },
   { id: 'global', label: 'Anytime' }
 ];
 
+/** The Overview's sections (RT-109), in order. Someday starts folded. */
+const SECTIONS = [
+  { id: 'overdue', label: 'Overdue' },
+  { id: 'today', label: 'Today' },
+  { id: 'week', label: 'This week' },
+  { id: 'month', label: 'This month' },
+  { id: 'year', label: 'This year' },
+  { id: 'later', label: 'Later' },
+  { id: 'someday', label: 'Someday' }
+];
+
 const ADD_LABEL = {
+  overview: 'Add a task for today',
   day: 'Add a task for this day',
   month: 'Add a task for this month',
   year: 'Add a task for this year',
@@ -30,8 +44,14 @@ export default class TaskLists extends LightningElement {
   @api schedule;
   /** The current time, from the shell's clock. */
   @api now = new Date();
+  /** The view to open on: the Overview (RT-109), or a level such as 'day'. */
+  @api startLevel = 'overview';
 
-  level = 'day';
+  level = 'overview';
+  /** Overview sections folded or open, by id (RT-109). */
+  sectionOpen = { someday: false };
+  /** The first day of the week from Settings, for This week. */
+  weekStart = DEFAULT_WEEK_START;
   /** Days, months or years away from the current one. */
   offset = 0;
   /** 'all' or a category id. */
@@ -67,6 +87,7 @@ export default class TaskLists extends LightningElement {
     const store = getStore();
     const offs = ['items', 'blockChecks', 'dayPlans', 'scheduleVersions'].map((c) => store.subscribe(c, () => this.load()));
     this.unsubscribe = () => offs.forEach((off) => off());
+    this.level = this.startLevel || 'overview';
     this.load();
   }
 
@@ -84,6 +105,13 @@ export default class TaskLists extends LightningElement {
   async load() {
     const turn = ++this.loads;
     const store = getStore();
+    if (this.level === 'overview') {
+      const [items, settings] = await Promise.all([store.listAllItems(), store.getSettings()]);
+      if (turn !== this.loads) return;
+      this.items = items.filter((i) => i.kind !== 'note' && !i.deleted);
+      if (settings && Number.isInteger(settings.weekStart)) this.weekStart = settings.weekStart;
+      return;
+    }
     if (this.level !== 'day') {
       const items = await store.listItems(this.level, itemScopeKey(this.level, this.periodDate));
       if (turn === this.loads) this.items = items;
@@ -113,6 +141,94 @@ export default class TaskLists extends LightningElement {
     this.offset = 0;
     this.items = [];
     this.load();
+  }
+
+  get isOverview() {
+    return this.level === 'overview';
+  }
+
+  /** Adding from the Overview puts the task on today. */
+  get addScope() {
+    return this.isOverview ? 'day' : this.level;
+  }
+
+  /** Which Overview section a task belongs in, or '' to leave it out. @param {any} t */
+  sectionOf(t) {
+    const today = dateKey(this.now);
+    const back = (this.now.getDay() - this.weekStart + 7) % 7;
+    const weekEnd = addDays(today, 6 - back);
+    const month = monthKey(this.now);
+    const year = String(this.now.getFullYear());
+    const late = (past) => (past ? (t.done ? '' : 'overdue') : null);
+    if (t.scope === 'global') return 'someday';
+    if (t.scope === 'year') return late(t.scopeKey < year) ?? (t.scopeKey === year ? 'year' : 'later');
+    if (t.scope === 'month') return late(t.scopeKey < month) ?? (t.scopeKey === month ? 'month' : t.scopeKey.startsWith(year) ? 'year' : 'later');
+    const date = t.scope === 'block' ? t.date : t.scopeKey;
+    if (!date) return '';
+    const past = late(date < today);
+    if (past !== null) return past;
+    if (date === today) return 'today';
+    if (date <= weekEnd) return 'week';
+    if (date.startsWith(month)) return 'month';
+    return date.startsWith(year) ? 'year' : 'later';
+  }
+
+  /** "Fri 18 Dec", "December", "2027"... for a task in the Overview. @param {any} t */
+  overviewWhen(t) {
+    const time = taskWhen(t);
+    if (t.scope === 'day' || t.scope === 'block') {
+      const date = t.scope === 'block' ? t.date : t.scopeKey;
+      const day = date === dateKey(this.now) ? '' : fmtDayDate(date);
+      const block = t.scope === 'block' ? this.blockTitle(t.blockKey) : '';
+      return [day, time, block ? `under ${block}` : ''].filter(Boolean).join(' · ');
+    }
+    if (t.scope === 'month') {
+      const [y, m] = t.scopeKey.split('-').map(Number);
+      return new Date(y, m - 1, 1, 12).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+    }
+    if (t.scope === 'year') return t.scopeKey;
+    return time;
+  }
+
+  /** @param {string} key */
+  blockTitle(key) {
+    const b = this.schedule && this.schedule.blocks && this.schedule.blocks.find((x) => x.key === key);
+    return b ? b.title : '';
+  }
+
+  get sections() {
+    const groups = Object.fromEntries(SECTIONS.map((s) => [s.id, []]));
+    this.items.filter((t) => this.matches(t.category)).forEach((t) => {
+      const id = this.sectionOf(t);
+      if (id) groups[id].push(t);
+    });
+    return SECTIONS.filter((s) => groups[s.id].length).map((s) => {
+      const list = groups[s.id].sort((a, b) => Number(a.done) - Number(b.done));
+      const open = this.sectionOpen[s.id] !== false;
+      const left = list.filter((t) => !t.done).length;
+      return {
+        ...s,
+        open,
+        expanded: String(open),
+        chevron: open ? 'chevron open' : 'chevron',
+        titleCls: s.id === 'overdue' ? 'sec-title overdue' : 'sec-title',
+        countText: left ? `${left} left` : 'All done',
+        rows: list.map((t) => ({ ...this.row(t), when: this.overviewWhen(t) }))
+      };
+    });
+  }
+
+  get overviewEmpty() {
+    return this.sections.length === 0;
+  }
+
+  handleSection(event) {
+    const id = event.currentTarget.dataset.id;
+    this.sectionOpen = { ...this.sectionOpen, [id]: this.sectionOpen[id] === false };
+  }
+
+  get showPeriod() {
+    return !this.isOverview;
   }
 
   get isDay() {
@@ -286,6 +402,14 @@ export default class TaskLists extends LightningElement {
     return !this.rows.length;
   }
 
+  get showEmpty() {
+    return !this.isOverview && this.isEmpty;
+  }
+
+  get showRows() {
+    return !this.isOverview && !this.isEmpty;
+  }
+
   get emptyText() {
     if (this.isDay && this.hasBlockTasks) return 'No extra tasks. Only these can move to the next day.';
     return this.category === 'all'
@@ -331,7 +455,7 @@ export default class TaskLists extends LightningElement {
     const text = input.value.trim();
     if (!text) return;
     const task = newTask({
-      scope: /** @type {any} */ (this.level),
+      scope: /** @type {any} */ (this.addScope),
       d: this.periodDate,
       text,
       category: this.category === 'all' ? 'personal' : this.category
@@ -394,7 +518,7 @@ export default class TaskLists extends LightningElement {
   /** A new task with all its details, for the period on show. */
   handleNewDetailed() {
     this.editing = newTask({
-      scope: /** @type {any} */ (this.level),
+      scope: /** @type {any} */ (this.addScope),
       d: this.periodDate,
       text: '',
       category: this.category === 'all' ? 'personal' : this.category
