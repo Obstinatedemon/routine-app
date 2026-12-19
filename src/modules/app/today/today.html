@@ -30,6 +30,57 @@
       <button type="button" class="add-first" onclick={handleAddFirst}>Add your first block</button>
     </section>
 
+    <section lwc:if={hasEarlier} class="earlier" aria-labelledby="earlier-h">
+      <button type="button" class="earlier-head" aria-expanded={earlierExpanded} onclick={handleEarlierToggle}>
+        <span class="earlier-text">
+          <span id="earlier-h" class="earlier-title">Earlier today</span>
+          <span class="earlier-sum">{earlierLabel}</span>
+        </span>
+        <span class={earlierChevron} aria-hidden="true">⌄</span>
+      </button>
+      <ul lwc:if={earlierOpen} class="earlier-list">
+        <template for:each={earlier} for:item="e">
+          <li key={e.key} class="e-item">
+            <button type="button" class="e-row" aria-expanded={e.expanded} aria-label={e.label} data-key={e.key} onclick={handleEarlierRow}>
+              <span class="dot" style={e.dotStyle} aria-hidden="true"></span>
+              <span class="e-text">
+                <span class="e-title">{e.title}</span>
+                <span class="e-meta">{e.time}<template lwc:if={e.summary}> · {e.summary}</template></span>
+              </span>
+              <span class={e.chipCls}>{e.chip}</span>
+              <span class={e.chevronCls} aria-hidden="true">⌄</span>
+            </button>
+            <div lwc:if={e.open} class="e-details">
+              <ul lwc:if={e.hasTasks} class="e-tasks" aria-label="Tasks">
+                <template for:each={e.tasks} for:item="t">
+                  <li key={t.id} class={t.cls}><span class="e-mark" aria-hidden="true">{t.mark}</span><span>{t.text}</span></li>
+                </template>
+              </ul>
+              <div lwc:if={e.pending} class="e-actions">
+                <button type="button" class="e-done" data-key={e.key} onclick={handleEarlierDone}>Mark done</button>
+                <label class="e-attach">
+                  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4zM12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 1 0 0-7"></path></svg>
+                  <span>Photo</span>
+                  <input type="file" class="sr-only e-photo" accept="image/*" data-key={e.key} aria-label={e.photoLabel} onchange={handleEarlierFiles}>
+                </label>
+                <label class="e-attach">
+                  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round"><path d="M16 7l-7 7a2 2 0 0 0 3 3l7-7a4 4 0 0 0-6-6l-7 7a6 6 0 0 0 9 9l6-6"></path></svg>
+                  <span>Doc</span>
+                  <input type="file" class="sr-only e-doc" accept={docAccept} data-key={e.key} aria-label={e.docLabel} onchange={handleEarlierFiles}>
+                </label>
+              </div>
+              <template lwc:else>
+                <app-block-note lwc:if={e.hasNote} log={e.log} label={e.title} data-key={e.key}></app-block-note>
+                <button type="button" class="e-undo" data-key={e.key} onclick={handleEarlierUndo}>Undo</button>
+              </template>
+            </div>
+          </li>
+        </template>
+      </ul>
+    </section>
+
     <section class="now" aria-labelledby="now-h">
       <div class="head">
         <h2 id="now-h">Now</h2>
@@ -143,7 +194,11 @@
     </section>
 
     <section lwc:if={hasUpcoming} class="upcoming" aria-label="Coming up">
-      <template for:each={upcoming} for:item="u">
+      <button type="button" class="up-head" aria-expanded={comingExpanded} onclick={handleComingToggle}>
+        <span class="up-head-title">Coming up</span>
+        <span class={comingChevron} aria-hidden="true">⌄</span>
+      </button>
+      <template lwc:if={comingOpen} for:each={upcoming} for:item="u">
         <div key={u.id} class={u.cls}>
           <div class="head">
             <span class="label">{u.label}</span>
@@ -164,68 +219,5 @@
       </template>
     </section>
 
-    <section lwc:if={hasEarlier} class="earlier" aria-labelledby="earlier-h">
-      <button type="button" class="earlier-head" aria-expanded={earlierExpanded} onclick={handleEarlierToggle}>
-        <span class="earlier-text">
-          <span id="earlier-h" class="earlier-title">Earlier today</span>
-          <span class="earlier-sum">{earlierLabel}</span>
-        </span>
-        <span class={earlierChevron} aria-hidden="true">⌄</span>
-      </button>
-      <ul lwc:if={earlierOpen} class="earlier-list">
-        <template for:each={earlier} for:item="e">
-          <li key={e.key} class="e-item">
-            <button type="button" class="e-row" aria-expanded={e.expanded} aria-label={e.label} data-key={e.key} onclick={handleEarlierRow}>
-              <span class="dot" style={e.dotStyle} aria-hidden="true"></span>
-              <span class="e-text">
-                <span class="e-title">{e.title}</span>
-                <span class="e-meta">{e.time}<template lwc:if={e.summary}> · {e.summary}</template></span>
-              </span>
-              <span class={e.chipCls}>{e.chip}</span>
-              <span class={e.chevronCls} aria-hidden="true">⌄</span>
-            </button>
-            <div lwc:if={e.open} class="e-details">
-              <ul lwc:if={e.hasTasks} class="e-tasks" aria-label="Tasks">
-                <template for:each={e.tasks} for:item="t">
-                  <li key={t.id} class={t.cls}><span class="e-mark" aria-hidden="true">{t.mark}</span><span>{t.text}</span></li>
-                </template>
-              </ul>
-              <button lwc:if={e.pending} type="button" class="e-done" data-key={e.key} onclick={handleEarlierDone}>Mark done</button>
-              <app-block-note lwc:if={e.log} log={e.log} editable label={e.title} data-key={e.key}
-                onsave={handleEarlierNote}></app-block-note>
-            </div>
-          </li>
-        </template>
-      </ul>
-    </section>
-
-    <section lwc:if={hasTasks} class="tasks" aria-labelledby="tasks-h">
-      <h2 id="tasks-h">Tasks today</h2>
-      <ul class="task-list">
-        <template for:each={taskRows} for:item="t">
-          <li key={t.id} class={t.cls}>
-            <label class="task-row">
-              <input type="checkbox" class="round" data-id={t.id} checked={t.done} onchange={handleTaskToggle} />
-              <span class="stack">
-                <span class="task-title">{t.text}</span>
-                <span class="task-meta">{t.meta}</span>
-                <span lwc:if={t.beforeLine} class="task-meta"><strong>Before:</strong> {t.beforeLine}</span>
-                <span lwc:if={t.afterLine} class="task-meta"><strong>After:</strong> {t.afterLine}</span>
-              </span>
-            </label>
-            <template lwc:if={t.asking}>
-              <form class="task-remark" data-id={t.id} onsubmit={handleTaskRemark}>
-                <label class="task-meta" for="task-remark">How did it go?</label>
-                <textarea id="task-remark" name="remark" rows="2" placeholder="A remark for this task"></textarea>
-                <div class="task-remark-actions">
-                  <button type="button" class="later" onclick={handleTaskRemarkSkip}>Skip</button>
-                  <button type="submit" class="save">Save remark</button>
-                </div>
-              </form>
-            </template>
-          </li>
-        </template>
-      </ul>
-    </section>
   </div>
 </template>

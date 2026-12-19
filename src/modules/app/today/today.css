@@ -209,3 +209,56 @@ input.round:checked {
 .up-toggle { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 44px; padding: 0; border: 0; background: none; color: var(--ink); font: 600 15px var(--font); cursor: pointer; }
 .up-toggle[aria-expanded='true'] .chev { transform: rotate(180deg); }
 .up-date { margin: 10px 0 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
+
+/* ---- Clean and minimal (RT-107): a plain clock on the page, a dark Now card,
+   white cards that fold away. Later rules win over the ones above. ---- */
+.clock { padding: 4px 4px 0; background: none; color: var(--ink); border-radius: 0; }
+@media (prefers-color-scheme: dark) {
+  .clock { background: none; }
+}
+.clock .date, .sec, .city { color: var(--muted); }
+.hm { font-size: 56px; font-weight: 800; letter-spacing: -2px; }
+.extra-clocks { border-top-color: var(--line); }
+.streak {
+  justify-self: start; padding: 4px 12px; border-radius: 999px;
+  background: var(--accent-soft); color: var(--accent-ink); font-size: 13px;
+}
+.zone-day { color: var(--accent-ink); }
+
+/* The Now card is dark in both schemes; its colours are set here so the
+   checklist and remark box inside it follow. */
+.now {
+  --ink: #ffffff; --muted: #b8bcc4; --line: #2c3036; --card: #1f2328; --bg: #1f2328; --fill: #2c3036;
+  --accent-ink: #fdba74;
+  gap: 12px; padding: 20px; border: 0; border-radius: var(--radius); background: #16181d; color: #fff;
+}
+@media (prefers-color-scheme: dark) {
+  .now { background: #1f2328; }
+}
+.now .title { font-size: 26px; font-weight: 800; letter-spacing: -0.4px; }
+.now .progress { height: 6px; background: #2c3036; }
+.now .fill { height: 6px; }
+.now .secondary { border: 0; background: #2c3036; color: #fff; }
+.primary, .secondary { border-radius: 16px; }
+
+.upcoming, .earlier, .meetings, .up-meetings { border: 0; border-radius: var(--radius); background: var(--card); box-shadow: var(--shadow); }
+.upcoming { padding: 4px 18px 6px; }
+.up-head {
+  display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 48px;
+  padding: 0; border: 0; background: none; color: var(--ink); font: 700 15px var(--font); cursor: pointer;
+}
+.up-head:focus-visible, .earlier-head:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+.up:first-of-type { border-top: 1px solid var(--line); }
+
+.e-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.e-done { min-height: 40px; border-radius: 999px; }
+.e-attach {
+  position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px;
+  border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--ink);
+  font: 600 14px var(--font); cursor: pointer;
+}
+.e-attach:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.e-undo {
+  justify-self: start; min-height: 40px; padding: 0 14px; border: 0; border-radius: 999px;
+  background: var(--fill); color: var(--ink); font: 600 14px var(--font); cursor: pointer;
+}

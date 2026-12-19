@@ -3,15 +3,14 @@ import { getStore } from 'data/store';
 import { currentCheckin, slotOf } from 'data/checkins';
 import { UPCOMING_DAYS, meetingRows, setPlacement, upcomingMeetingDays } from 'data/meetings';
 import {
-  blocksForDate, blockNotes, categoryInfo, currentAndNext, dateKey, dayOf, daySeconds, todayKey, fmtClock, fmtMinutes, plansByDate, taskWhen, todaysTasks, upcomingBlocks
+  blocksForDate, blockNotes, categoryInfo, currentAndNext, dateKey, dayOf, daySeconds, todayKey, fmtClock, fmtMinutes, plansByDate, todaysTasks, upcomingBlocks
 } from 'data/model';
 import { inARowText, loadOwnStreaks } from 'data/streaks';
 import { clockInfo } from 'data/clocks';
+import { ACCEPT, saveFile } from 'data/files';
 
 /** Checklist ids of today-only tasks start with this, so ticks know where to go. */
 const TODAY_TASK = 'task:';
-/** Ids of timetable tasks in Tasks today: "block:<blockKey>|<objectiveId>". */
-const BLOCK_TASK = 'block:';
 
 const STATUS_LINE = { done: 'Done ✓', skipped: 'Skipped' };
 /** How an earlier block stands (RT-83). */
@@ -44,6 +43,10 @@ export default class Today extends LightningElement {
   logByKey = {};
   /** Whether "Earlier today" is open, and which of its blocks are. */
   earlierOpen = false;
+  /** Coming up starts open and folds away (RT-107). */
+  comingOpen = true;
+  /** Documents for an earlier block: everything we accept except photos, which have their own button. */
+  docAccept = ACCEPT.split(',').filter((t) => t !== 'image/*').join(',');
   earlierKeys = {};
   /** Key of the block whose "Any remarks?" panel is open, or ''. */
   remarkOpenFor = '';
@@ -61,8 +64,6 @@ export default class Today extends LightningElement {
   plans = new Map();
   /** Today's tasks (RT-55): dated today, or on today's list. */
   tasks = [];
-  /** The task whose remark is being asked for. */
-  remarkFor = '';
   connected = false;
   unsubscribe;
   /** The friendly check-in on show (RT-69), and the part of the day it is for. */
@@ -147,80 +148,6 @@ export default class Today extends LightningElement {
     } catch (e) {
       console.error('Tasks', e);
     }
-  }
-
-  get hasTasks() {
-    return this.taskRows.length > 0;
-  }
-
-  /**
-   * The same tasks as Tasks › Day: each block's timetable tasks and the ones
-   * added for today, in block order, then the extra tasks (RT-86).
-   */
-  get taskRows() {
-    return [...this.blockTaskRows, ...this.extraRows];
-  }
-
-  get blockTaskRows() {
-    const seen = new Set();
-    const out = [];
-    this.blocks.filter((b) => b.id && !seen.has(b.key) && seen.add(b.key)).forEach((b) => {
-      const checked = this.checksByKey[b.key] || [];
-      const meta = `${b.title} · ${fmtClock(b.startMin)}`;
-      const row = (id, text, done) => ({
-        id, text, done, cls: done ? 'task-item done' : 'task-item', meta, beforeLine: '', afterLine: '', asking: false
-      });
-      (b.objectives || []).forEach((o) => out.push(row(`${BLOCK_TASK}${b.key}|${o.id}`, o.text, checked.includes(o.id))));
-      this.blockItems.filter((i) => i.blockKey === b.key).forEach((i) => out.push(row(i.id, i.text, Boolean(i.done))));
-    });
-    return out;
-  }
-
-  /** All-day first, then by time; before-steps until done, after-steps once done. */
-  get extraRows() {
-    return this.tasks.filter((t) => t.scope !== 'block').map((t) => ({
-      id: t.id,
-      text: t.text,
-      done: t.done,
-      cls: t.done ? 'task-item done' : 'task-item',
-      meta: [taskWhen(t) || 'Today', categoryInfo(t.category).label].join(' · '),
-      beforeLine: !t.done && t.before && t.before.length ? t.before.join(' · ') : '',
-      afterLine: t.done && t.after && t.after.length ? t.after.join(' · ') : '',
-      asking: this.remarkFor === t.id
-    }));
-  }
-
-  async handleTaskToggle(event) {
-    const id = event.target.dataset.id;
-    if (id.startsWith(BLOCK_TASK)) {
-      const [key, objectiveId] = id.slice(BLOCK_TASK.length).split('|');
-      await this.toggleCheck(key, objectiveId);
-      return;
-    }
-    if (this.blockItems.some((i) => i.id === id)) {
-      await this.toggleBlockItem(id);
-      return;
-    }
-    const task = this.tasks.find((t) => t.id === id);
-    if (!task) return;
-    const changed = { ...task, done: event.target.checked };
-    this.tasks = this.tasks.map((t) => (t.id === task.id ? changed : t));
-    // Ask for a remark when it was asked for (as for blocks, FR-34).
-    this.remarkFor = changed.done && task.askRemark ? task.id : '';
-    await getStore().saveItem(changed);
-  }
-
-  async handleTaskRemark(event) {
-    event.preventDefault();
-    const id = event.currentTarget.dataset.id;
-    const text = event.currentTarget.querySelector('textarea').value.trim();
-    const task = this.tasks.find((t) => t.id === id);
-    this.remarkFor = '';
-    if (task && text) await getStore().saveItem({ ...task, remark: text });
-  }
-
-  handleTaskRemarkSkip() {
-    this.remarkFor = '';
   }
 
   /** Today's meetings from the calendars (RT-35). */
@@ -637,9 +564,81 @@ export default class Today extends LightningElement {
         tasks,
         hasTasks: tasks.length > 0,
         pending: !status,
-        log
+        log,
+        hasNote: !!(log && (log.remark || files.length)),
+        photoLabel: `Add a photo to ${b.title}`,
+        docLabel: `Add a document to ${b.title}`
       };
     });
+  }
+
+  get comingExpanded() {
+    return String(this.comingOpen);
+  }
+
+  get comingChevron() {
+    return this.comingOpen ? 'chevron open' : 'chevron';
+  }
+
+  handleComingToggle() {
+    this.comingOpen = !this.comingOpen;
+  }
+
+  /**
+   * A photo or document for a block that was missed (RT-107): it counts as proof,
+   * so the block is marked done, late, with the file on its mark.
+   */
+  async handleEarlierFiles(event) {
+    const input = event.target;
+    const key = input.dataset.key;
+    const picked = [...(input.files || [])];
+    input.value = '';
+    if (!picked.length) return;
+    const b = this.blocks.find((x) => x.key === key);
+    const added = [];
+    const failed = [];
+    for (const f of picked) {
+      try {
+        added.push(await saveFile(f));
+      } catch (e) {
+        failed.push(e && e.message === 'too-big' ? `${f.name} is over 20 MB.` : `Couldn’t keep ${f.name}.`);
+      }
+    }
+    this.error = failed.join(' ');
+    if (!added.length) return;
+    const date = todayKey(this._now);
+    this.statusByKey = { ...this.statusByKey, [key]: 'done' };
+    try {
+      await getStore().setBlockStatus(date, key, 'done');
+      await this.loadMarks();
+      const log = this.logByKey[key];
+      if (log) await getStore().saveBlockLog({ ...log, attachments: [...(log.attachments || []), ...added], updatedAt: Date.now() });
+      await this.loadMarks();
+      this.announcement = b ? `${b.title} marked done with ${added.length === 1 ? 'a file' : `${added.length} files`}` : '';
+    } catch (e) {
+      this.error = 'Couldn’t save that. Try again.';
+      this.announcement = this.error;
+      await this.loadMarks();
+    }
+  }
+
+  /** Undo on an earlier block: back to not marked. */
+  async handleEarlierUndo(event) {
+    const key = event.currentTarget.dataset.key;
+    const b = this.blocks.find((x) => x.key === key);
+    const next = { ...this.statusByKey };
+    delete next[key];
+    this.statusByKey = next;
+    this.announcement = b ? `${b.title} back to not marked` : '';
+    this.error = '';
+    try {
+      await getStore().setBlockStatus(todayKey(this._now), key, null);
+      await this.loadMarks();
+    } catch (e) {
+      this.error = 'Couldn’t save that. Try again.';
+      this.announcement = this.error;
+      await this.loadMarks();
+    }
   }
 
   handleEarlierToggle() {
@@ -660,27 +659,6 @@ export default class Today extends LightningElement {
     this.error = '';
     try {
       await getStore().setBlockStatus(todayKey(this._now), key, 'done');
-    } catch (e) {
-      this.error = 'Couldn’t save that. Try again.';
-      this.announcement = this.error;
-      await this.loadMarks();
-    }
-  }
-
-  /** Saves an earlier block's remark and file references on its mark. */
-  async handleEarlierNote(event) {
-    const key = event.currentTarget.dataset.key;
-    const log = this.logByKey[key];
-    if (!log) return;
-    const { remark, attachments } = event.detail;
-    const next = { ...log, remark, attachments, updatedAt: Date.now() };
-    if (!remark) delete next.remark;
-    this.logByKey = { ...this.logByKey, [key]: next };
-    const { [key]: _was, ...rest } = this.remarkByKey;
-    this.remarkByKey = remark ? { ...rest, [key]: remark } : rest;
-    this.error = '';
-    try {
-      await getStore().saveBlockLog(next);
     } catch (e) {
       this.error = 'Couldn’t save that. Try again.';
       this.announcement = this.error;
