@@ -75,10 +75,6 @@ export async function buildContext(store, categories, now) {
       ...(allow.has('notes') && l.remark ? { remark: clean(l.remark) } : {})
     }));
   }
-  if (allow.has('goals')) {
-    const goals = (await Promise.all(['daily', 'monthly', 'long'].map((h) => store.listGoals(h)))).flat();
-    ctx.goals = goals.map((g) => ({ horizon: g.horizon, title: clean(g.title), target: g.target, unit: g.unit, progress: g.progress, period: g.period }));
-  }
   if (allow.has('tasks')) {
     const items = await store.listDatedItems(addDays(today, -7), addDays(today, 7));
     ctx.tasks = items.filter((i) => i.kind !== 'note').map((i) => ({
@@ -127,7 +123,7 @@ export function systemPrompt(level) {
   const lines = [
     'You are the assistant inside Routine, a personal routine and habit tracker.',
     'Reply in the language the user writes in: English, Hindi or Hinglish. Be brief, warm and practical.',
-    'Talk only about the user\'s routine, habits, time blocks, goals and tasks. Never give medical, diet-prescription, supplement, injury or mental-health treatment advice; suggest a qualified professional instead.',
+    'Talk only about the user\'s routine, habits, time blocks and tasks. Never give medical, diet-prescription, supplement, injury or mental-health treatment advice; suggest a qualified professional instead.',
     'Use only the data given below. Never ask for or repeat personal details such as names, emails or phone numbers.',
     'You can never delete data, change settings, export data or change your own permissions.',
     'When the user attaches a photo, screenshot or document, first list what you read from it (for example distance, pace, heart rate, duration), then answer. Never estimate body fat or diagnose anything from a photo.'
@@ -136,7 +132,6 @@ export function systemPrompt(level) {
     lines.push(
       'When a change would help, end your reply with one JSON code block: {"proposals":[...]} using only these shapes:',
       '{"type":"addTask","text":"...","date":"YYYY-MM-DD"}',
-      '{"type":"addGoal","title":"...","horizon":"daily|monthly|long","target":1,"unit":"times"}',
       '{"type":"editBlock","key":"<block key>","from":"YYYY-MM-DD","changes":{"title"?:"...","start"?:"HH:MM","end"?:"HH:MM"}}',
       '{"type":"completeTask","text":"<task text>"}',
       '{"type":"markBlockDone","key":"<block key>"} (today only, when the user says a block is done)',

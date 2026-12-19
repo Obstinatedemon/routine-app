@@ -3,33 +3,33 @@
   <template lwc:elseif={isSignedOut}>
     <app-sign-in></app-sign-in>
   </template>
-  <div lwc:else class="app" onpointerdown={handleEdgeDown} onpointermove={handleEdgeMove}
-    onpointerup={handleEdgeEnd} onpointercancel={handleEdgeEnd}>
+  <div lwc:else class="app">
     <header class="top">
-      <button type="button" class="icon menu" aria-label="Open menu" aria-haspopup="dialog"
-        aria-expanded={menuExpanded} onclick={handleMenu}>
+      <button lwc:if={isSubScreen} type="button" class="icon back" aria-label="Back" onclick={handleBack}>
         <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-          stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"></path></svg>
+          stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg>
       </button>
       <div class="heading">
         <p lwc:if={showDate} class="date">{dateLabel}</p>
         <h1>{title}</h1>
       </div>
-      <button lwc:if={isToday} type="button" class="icon search" aria-label="Search" title="Search" onclick={handleSearch}>
-        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-          stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 1 0 0-14M16 16l4 4"></path></svg>
-      </button>
-      <button lwc:if={isToday} type="button" class="icon bell" aria-label={bellLabel} title="Notifications" onclick={handleBell}>
-        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-          stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"></path></svg>
-        <span lwc:if={hasUnread} class="badge" aria-hidden="true">{unreadBadge}</span>
-      </button>
-      <button lwc:if={isToday} type="button" class="icon" aria-label="Full day" title="Full day" onclick={handleFullDay}>
-        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-          stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M8 14h3M8 17h6"></path>
-        </svg>
-      </button>
+      <template lwc:if={isMainScreen}>
+        <button lwc:if={isToday} type="button" class="icon round" aria-label="Full day" title="Full day" onclick={handleFullDay}>
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M8 14h3M8 17h6"></path>
+          </svg>
+        </button>
+        <button type="button" class="icon round search" aria-label="Search" title="Search" onclick={handleSearch}>
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 1 0 0-14M16 16l4 4"></path></svg>
+        </button>
+        <button type="button" class="icon round bell" aria-label={bellLabel} title="Notifications" onclick={handleBell}>
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"></path></svg>
+          <span lwc:if={hasUnread} class="badge" aria-hidden="true">{unreadBadge}</span>
+        </button>
+      </template>
     </header>
 
     <main class="view">
@@ -39,7 +39,7 @@
       </template>
 
       <template lwc:elseif={isFullDay}>
-        <app-day-list schedule={schedule} now={now} onclose={handleBackToToday}></app-day-list>
+        <app-day-list schedule={schedule} now={now} onclose={handleBack}></app-day-list>
       </template>
 
       <template lwc:elseif={isTimetable}>
@@ -51,19 +51,15 @@
       </template>
 
       <template lwc:elseif={isNotifications}>
-        <app-notifications now={now} onclose={handleBackToToday} onnavigate={handleNavigate}></app-notifications>
+        <app-notifications now={now} onclose={handleBack} onnavigate={handleNavigate}></app-notifications>
       </template>
 
       <template lwc:elseif={isSearch}>
-        <app-search schedule={schedule} now={now} onclose={handleBackToToday}></app-search>
-      </template>
-
-      <template lwc:elseif={isGoals}>
-        <app-goals now={now} onclose={handleBackToToday}></app-goals>
+        <app-search schedule={schedule} now={now} onclose={handleBack}></app-search>
       </template>
 
       <template lwc:elseif={isHistory}>
-        <app-history now={now} onopenday={handleOpenDay} onclose={handleBackToToday}></app-history>
+        <app-history now={now} onopenday={handleOpenDay} onclose={handleBack}></app-history>
       </template>
 
       <template lwc:elseif={isHistoryDay}>
@@ -74,12 +70,20 @@
         <app-meetings now={now}></app-meetings>
       </template>
 
+      <template lwc:elseif={isInsights}>
+        <app-insights now={now}></app-insights>
+      </template>
+
       <template lwc:elseif={isAssistant}>
         <app-assistant now={now} draft={assistantDraft} onnavigate={handleNavigate}></app-assistant>
       </template>
 
+      <template lwc:elseif={isYou}>
+        <app-you user={user} unread={unreadCount} onnavigate={handleNavigate} onsignout={handleSignOut}></app-you>
+      </template>
+
       <template lwc:elseif={isSettings}>
-        <app-settings onclose={handleBackToToday} onprofile={handleProfile}></app-settings>
+        <app-settings onclose={handleBack} onprofile={handleProfile}></app-settings>
       </template>
 
       <template lwc:elseif={isProfile}>
@@ -87,9 +91,16 @@
       </template>
     </main>
 
-    <template lwc:if={menuOpen}>
-      <app-nav-drawer current={menuCurrent} user={user}
-        onnavigate={handleNavigate} onclose={closeMenu} onsignout={handleSignOut}></app-nav-drawer>
-    </template>
+    <nav lwc:if={isMainScreen} class="tabs" aria-label="Main">
+      <template for:each={tabs} for:item="t">
+        <button key={t.id} type="button" class={t.cls} data-id={t.id} aria-current={t.ariaCurrent} onclick={handleTab}>
+          <span class="tab-icon">
+            <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d={t.icon}></path></svg>
+          </span>
+          <span class="tab-label">{t.label}</span>
+        </button>
+      </template>
+    </nav>
   </div>
 </template>

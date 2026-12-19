@@ -26,7 +26,6 @@ export const AI_PROVIDERS = {
 export const AI_CATEGORIES = [
   { id: 'timetable', label: 'Timetable', on: true },
   { id: 'history', label: 'Block history and streaks', on: true },
-  { id: 'goals', label: 'Goals', on: true },
   { id: 'tasks', label: 'Tasks', on: true },
   { id: 'notes', label: 'Notes and remarks', on: false },
   { id: 'meetings', label: 'Calendar meetings', on: false },

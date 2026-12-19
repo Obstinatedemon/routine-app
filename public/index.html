@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0f1113" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f6f5f2" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0e1012" media="(prefers-color-scheme: dark)">
   <title>Routine</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
@@ -14,37 +14,51 @@
        so every LWC component can use var(--ink) etc. */
     :root {
       color-scheme: light dark;
-      --bg: #ffffff;
-      --card: #f3f3f1;
-      --ink: #121417;
-      --muted: #5f6368;
-      --line: #e2e2de;
+      /* Clean and minimal (RT-105): a soft page, white cards that float on it,
+         hairline dividers, one accent. */
+      --bg: #f6f5f2;
+      --surface: #ffffff;
+      --card: #ffffff;
+      --fill: #efeee9;
+      --ink: #16181d;
+      --muted: #6b6f76;
+      --line: #e8e6e1;
       /* Accent from the UI design. White text on it passes WCAG AA (5.2:1). */
       --accent: #c2410c;
       /* Accent used as text or links on the page background. */
       --accent-ink: #c2410c;
+      --accent-soft: #fdf0e9;
       --danger: #b91c1c;
       --done: #1f9d55;
       --skip: #9aa0a6;
-      --radius: 18px;
+      --shadow: 0 1px 2px rgba(22, 24, 29, 0.04), 0 4px 16px rgba(22, 24, 29, 0.05);
+      --shadow-lg: 0 2px 6px rgba(22, 24, 29, 0.06), 0 12px 32px rgba(22, 24, 29, 0.08);
+      --radius: 20px;
+      --radius-sm: 12px;
+      --gap: 16px;
       --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     }
     @media (prefers-color-scheme: dark) {
       :root {
-        --bg: #0f1113;
-        --card: #1a1d21;
+        --bg: #0e1012;
+        --surface: #181b1f;
+        --card: #181b1f;
+        --fill: #22262b;
         --ink: #f2f2f0;
         --muted: #a0a4a8;
         --line: #2a2e33;
         /* #c2410c is too dark to read as text on the dark background. */
         --accent-ink: #fb923c;
+        --accent-soft: #2a1d16;
         --danger: #f87171;
+        --shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+        --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.4);
       }
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation: none !important; transition: none !important; }
     }
-    html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 16px/1.5 var(--font); }
+    html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 16px/1.5 var(--font); -webkit-font-smoothing: antialiased; }
     *, *::before, *::after { box-sizing: border-box; }
   </style>
 </head>

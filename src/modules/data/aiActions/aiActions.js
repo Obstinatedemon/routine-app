@@ -4,13 +4,11 @@
 // cannot edit; every applied change can be undone; any reply can be reported.
 import { AI_PROVIDERS, aiOf, canAsk, sendToProvider } from 'data/ai';
 import { applyChange, dateKey, newRecord, newTask, todaysTasks } from 'data/model';
-import { periodFor } from 'data/goals';
 import { buildContext, safetyReply, systemPrompt, useRequest } from 'data/assistant';
 
 /**
  * @typedef {{ type: 'addTask', text: string, date?: string }
  *   | { type: 'completeTask', text: string }
- *   | { type: 'addGoal', title: string, horizon: 'daily' | 'monthly' | 'long', target: number, unit: string }
  *   | { type: 'markBlockDone', key: string }
  *   | { type: 'editBlock', key: string, from: string, changes: { title?: string, start?: string, end?: string } }} Proposal
  */
@@ -34,7 +32,6 @@ export function validProposal(p) {
     case 'addTask': return text(p.text) && (p.date === undefined || DATE.test(p.date));
     case 'completeTask': return text(p.text);
     case 'markBlockDone': return text(p.key);
-    case 'addGoal': return text(p.title) && ['daily', 'monthly', 'long'].includes(p.horizon) && Number(p.target) > 0 && text(p.unit || 'times');
     case 'editBlock': {
       const c = p.changes || {};
       return text(p.key) && DATE.test(p.from) && Object.keys(c).length > 0
@@ -69,7 +66,6 @@ export function parseReply(text) {
 export function describe(p, version) {
   if (p.type === 'addTask') return { title: 'Add a task', before: '', after: `${p.text}${p.date ? ` (${p.date})` : ''}` };
   if (p.type === 'completeTask') return { title: 'Tick off a task', before: p.text, after: `${p.text} ✓` };
-  if (p.type === 'addGoal') return { title: 'Add a goal', before: '', after: `${p.title}: ${p.target} ${p.unit} (${p.horizon})` };
   const b = version && version.blocks.find((x) => x.key === p.key);
   if (p.type === 'markBlockDone') return { title: 'Mark a block done', before: b ? b.title : p.key, after: `${b ? b.title : p.key} ✓ done today` };
   const show = (x) => (x ? `${x.title}, ${x.start}${x.end ? `–${x.end}` : ''}` : p.key);
@@ -116,12 +112,6 @@ export async function applyProposal(store, p, provider, now = new Date()) {
     if (!t) throw new Error(`No open task “${p.text}” today.`);
     await store.saveItem({ ...t, done: true, updatedAt: Date.now() });
     return log(store, { provider, kind: 'change', summary: `Ticked off “${t.text}”`, undo: { type: 'reopenItem', item: t } });
-  }
-  if (p.type === 'addGoal') {
-    const goal = /** @type {any} */ (newRecord({ horizon: p.horizon, title: p.title.trim(), unit: p.unit || 'times', target: Number(p.target),
-      progress: 0, period: periodFor(p.horizon, now), auto: null, addedBy: 'ai' }));
-    await store.saveGoal(goal);
-    return log(store, { provider, kind: 'change', summary: `Added goal “${goal.title}”`, undo: { type: 'removeGoal', id: goal.id } });
   }
   if (p.type === 'markBlockDone') {
     const version = await store.getSchedule(today);

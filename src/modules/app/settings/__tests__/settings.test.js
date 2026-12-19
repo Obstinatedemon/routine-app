@@ -611,15 +611,15 @@ describe('app-settings: AI assistant (RT-64, RT-38, RT-39)', () => {
     await flush();
     expect(row(el, 'gemini').querySelector('.consent-text').textContent).toMatch(/^Routine will send the data you tick below to Google \(Gemini\)/);
     const boxes = [...row(el, 'gemini').querySelectorAll('.ai-cat')];
-    expect(boxes.filter((b) => b.checked).map((b) => b.dataset.category)).toEqual(['timetable', 'history', 'goals', 'tasks']);
+    expect(boxes.filter((b) => b.checked).map((b) => b.dataset.category)).toEqual(['timetable', 'history', 'tasks']);
     boxes.find((b) => b.dataset.category === 'notes').checked = true;
     boxes.find((b) => b.dataset.category === 'notes').dispatchEvent(new CustomEvent('change'));
     await flush();
     row(el, 'gemini').querySelector('.agree-ai').click();
     await flush();
     const consent = (await store.getSettings()).ai.consents.gemini;
-    expect(consent.categories).toEqual(['timetable', 'history', 'goals', 'tasks', 'notes']);
-    expect(row(el, 'gemini').querySelector('.ai-status').textContent).toMatch(/^Allowed on .*: 5 kinds of data$/);
+    expect(consent.categories).toEqual(['timetable', 'history', 'tasks', 'notes']);
+    expect(row(el, 'gemini').querySelector('.ai-status').textContent).toMatch(/^Allowed on .*: 4 kinds of data$/);
     row(el, 'gemini').querySelector('.revoke-ai').click();
     await flush();
     expect((await store.getSettings()).ai.consents.gemini).toBeUndefined();

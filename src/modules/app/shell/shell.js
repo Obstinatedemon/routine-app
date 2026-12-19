@@ -7,10 +7,15 @@ import { dateKey, setCategories, todayKey as dayKeyOf } from 'data/model';
 import { checkLaptopReminders, onReminderTap, syncReminders } from 'data/reminders';
 import { leaveApp, onBackButton } from 'data/device';
 
-/** A swipe right from the left edge this far opens the menu (RT-77). */
-const EDGE_OPEN_PX = 40;
-/** How far from the left edge such a swipe may start. */
-const EDGE_START_PX = 72;
+/** The bottom tabs (RT-105), in order. Each opens a main screen. */
+const TABS = [
+  { id: 'today', label: 'Today', icon: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z' },
+  { id: 'timetable', label: 'Calendar', icon: 'M4 6h16v14H4zM4 10h16M9 3v4M15 3v4' },
+  { id: 'tasks', label: 'Tasks', icon: 'M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2' },
+  { id: 'assistant', label: 'Assistant', icon: 'M4 5h16v11H9l-5 4z' },
+  { id: 'you', label: 'You', icon: 'M12 4a4 4 0 1 0 0 8 4 4 0 1 0 0-8M4 21c1-4 4-6 8-6s7 2 8 6' }
+];
+const MAIN = TABS.map((t) => t.id);
 
 export default class Shell extends LightningElement {
   // In LWC OSS every class field is reactive: reassigning it re-renders the template.
@@ -19,12 +24,10 @@ export default class Shell extends LightningElement {
   schedule = null;
   /** dateKey() the schedule was loaded for; a new day reloads it. */
   loadedFor = '';
-  /** The screen on show: 'today', 'fullDay' (opened from Today), 'timetable', 'tasks', 'goals', 'history', 'historyDay' or 'settings'. */
+  /** The screen on show: a tab's screen, or one opened from it (fullDay, search, settings...). */
   screen = 'today';
-  /** True while the side menu is open. */
-  menuOpen = false;
-  /** Set when the menu closes, so focus goes back to the menu button. */
-  refocusMenuButton = false;
+  /** The bottom tab last chosen: Back from a screen opened from it returns there. */
+  tab = 'today';
   /** undefined until Firebase says who is signed in, then a user or null. */
   user = undefined;
   timer;
@@ -64,7 +67,7 @@ export default class Shell extends LightningElement {
     this.stopBackButton = onBackButton(() => this.handleBackButton());
     this.stopReminderTap = onReminderTap(() => {
       this.screen = 'today';
-      this.menuOpen = false;
+      this.tab = 'today';
     });
     document.addEventListener('visibilitychange', this.onVisible);
     this.timer = setInterval(() => {
@@ -125,17 +128,13 @@ export default class Shell extends LightningElement {
     this.schedule = null;
     this.loadedFor = '';
     this.screen = 'today';
-    this.menuOpen = false;
+    this.tab = 'today';
   }
 
   renderedCallback() {
     // The browser tab names the screen, as on the web app (RT-29).
     const tab = this.user ? `${this.title} · Routine` : 'Routine';
     if (document.title !== tab) document.title = tab;
-    if (!this.refocusMenuButton) return;
-    this.refocusMenuButton = false;
-    const button = this.template.querySelector('.menu');
-    if (button) button.focus();
   }
 
   /** First run saves an empty timetable (RT-47); after that it reads what is stored. */
@@ -182,41 +181,34 @@ export default class Shell extends LightningElement {
     this.queueReminderSync(0);
   }
 
-  handleMenu() {
-    this.menuOpen = true;
+  get tabs() {
+    const on = this.isMainScreen ? this.screen : this.tab;
+    return TABS.map((t) => ({ ...t, cls: t.id === on ? 'tab current' : 'tab', ariaCurrent: t.id === on ? 'page' : null }));
   }
 
-  // ---- Swipe right from the left edge opens the menu (RT-77) ----
-
-  /** Where an edge swipe started, while one is under way. */
-  edgeStart = null;
-
-  /**
-   * Only a touch that starts near the left edge can open the menu. Android keeps
-   * the outermost strip for its Back gesture, so this reaches a little further in;
-   * taps there still reach the buttons underneath.
-   */
-  handleEdgeDown(event) {
-    this.edgeStart = !this.menuOpen && event.clientX <= EDGE_START_PX ? { x: event.clientX, y: event.clientY } : null;
+  handleTab(event) {
+    this.open(event.currentTarget.dataset.id);
   }
 
-  handleEdgeMove(event) {
-    const s = this.edgeStart;
-    if (!s) return;
-    const dx = event.clientX - s.x;
-    if (dx >= EDGE_OPEN_PX && dx > Math.abs(event.clientY - s.y)) {
-      this.edgeStart = null;
-      this.handleMenu();
-    }
+  /** Show a screen; a tab's screen also becomes the tab to come back to. */
+  open(screen) {
+    if (MAIN.includes(screen)) this.tab = screen;
+    this.screen = screen;
   }
 
-  handleEdgeEnd() {
-    this.edgeStart = null;
+  get isMainScreen() {
+    return MAIN.includes(this.screen);
   }
 
-  closeMenu() {
-    this.menuOpen = false;
-    this.refocusMenuButton = true;
+  get isSubScreen() {
+    return !this.isMainScreen;
+  }
+
+  /** The back arrow, and Back on Android, from a screen that isn't a tab. */
+  handleBack() {
+    if (this.screen === 'historyDay') this.handleBackToHistory();
+    else if (this.screen === 'profile') this.handleProfileClose();
+    else this.screen = this.tab;
   }
 
   /** A question to put in the Assistant box (a check-in's "Open chat"). */
@@ -224,8 +216,7 @@ export default class Shell extends LightningElement {
 
   handleNavigate(event) {
     this.assistantDraft = event.detail.draft || '';
-    this.screen = event.detail.screen;
-    this.closeMenu();
+    this.open(event.detail.screen);
   }
 
   /** History: a tapped day opens its blocks. */
@@ -244,27 +235,22 @@ export default class Shell extends LightningElement {
   }
 
   handleBackToToday() {
-    this.screen = 'today';
+    this.open('today');
   }
 
   /**
-   * Back: closes the menu, then whatever the screen has open (an editor, a
+   * Back: closes whatever the screen has open (an editor, a
    * form), then the screen itself. On Today, or the sign-in screen, it leaves the app.
    */
   handleBackButton() {
-    if (this.menuOpen) {
-      this.closeMenu();
+    if (!this.user || this.screen === 'today') {
+      leaveApp();
       return;
     }
-    if (this.user && this.screen !== 'today') {
-      const screen = this.template.querySelector('app-timetable, app-task-lists, app-goals, app-day-list');
-      if (screen && typeof screen.back === 'function' && screen.back()) return;
-      if (this.screen === 'historyDay') this.handleBackToHistory();
-      else if (this.screen === 'profile') this.handleProfileClose();
-      else this.handleBackToToday();
-      return;
-    }
-    leaveApp();
+    const screen = this.template.querySelector('app-timetable, app-task-lists, app-day-list');
+    if (screen && typeof screen.back === 'function' && screen.back()) return;
+    if (this.isMainScreen) this.open('today');
+    else this.handleBack();
   }
 
   handleFullDay() {
@@ -272,16 +258,11 @@ export default class Shell extends LightningElement {
   }
 
   async handleSignOut() {
-    this.menuOpen = false;
     try {
       await signOut();
     } catch (e) {
       console.error(e);
     }
-  }
-
-  get menuExpanded() {
-    return this.menuOpen ? 'true' : 'false';
   }
 
   get isCheckingUser() {
@@ -368,7 +349,8 @@ export default class Shell extends LightningElement {
 
   /** Saved, skipped or left: the first time goes on to Today, otherwise back to Settings. */
   handleProfileClose() {
-    this.screen = this.profileFirst ? 'today' : 'settings';
+    if (this.profileFirst) this.open('today');
+    else this.screen = 'settings';
     this.profileFirst = false;
   }
 
@@ -376,7 +358,7 @@ export default class Shell extends LightningElement {
     return this.screen === 'profile';
   }
 
-  /** Search opens from its icon on Today (RT-89). */
+  /** Search opens from its icon in the top bar (RT-89). */
   handleSearch() {
     this.screen = 'search';
   }
@@ -389,8 +371,12 @@ export default class Shell extends LightningElement {
     return this.screen === 'notifications';
   }
 
-  get isGoals() {
-    return this.screen === 'goals';
+  get isYou() {
+    return this.screen === 'you';
+  }
+
+  get isInsights() {
+    return this.screen === 'insights';
   }
 
   get isHistory() {
@@ -417,18 +403,12 @@ export default class Shell extends LightningElement {
     return this.screen === 'settings';
   }
 
-  /** The menu item to highlight: the full day belongs to Today. */
-  get menuCurrent() {
-    if (this.screen === 'fullDay') return 'today';
-    if (this.screen === 'profile') return 'settings';
-    return this.screen === 'historyDay' ? 'history' : this.screen;
-  }
-
   /** The full day is titled by its date, as on the design. */
   get title() {
-    if (this.isTimetable) return 'Week timetable';
+    if (this.isTimetable) return 'Calendar';
+    if (this.isYou) return 'You';
+    if (this.isInsights) return 'Insights';
     if (this.isTasks) return 'Tasks';
-    if (this.isGoals) return 'Goals';
     if (this.isNotifications) return 'Notifications';
     if (this.isMeetings) return 'Meetings';
     if (this.isAssistant) return 'Assistant';

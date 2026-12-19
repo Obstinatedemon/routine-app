@@ -35,6 +35,13 @@ jest.mock('data/reminders', () => ({
 
 const flush = async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); };
 const $ = (el, sel) => el.shadowRoot.querySelector(sel);
+/** Opens the You tab, then one of its rows (RT-105). */
+async function fromYou(el, id) {
+  $(el, '.tabs [data-id="you"]').click();
+  await flush();
+  $(el, 'app-you').shadowRoot.querySelector(`[data-id="${id}"]`).click();
+  await flush();
+}
 
 beforeEach(() => {
   localStorage.clear();
@@ -95,9 +102,7 @@ describe('app-shell: reminders', () => {
 
   it('opens Today when a reminder is tapped', async () => {
     const el = await mount();
-    $(el, '.menu').click();
-    await flush();
-    $(el, 'app-nav-drawer').dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'tasks' } }));
+    $(el, '.tabs [data-id="tasks"]').click();
     await flush();
     expect($(el, 'app-task-lists')).not.toBeNull();
     onReminderTap.mock.calls[0][0]();
@@ -113,13 +118,10 @@ describe('app-shell: reminders', () => {
     expect(syncReminders).toHaveBeenCalledTimes(2);
   });
 
-  it('opens Settings from the menu, and plans again when quiet hours change', async () => {
+  it('opens Settings from You, and plans again when quiet hours change', async () => {
     const el = await mount();
     jest.advanceTimersByTime(1500);
-    $(el, '.menu').click();
-    await flush();
-    $(el, 'app-nav-drawer').dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'settings' } }));
-    await flush();
+    await fromYou(el, 'settings');
     expect($(el, 'h1').textContent).toBe('Settings');
     expect($(el, 'app-settings')).not.toBeNull();
     await getStore().saveSettings({ id: 's', deleted: false, updatedAt: 0, quietHours: { on: true, from: '22:00', to: '07:00' } });
@@ -145,25 +147,17 @@ describe('app-shell: reminders', () => {
     expect($(el, '.bell')).toBeNull();
   });
 
-  it('opens Goals from the menu and goes back (RT-17)', async () => {
+  it('has no Goals screen any more (RT-105)', async () => {
     const el = await mount();
-    $(el, '.menu').click();
+    $(el, '.tabs [data-id="you"]').click();
     await flush();
-    $(el, 'app-nav-drawer').dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'goals' } }));
-    await flush();
-    expect($(el, 'h1').textContent).toBe('Goals');
-    expect($(el, 'app-goals')).not.toBeNull();
-    $(el, 'app-goals').dispatchEvent(new CustomEvent('close'));
-    await flush();
-    expect($(el, 'h1').textContent).toBe('Today');
+    expect($(el, 'app-you').shadowRoot.querySelector('[data-id="goals"]')).toBeNull();
+    expect($(el, '.tabs [data-id="goals"]')).toBeNull();
   });
 
-  it('opens History from the menu, a tapped day with its date as title, and goes back (RT-16)', async () => {
+  it('opens History from You, a tapped day with its date as title, and goes back (RT-16)', async () => {
     const el = await mount();
-    $(el, '.menu').click();
-    await flush();
-    $(el, 'app-nav-drawer').dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'history' } }));
-    await flush();
+    await fromYou(el, 'history');
     expect($(el, 'h1').textContent).toBe('History');
     $(el, 'app-history').dispatchEvent(new CustomEvent('openday', { detail: { date: '2026-12-11' } }));
     await flush();

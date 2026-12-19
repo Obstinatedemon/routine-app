@@ -9,28 +9,49 @@
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  padding: env(safe-area-inset-top) 16px calc(24px + env(safe-area-inset-bottom));
+  /* Room at the bottom for the tab bar (RT-105). */
+  padding: env(safe-area-inset-top) 16px calc(104px + env(safe-area-inset-bottom));
 }
 
-/* Header as on the design: menu button, title, then the screen's own actions. */
-.top { display: flex; align-items: center; gap: 12px; padding: 20px 0 12px; }
+/* Header: a large bold title, then round actions (RT-105). */
+.top { display: flex; align-items: center; gap: 8px; padding: 16px 0 14px; }
 .heading { flex-grow: 1; min-width: 0; }
 .icon {
   display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 44px; height: 44px;
-  border: 0; border-radius: 12px; background: var(--card); color: var(--ink);
+  border: 0; border-radius: 50%; background: none; color: var(--ink); cursor: pointer;
 }
+.icon:hover { background: var(--fill); }
+.icon.round { background: var(--card); box-shadow: var(--shadow); }
+.back { margin-left: -8px; }
 .icon:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.date { margin: 0; color: var(--muted); font-size: 14px; }
-h1 { margin: 2px 0 0; font-size: 34px; line-height: 1.05; overflow-wrap: anywhere; }
+.date { margin: 0; color: var(--muted); font-size: 13px; font-weight: 600; }
+h1 { margin: 0; font-size: 30px; font-weight: 800; letter-spacing: -0.6px; line-height: 1.15; overflow-wrap: anywhere; }
 
-.view { display: grid; gap: 12px; }
+.view { display: grid; gap: var(--gap); }
 
-/* Bell on Today with the unread count (RT-71) */
+/* Bell with the unread count (RT-71) */
 .bell { position: relative; }
 .badge {
-  position: absolute; top: 2px; right: 2px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px;
+  position: absolute; top: -2px; right: -2px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px;
   background: var(--accent); color: #fff; font: 700 11px/18px var(--font); text-align: center;
 }
 
-/* Up and down scrolls; sideways moves are ours, so a swipe from the left edge can open the menu (RT-77). */
-.app { touch-action: pan-y; }
+/* Bottom tab bar (RT-105), as in WhatsApp or Instagram. */
+.tabs {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+  max-width: 760px; margin: 0 auto;
+  padding: 6px 4px calc(8px + env(safe-area-inset-bottom));
+  background: var(--card); border-top: 1px solid var(--line);
+}
+.tab {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 56px;
+  border: 0; background: none; color: var(--muted); font: 700 11px var(--font); cursor: pointer;
+}
+.tab-icon {
+  display: flex; align-items: center; justify-content: center; width: 56px; height: 30px; border-radius: 999px;
+  transition: background-color 160ms ease-out;
+}
+.tab.current { color: var(--accent-ink); }
+.tab.current .tab-icon { background: var(--accent-soft); }
+.tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 12px; }
