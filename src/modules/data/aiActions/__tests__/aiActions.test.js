@@ -64,10 +64,10 @@ describe('proposals (RT-40)', () => {
 
   it('at Act, adds small things straight away, tagged Added by AI, and still asks for the rest', async () => {
     await setAi(grantConsent({ level: 'act' }, 'gemini', ['timetable', 'tasks']));
-    sendToProvider.mockResolvedValue('Done.\n```json\n{"proposals":[{"type":"addTask","text":"Drink water"},{"type":"addGoal","title":"Read","horizon":"monthly","target":4,"unit":"books"}]}\n```');
+    sendToProvider.mockResolvedValue('Done.\n```json\n{"proposals":[{"type":"addTask","text":"Drink water"},{"type":"editBlock","key":"gym","from":"2026-12-15","changes":{"start":"07:00"}},{"type":"addGoal","title":"Read","horizon":"monthly","target":4,"unit":"books"}]}\n```');
     const r = await ask(store, { text: 'Add drink water' }, now);
     expect(r.applied).toHaveLength(1);
-    expect(r.proposals.map((p) => p.type)).toEqual(['addGoal']);
+    expect(r.proposals.map((p) => p.type)).toEqual(['editBlock']); // goals are no longer proposed (RT-105)
     const [item] = await store.listItems('day', '2026-12-14');
     expect(item).toMatchObject({ text: 'Drink water', addedBy: 'ai' });
   });
@@ -81,29 +81,26 @@ describe('proposals (RT-40)', () => {
 });
 
 describe('activity log and undo (RT-41, RT-42)', () => {
-  it('logs every read and change, and undoes a task, a goal and a timetable change', async () => {
+  it('logs every read and change, and undoes a task and a timetable change', async () => {
     await setAi(grantConsent({ level: 'suggest' }, 'gemini', ['timetable']));
     sendToProvider.mockResolvedValue('Hi');
     await ask(store, { text: 'Hello' }, now);
 
     const task = await applyProposal(store, { type: 'addTask', text: 'Stretch' }, 'gemini', now);
-    const goal = await applyProposal(store, { type: 'addGoal', title: 'Run', horizon: 'monthly', target: 8, unit: 'runs' }, 'gemini', now);
     const edit = await applyProposal(store, { type: 'editBlock', key: 'gym', from: '2026-12-15', changes: { start: '07:00' } }, 'gemini', now);
     expect((await store.getSchedule('2026-12-15')).blocks.find((b) => b.key === 'gym').start).toBe('07:00');
     expect((await store.getSchedule('2026-12-14')).blocks.find((b) => b.key === 'gym').start).toBe('08:30');
 
     const log = await listLog(store);
-    expect(log.map((e) => e.kind)).toEqual(expect.arrayContaining(['read', 'change', 'change', 'change']));
+    expect(log.map((e) => e.kind)).toEqual(expect.arrayContaining(['read', 'change', 'change']));
     expect(log.find((e) => e.kind === 'read').summary).toBe('Gemini read: timetable');
 
     await undoChange(store, edit);
     expect((await store.getSchedule('2026-12-15')).blocks.find((b) => b.key === 'gym').start).toBe('08:30');
     await undoChange(store, task);
     expect(await store.listItems('day', '2026-12-14')).toEqual([]);
-    await undoChange(store, goal);
-    expect(await store.listGoals('monthly')).toEqual([]);
     const after = await listLog(store);
-    expect(after.filter((e) => e.kind === 'undo')).toHaveLength(3);
+    expect(after.filter((e) => e.kind === 'undo')).toHaveLength(2);
     expect(after.filter((e) => e.kind === 'change').every((e) => e.undone)).toBe(true);
   });
 

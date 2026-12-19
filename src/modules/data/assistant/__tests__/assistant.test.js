@@ -33,7 +33,7 @@ describe('what the AI sees (RT-45)', () => {
   });
 
   it('never puts the profile, account or ids in the prompt, whatever is allowed', async () => {
-    const ctx = await buildContext(store, ['timetable', 'history', 'goals', 'tasks', 'notes', 'meetings'], now);
+    const ctx = await buildContext(store, ['timetable', 'history', 'tasks', 'notes', 'meetings'], now);
     const payload = JSON.stringify(ctx);
     for (const secret of ['asha@example.com', '98765', 'Asha', 'Rao', '"id"', 'updatedAt', 'calendarId', 'eventId']) {
       expect(payload).not.toContain(secret);

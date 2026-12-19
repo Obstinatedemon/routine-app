@@ -104,11 +104,14 @@
               <span class="m-title">{m.title}</span>
               <span lwc:if={m.placeLabel} class="m-place-label">{m.placeLabel}</span>
               <span lwc:if={m.clash} class="m-clash">{m.clash}</span>
-              <select class="m-place" data-id={m.id} aria-label={m.placeAria} onchange={handlePlacement}>
-                <template for:each={m.options} for:item="o">
-                  <option key={o.value} value={o.value} selected={o.selected}>{o.label}</option>
-                </template>
-              </select>
+              <details class="m-more">
+                <summary>Move</summary>
+                <select class="m-place" data-id={m.id} aria-label={m.placeAria} onchange={handlePlacement}>
+                  <template for:each={m.options} for:item="o">
+                    <option key={o.value} value={o.value} selected={o.selected}>{o.label}</option>
+                  </template>
+                </select>
+              </details>
             </span>
             <a lwc:if={m.joinUrl} class="m-join" href={m.joinUrl} target="_blank" rel="noopener noreferrer">Join</a>
           </li>

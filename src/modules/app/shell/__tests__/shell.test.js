@@ -47,11 +47,15 @@ afterEach(() => {
   while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
 });
 
-/** The side menu's own shadow root, once open. */
-const drawer = (el) => $(el, 'app-nav-drawer');
-const inDrawer = (el, sel) => drawer(el).shadowRoot.querySelector(sel);
-async function openMenu(el) {
-  $(el, '.menu').click();
+/** Opens a bottom tab (RT-105). */
+async function tab(el, id) {
+  $(el, `.tabs [data-id="${id}"]`).click();
+  await flush();
+}
+/** Opens the You tab, then one of its rows. */
+async function fromYou(el, id) {
+  await tab(el, 'you');
+  $(el, 'app-you').shadowRoot.querySelector(`[data-id="${id}"]`).click();
   await flush();
 }
 
@@ -91,90 +95,87 @@ describe('app-shell', () => {
     expect(nowTitle(el)).toBe('Weights');
   });
 
-  it('has a menu button and no bottom tabs', async () => {
+  it('has bottom tabs instead of a side menu (RT-105)', async () => {
     const el = await mount();
-    expect($(el, '.tabs')).toBeNull();
-    expect($(el, '.menu').getAttribute('aria-label')).toBe('Open menu');
-    expect($(el, '.menu').getAttribute('aria-expanded')).toBe('false');
-    expect(drawer(el)).toBeNull();
+    expect($(el, '.menu')).toBeNull();
+    const tabs = [...el.shadowRoot.querySelectorAll('.tabs .tab')];
+    expect(tabs.map((t) => t.textContent.trim())).toEqual(['Today', 'Calendar', 'Tasks', 'Assistant', 'You']);
+    expect(tabs[0].getAttribute('aria-current')).toBe('page');
+    expect($(el, '.back')).toBeNull();
   });
 
-  it('opens the menu with Today highlighted and the signed-in account', async () => {
+  it('shows the signed-in account on You, with its tab highlighted', async () => {
     const el = await mount();
-    await openMenu(el);
-    expect(drawer(el)).not.toBeNull();
-    expect($(el, '.menu').getAttribute('aria-expanded')).toBe('true');
-    expect(drawer(el).current).toBe('today');
-    expect(drawer(el).user).toEqual(ME);
+    await tab(el, 'you');
+    expect($(el, 'h1').textContent).toBe('You');
+    expect($(el, 'app-you').user).toEqual(ME);
+    expect($(el, '.tabs [data-id="you"]').getAttribute('aria-current')).toBe('page');
+    expect($(el, '.tabs [data-id="today"]').getAttribute('aria-current')).toBeNull();
   });
 
-  it('goes to the week timetable from the menu, and back to Today', async () => {
+  it('goes to the calendar from its tab, and back to Today', async () => {
     const el = await mount();
-    await openMenu(el);
-    inDrawer(el, '[data-id="timetable"]').click();
-    await flush();
-    expect(drawer(el)).toBeNull();
-    expect($(el, 'h1').textContent).toBe('Week timetable');
+    await tab(el, 'timetable');
+    expect($(el, 'h1').textContent).toBe('Calendar');
     expect($(el, 'app-timetable')).not.toBeNull();
     expect($(el, '[aria-label="Full day"]')).toBeNull();
-
-    await openMenu(el);
-    expect(drawer(el).current).toBe('timetable');
-    inDrawer(el, '[data-id="today"]').click();
-    await flush();
+    await tab(el, 'today');
     expect($(el, 'h1').textContent).toBe('Today');
 
     // The timetable's own "‹ Today" link also goes back.
-    await openMenu(el);
-    inDrawer(el, '[data-id="timetable"]').click();
-    await flush();
+    await tab(el, 'timetable');
     $(el, 'app-timetable').dispatchEvent(new CustomEvent('close'));
     await flush();
     expect($(el, 'app-today')).not.toBeNull();
   });
 
-  it('opens Tasks from the menu, with today’s timetable, and goes back', async () => {
+  it('opens Tasks from its tab, with today’s timetable, and goes back', async () => {
     const el = await mount();
-    await openMenu(el);
-    inDrawer(el, '[data-id="tasks"]').click();
-    await flush();
+    await tab(el, 'tasks');
     expect($(el, 'h1').textContent).toBe('Tasks');
     const tasks = $(el, 'app-task-lists');
-    expect(tasks).not.toBeNull();
     expect(tasks.schedule).toEqual(await getStore().getSchedule('2026-12-14'));
-
-    await openMenu(el);
-    expect(drawer(el).current).toBe('tasks');
-    drawer(el).dispatchEvent(new CustomEvent('close'));
-    await flush();
     tasks.dispatchEvent(new CustomEvent('close'));
     await flush();
     expect($(el, 'h1').textContent).toBe('Today');
   });
 
-  it('opens Search from its icon on Today, not the menu, with today’s timetable, and goes back (RT-89)', async () => {
+  it('opens Search from the top bar of any tab, hides the tabs, and goes back to that tab (RT-89)', async () => {
     const el = await mount();
-    await openMenu(el);
-    expect(inDrawer(el, '[data-id="search"]')).toBeNull();
-    drawer(el).dispatchEvent(new CustomEvent('close'));
-    await flush();
+    await tab(el, 'tasks');
     $(el, '.top .search').click();
     await flush();
-    expect($(el, '.top .search')).toBeNull(); // only on Today
     expect($(el, 'h1').textContent).toBe('Search');
+    expect($(el, '.top .search')).toBeNull();
+    expect($(el, '.tabs')).toBeNull();
     const search = $(el, 'app-search');
     expect(search.schedule).toEqual(await getStore().getSchedule('2026-12-14'));
     search.dispatchEvent(new CustomEvent('close'));
     await flush();
-    expect($(el, 'h1').textContent).toBe('Today');
+    expect($(el, 'h1').textContent).toBe('Tasks');
+  });
+
+  it('goes back with the back arrow to the tab a screen was opened from', async () => {
+    const el = await mount();
+    await fromYou(el, 'notifications');
+    expect($(el, 'h1').textContent).toBe('Notifications');
+    $(el, '.back').click();
+    await flush();
+    expect($(el, 'h1').textContent).toBe('You');
+    expect($(el, '.tabs')).not.toBeNull();
+  });
+
+  it('opens Insights from You', async () => {
+    const el = await mount();
+    await fromYou(el, 'insights');
+    expect($(el, 'h1').textContent).toBe('Insights');
+    expect($(el, 'app-insights')).not.toBeNull();
   });
 
   it('names the screen in the browser tab (RT-29)', async () => {
     const el = await mount();
     expect(document.title).toBe('Today · Routine');
-    await openMenu(el);
-    inDrawer(el, '[data-id="tasks"]').click();
-    await flush();
+    await tab(el, 'tasks');
     expect(document.title).toBe('Tasks · Routine');
     setUser(null);
     await flush();
@@ -192,9 +193,7 @@ describe('app-shell', () => {
     await flush();
     expect($(el, 'h1').textContent).toBe('Today');
 
-    await openMenu(el);
-    inDrawer(el, '[data-id="settings"]').click();
-    await flush();
+    await fromYou(el, 'settings');
     $(el, 'app-settings').dispatchEvent(new CustomEvent('profile'));
     await flush();
     expect($(el, 'app-profile').first).toBe(false);
@@ -203,20 +202,16 @@ describe('app-shell', () => {
     expect($(el, 'h1').textContent).toBe('Settings');
   });
 
-  it('opens Meetings from the menu (RT-103)', async () => {
+  it('opens Meetings from You (RT-103)', async () => {
     const el = await mount();
-    await openMenu(el);
-    inDrawer(el, '[data-id="meetings"]').click();
-    await flush();
+    await fromYou(el, 'meetings');
     expect($(el, 'h1').textContent).toBe('Meetings');
     expect($(el, 'app-meetings')).not.toBeNull();
   });
 
-  it('opens the Assistant from the menu (RT-40)', async () => {
+  it('opens the Assistant from its tab (RT-40)', async () => {
     const el = await mount();
-    await openMenu(el);
-    inDrawer(el, '[data-id="assistant"]').click();
-    await flush();
+    await tab(el, 'assistant');
     expect($(el, 'h1').textContent).toBe('Assistant');
     expect($(el, 'app-assistant')).not.toBeNull();
   });
@@ -239,20 +234,8 @@ describe('app-shell', () => {
     await getStore().saveSettings({ id: 'asked', updatedAt: 1, deleted: false, profileAsked: true, dayStart: '04:00' });
     const el = await mount();
     expect(getDayStart()).toBe(0);
-    await openMenu(el);
-    inDrawer(el, '[data-id="tasks"]').click();
-    await flush();
+    await tab(el, 'tasks');
     expect($(el, 'app-task-lists').now.getDate()).toBe(15);
-  });
-
-  it('closes the menu and puts focus back on the menu button', async () => {
-    const el = await mount();
-    await openMenu(el);
-    drawer(el).dispatchEvent(new CustomEvent('close'));
-    await flush();
-    expect(drawer(el)).toBeNull();
-    expect(el.shadowRoot.activeElement).toBe($(el, '.menu'));
-    expect($(el, 'h1').textContent).toBe('Today');
   });
 
   it('shows nothing until it knows who is signed in', async () => {
@@ -277,13 +260,12 @@ describe('app-shell', () => {
     expect($(el, 'app-today').shadowRoot.querySelector('.first-block')).not.toBeNull(); // a new account starts empty (RT-47)
   });
 
-  it('signs out from the menu and goes back to the sign-in screen', async () => {
+  it('signs out from You and goes back to the sign-in screen', async () => {
     const el = await mount();
-    await openMenu(el);
-    inDrawer(el, '.signout').click();
+    await tab(el, 'you');
+    $(el, 'app-you').shadowRoot.querySelector('.signout').click();
     await flush();
     expect(signOut).toHaveBeenCalledTimes(1);
-    expect(drawer(el)).toBeNull();
 
     setUser(null); // what Firebase reports after signing out
     await flush();
@@ -328,9 +310,8 @@ describe('Android Back button (RT-76)', () => {
   const { leaveApp } = require('data/device');
   const back = async () => { mockBack(); await flush(); };
   const go = async (el, id) => {
-    await openMenu(el);
-    inDrawer(el, `[data-id="${id}"]`).click();
-    await flush();
+    if ($(el, `.tabs [data-id="${id}"]`)) await tab(el, id);
+    else await fromYou(el, id);
   };
   beforeEach(() => leaveApp.mockClear());
 
@@ -356,11 +337,10 @@ describe('Android Back button (RT-76)', () => {
     expect(leaveApp).not.toHaveBeenCalled();
   });
 
-  it('closes the menu first, and stays in the app', async () => {
+  it('goes from another tab to Today first, and stays in the app', async () => {
     const el = await mount();
-    await openMenu(el);
+    await tab(el, 'assistant');
     await back();
-    expect(drawer(el)).toBeNull();
     expect($(el, 'h1').textContent).toBe('Today');
     expect(leaveApp).not.toHaveBeenCalled();
   });
@@ -374,23 +354,10 @@ describe('Android Back button (RT-76)', () => {
     expect(tt.shadowRoot.querySelector('app-block-form')).not.toBeNull();
     await back();
     expect(tt.shadowRoot.querySelector('app-block-form')).toBeNull();
-    expect($(el, 'h1').textContent).toBe('Week timetable');
+    expect($(el, 'h1').textContent).toBe('Calendar');
     await back();
     expect($(el, 'h1').textContent).toBe('Today');
     expect(leaveApp).not.toHaveBeenCalled();
-  });
-
-  it('closes the goal form, then goes back to Today', async () => {
-    const el = await mount();
-    await go(el, 'goals');
-    const goals = $(el, 'app-goals');
-    goals.shadowRoot.querySelector('.add').click();
-    await flush();
-    expect(goals.shadowRoot.querySelector('form')).not.toBeNull();
-    await back();
-    expect(goals.shadowRoot.querySelector('form')).toBeNull();
-    await back();
-    expect($(el, 'h1').textContent).toBe('Today');
   });
 
   it('closes the task editor, then goes back to Today', async () => {
@@ -407,7 +374,7 @@ describe('Android Back button (RT-76)', () => {
     expect($(el, 'h1').textContent).toBe('Today');
   });
 
-  it('goes from a History day back to History, then to Today', async () => {
+  it('goes from a History day back to History, then to You, then to Today', async () => {
     const el = await mount();
     await go(el, 'history');
     $(el, 'app-history').dispatchEvent(new CustomEvent('openday', { detail: { date: '2026-12-10' } }));
@@ -416,48 +383,8 @@ describe('Android Back button (RT-76)', () => {
     await back();
     expect($(el, 'h1').textContent).toBe('History');
     await back();
+    expect($(el, 'h1').textContent).toBe('You');
+    await back();
     expect($(el, 'h1').textContent).toBe('Today');
-  });
-});
-
-describe('swipe from the left edge (RT-77)', () => {
-  const edge = async (el, type, x, y = 400) => {
-    const e = new CustomEvent(type);
-    e.clientX = x;
-    e.clientY = y;
-    $(el, '.app').dispatchEvent(e);
-    await flush();
-  };
-
-  it('opens the menu after a swipe right that starts near the left edge', async () => {
-    const el = await mount();
-    await edge(el, 'pointerdown', 30);
-    await edge(el, 'pointermove', 60);
-    expect(drawer(el)).toBeNull();
-    await edge(el, 'pointermove', 75);
-    expect(drawer(el)).not.toBeNull();
-  });
-
-  it('leaves swipes that start further in, or while the menu is open, alone', async () => {
-    const el = await mount();
-    await edge(el, 'pointerdown', 90);
-    await edge(el, 'pointermove', 200);
-    expect(drawer(el)).toBeNull();
-    await openMenu(el);
-    const opened = drawer(el);
-    await edge(el, 'pointerdown', 10);
-    await edge(el, 'pointermove', 100);
-    expect(drawer(el)).toBe(opened);
-  });
-
-  it('ignores a mostly vertical drag and a lift before the distance', async () => {
-    const el = await mount();
-    await edge(el, 'pointerdown', 4, 400);
-    await edge(el, 'pointermove', 50, 520);
-    expect(drawer(el)).toBeNull();
-    await edge(el, 'pointerup', 50, 520);
-    await edge(el, 'pointermove', 90, 400); // after the lift, a sideways move is not a swipe
-
-    expect(drawer(el)).toBeNull();
   });
 });

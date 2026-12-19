@@ -386,7 +386,6 @@ export default class Assistant extends LightningElement {
     const main = card && card.querySelector('.prop-main');
     if (main && main.value.trim()) {
       if (p.type === 'addTask' || p.type === 'completeTask') p.text = main.value.trim();
-      else if (p.type === 'addGoal') p.title = main.value.trim();
       else p.changes.title = main.value.trim();
     }
     const start = card && card.querySelector('.prop-start');

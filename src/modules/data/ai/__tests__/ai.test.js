@@ -44,8 +44,8 @@ describe('AI providers, keys and consent (RT-64, RT-38, RT-39)', () => {
     expect(canAsk(ai, 'gemini').reason).toMatch(/assistant is off/);
     ai = { ...ai, level: 'suggest' };
     expect(canAsk(ai, 'gemini').reason).toBe('Allow Gemini in Settings › AI assistant first.');
-    ai = grantConsent(ai, 'gemini', ['timetable', 'goals', 'nonsense'], 5);
-    expect(ai.consents.gemini).toEqual({ at: 5, categories: ['timetable', 'goals'] });
+    ai = grantConsent(ai, 'gemini', ['timetable', 'tasks', 'goals', 'nonsense'], 5);
+    expect(ai.consents.gemini).toEqual({ at: 5, categories: ['timetable', 'tasks'] }); // Goals are gone (RT-105)
     expect(canAsk(ai, 'gemini')).toEqual({ ok: true, reason: '' });
     ai = grantConsent(ai, 'openai', ['tasks']);
     expect(canAsk(ai, 'openai').reason).toBe('Add your OpenAI API key in Settings › AI assistant.');
