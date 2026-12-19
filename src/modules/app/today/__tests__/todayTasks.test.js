@@ -28,55 +28,13 @@ async function mountToday() {
   return el;
 }
 
-describe('app-today: tasks today (RT-55)', () => {
-  it('shows all-day and untimed tasks at the top, then timed ones in time order', async () => {
-    await getStore().saveItem(task({ text: 'Run errands', date: '2026-12-14', startDate: '2026-12-14', startTime: '17:00', endDate: '2026-12-14', endTime: '18:00' }));
-    await getStore().saveItem(task({ text: 'Pay bills', date: '2026-12-14', allDay: true, startDate: '2026-12-14', endDate: '2026-12-14' }));
-    await getStore().saveItem(task({ text: 'Old list task' }));
-    await getStore().saveItem(task({ text: 'Tomorrow', date: '2026-12-15', scopeKey: '2026-12-15', startDate: '2026-12-15', startTime: '08:00' }));
-    const el = await mountToday();
-    expect($$(el, '.task-title').map((t) => t.textContent)).toEqual(['Old list task', 'Pay bills', 'Run errands']);
-    expect($$(el, '.task-meta').map((t) => t.textContent)).toEqual(['Today · Personal', 'All day · Personal', '5:00 PM–6:00 PM · Personal']);
-  });
-
-  it('draws task checkboxes round (RT-80)', async () => {
-    await getStore().saveItem(task({ text: 'Pay bills' }));
-    const el = await mountToday();
-    expect($(el, '.task-row input').classList.contains('round')).toBe(true);
-  });
-
-  it('shows nothing when there are no tasks today', async () => {
+describe('app-today: no task list (RT-107)', () => {
+  it('leaves tasks to the Tasks tab', async () => {
+    await getStore().saveItem(task({ text: 'Call the plumber' }));
     const el = await mountToday();
     expect($(el, '.tasks')).toBeNull();
-  });
-
-  it('before-steps until done, after-steps and the remark prompt once ticked', async () => {
-    const t = task({ text: 'Plan', date: '2026-12-14', startDate: '2026-12-14', startTime: '20:00', before: ['Notes open'], after: ['Share it'], askRemark: true });
-    await getStore().saveItem(t);
-    const el = await mountToday();
-    expect($(el, '.task-item').textContent).toContain('Before: Notes open');
-    const box = $(el, '.task-row input');
-    box.checked = true;
-    box.dispatchEvent(new CustomEvent('change'));
-    await flush();
-    expect($(el, '.task-item').textContent).toContain('After: Share it');
-    expect($(el, '.task-item').textContent).not.toContain('Before:');
-    expect((await getStore().listItems('day', '2026-12-14'))[0].done).toBe(true);
-    $(el, '.task-remark textarea').value = 'Took 40 min';
-    $(el, '.task-remark').dispatchEvent(new CustomEvent('submit'));
-    await flush();
-    expect($(el, '.task-remark')).toBeNull();
-    expect((await getStore().listItems('day', '2026-12-14'))[0].remark).toBe('Took 40 min');
-  });
-
-  it('no remark prompt unless asked for', async () => {
-    await getStore().saveItem(task({ text: 'Quick', date: '2026-12-14', startDate: '2026-12-14' }));
-    const el = await mountToday();
-    const box = $(el, '.task-row input');
-    box.checked = true;
-    box.dispatchEvent(new CustomEvent('change'));
-    await flush();
-    expect($(el, '.task-remark')).toBeNull();
+    expect($$(el, '.task-row')).toEqual([]);
+    expect($(el, '.now')).not.toBeNull();
   });
 });
 
