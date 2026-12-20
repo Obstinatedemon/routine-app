@@ -107,12 +107,9 @@ describe('app-settings: quiet hours', () => {
     expect($(el, 'input[type="time"]')).toBeNull();
   });
 
-  it('goes back with close', async () => {
+  it('leaves going back to the header arrow, with no second back link (RT-116)', async () => {
     const el = await mount();
-    const onClose = jest.fn();
-    el.addEventListener('close', onClose);
-    $(el, '.back').click();
-    expect(onClose).toHaveBeenCalled();
+    expect($(el, '.back')).toBeNull();
   });
 });
 

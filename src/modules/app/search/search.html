@@ -3,8 +3,7 @@
     <app-task-editor task={editing} schedule={schedule} now={now} onclose={handleEditorClose}></app-task-editor>
   </template>
   <div lwc:else class="page">
-    <button type="button" class="back" onclick={handleBack}>‹ Today</button>
-    <label class="field">
+        <label class="field">
       <span class="sr-only">Search notes</span>
       <input type="search" class="query" value={query} placeholder="Search tasks and notes" autocomplete="off" oninput={handleInput} />
     </label>

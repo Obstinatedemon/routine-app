@@ -84,7 +84,7 @@ describe('app-profile (RT-93)', () => {
     expect(close).toHaveBeenCalled();
   });
 
-  it('opens a saved profile from Settings, with Back and no Skip', async () => {
+  it('opens a saved profile from Settings, with no Skip and no second back link (RT-116)', async () => {
     await store.saveSettings({ id: 's', updatedAt: 1, deleted: false, profile: { name: 'Asha', phone: '+919876543210', tz: 'Europe/London' } });
     const el = await mount();
     expect($(el, 'h2').textContent).toBe('Your profile');
@@ -92,10 +92,7 @@ describe('app-profile (RT-93)', () => {
     expect($(el, '[name="email"]').value).toBe('asha@example.com'); // not saved yet: from Google
     expect($(el, '[name="phone"]').value).toBe('+919876543210');
     expect($(el, '[name="tz"]').value).toBe('Europe/London');
-    const close = jest.fn();
-    el.addEventListener('close', close);
-    $(el, '.back').click();
-    expect(close).toHaveBeenCalled();
+    expect($(el, '.back')).toBeNull(); // the header arrow goes back
   });
 
   it('adds a shrunk photo, changes and removes it, and explains a file it cannot use', async () => {

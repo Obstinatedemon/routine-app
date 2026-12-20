@@ -51,6 +51,7 @@ describe('Insights (RT-67)', () => {
     const el = await mount();
     const gym = $(el, '.insight[data-cat="gym"]');
     expect(gym.querySelector('.line').textContent).toBe('1 of 6 done · 0 skipped');
+    expect(gym.querySelector('.meter span').style.width).toBe('17%'); // 1 of 6, as a bar (RT-116)
     const asked = jest.fn();
     el.addEventListener('ask', asked);
     gym.querySelector('.ask-about').click();
@@ -63,9 +64,10 @@ describe('Insights (RT-67)', () => {
 
   it('switches to this month, and links a card to History', async () => {
     const el = await mount();
-    $(el, '.period').value = 'month';
-    $(el, '.period').dispatchEvent(new CustomEvent('change'));
+    expect($(el, '.period-btn.on').textContent).toBe('Last 7 days');
+    $(el, '.period-btn[data-id="month"]').click();
     await flush();
+    expect($(el, '.period-btn[data-id="month"]').getAttribute('aria-pressed')).toBe('true');
     expect($(el, '.insight[data-cat="gym"] .line').textContent).toBe('1 of 12 done · 0 skipped');
     const go = jest.fn();
     el.addEventListener('navigate', go);
