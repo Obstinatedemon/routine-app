@@ -240,16 +240,6 @@ export default class BlockForm extends LightningElement {
     this.confirmDelete = false;
   }
 
-  get meetingsChecked() {
-    return String(!!this.draft.takesMeetings);
-  }
-
-  /** Meetings inside this block become its sub-tasks (RT-58). */
-  handleTakesMeetings() {
-    this.draft = { ...this.draft, takesMeetings: !this.draft.takesMeetings };
-    this.confirmDelete = false;
-  }
-
   handleOptional() {
     this.draft = { ...this.draft, optional: !this.draft.optional };
     this.confirmDelete = false;
@@ -282,7 +272,7 @@ export default class BlockForm extends LightningElement {
     if (!block.detail || !block.detail.trim()) delete block.detail;
     for (const k of ['objectives', 'before', 'after']) if (!block[k].length) delete block[k];
     if (!block.askRemark) delete block.askRemark;
-    if (!block.takesMeetings) delete block.takesMeetings;
+    delete block.takesMeetings; // meetings no longer go under blocks (RT-120)
     // Only "off" is stored; the lead time is kept, so switching back restores it.
     if (block.remind !== false) delete block.remind;
     // Only a choice other than the default is stored: alarm: true, or the minutes.

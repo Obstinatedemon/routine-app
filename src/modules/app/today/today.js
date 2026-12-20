@@ -234,11 +234,6 @@ export default class Today extends LightningElement {
     this.showHiddenMeetings = !this.showHiddenMeetings;
   }
 
-  /** Meetings placed under one block, for the Now card. */
-  meetingsIn(key) {
-    return this.meetingRowsAll.filter((m) => m.where === 'block' && m.blockKey === key);
-  }
-
   async handlePlacement(event) {
     const m = this.meetings.find((x) => x.id === event.target.dataset.id);
     if (!m) return;
@@ -460,11 +455,8 @@ export default class Today extends LightningElement {
       const notes = blockNotes(this.schedule, this.now, b);
       const mine = this.blockItems.filter((i) => i.blockKey === b.key);
       const status = this.statusByKey[b.key];
-      const meetings = this.meetingsIn(b.key);
       return {
         isBlock: true,
-        meetings,
-        hasMeetings: meetings.length > 0,
         isPending: !status,
         statusLine: (STATUS_LINE[status] || '') + (status === 'done' && this.remarkByKey[b.key] ? ` · Remark: ${this.remarkByKey[b.key]}` : ''),
         askingRemark: status === 'done' && this.remarkOpenFor === b.key,
