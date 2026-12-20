@@ -7,10 +7,6 @@ import { applyChange } from 'data/model';
 import { watchUser } from 'data/auth';
 import { checkLaptopReminders, onReminderTap, syncReminders } from 'data/reminders';
 import { syncPhoneMeetings } from 'data/meetings';
-import { syncLinkMeetings } from 'data/calendarLinks';
-import { LINK_REFRESH_MS } from 'app/shell';
-
-jest.mock('data/calendarLinks', () => ({ ...jest.requireActual('data/calendarLinks'), syncLinkMeetings: jest.fn(() => Promise.resolve(0)) }));
 
 jest.mock('data/meetings', () => ({
   syncPhoneMeetings: jest.fn(() => Promise.resolve(0)),
@@ -194,23 +190,5 @@ describe('meetings from the phone calendars (RT-35)', () => {
     await getStore().saveSettings({ id: 'asked', updatedAt: 5, deleted: false, profileAsked: true, phoneCalendars: ['1'] });
     jest.advanceTimersByTime(2000);
     expect(syncPhoneMeetings).toHaveBeenCalledTimes(2);
-  });
-});
-
-describe('meetings from calendar links (RT-117)', () => {
-  it('reads them on start, every 15 minutes while the app is in front, and stops when it closes', async () => {
-    const el = await mount();
-    jest.advanceTimersByTime(0);
-    expect(LINK_REFRESH_MS).toBe(15 * 60 * 1000);
-    expect(syncLinkMeetings).toHaveBeenCalledTimes(1);
-    jest.advanceTimersByTime(LINK_REFRESH_MS + 1); // the sync it queues runs a moment later
-    expect(syncLinkMeetings).toHaveBeenCalledTimes(2);
-    const visible = jest.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
-    jest.advanceTimersByTime(LINK_REFRESH_MS + 1);
-    expect(syncLinkMeetings).toHaveBeenCalledTimes(2);
-    visible.mockRestore();
-    el.remove();
-    jest.advanceTimersByTime(LINK_REFRESH_MS * 2);
-    expect(syncLinkMeetings).toHaveBeenCalledTimes(2);
   });
 });

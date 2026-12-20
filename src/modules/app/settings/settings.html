@@ -87,32 +87,6 @@
             <span class="track" aria-hidden="true"><span class="knob"></span></span>
           </button>
           <p class="hint">Routine only reads your calendars; it never changes them. To add a Google or Outlook account, add it in your phone’s Settings › Accounts (for Outlook, turn on “Sync calendars” in the Outlook app).</p>
-          <fieldset class="links">
-            <legend>Calendar links</legend>
-            <p class="hint">For a Google account you can’t add to this phone. In Google Calendar on a computer: Settings › the calendar › Integrate calendar › <strong>Secret address in iCal format</strong>. Copy it here. Routine reads it when you open the app and every 15 minutes while it’s open.</p>
-            <ul lwc:if={hasLinks} class="link-list">
-              <template for:each={linkRows} for:item="l">
-                <li key={l.id} class="link-row">
-                  <span class="link-text"><strong>{l.name}</strong><span class={l.statusCls}>{l.status}</span></span>
-                  <button type="button" class="later remove-link" data-id={l.id} aria-label={l.removeLabel} onclick={handleRemoveLink}>Remove</button>
-                </li>
-              </template>
-            </ul>
-            <button lwc:if={hasLinks} type="button" class="later read-links" disabled={linkBusy} onclick={handleReadLinks}>Read now</button>
-            <form class="link-form" onsubmit={handleAddLink} novalidate>
-              <label class="field">
-                <span>Name</span>
-                <input type="text" class="link-name" placeholder="Personal Gmail" autocomplete="off" />
-              </label>
-              <label class="field">
-                <span>Secret address in iCal format</span>
-                <input type="url" class="link-url" placeholder="https://calendar.google.com/calendar/ical/…/basic.ics" autocomplete="off" />
-              </label>
-              <p lwc:if={linkError} class="error link-error" role="alert">{linkError}</p>
-              <button type="submit" class="later add-link" disabled={linkBusy}>Add calendar link</button>
-            </form>
-            <p class="hint">Keep this link private: anyone who has it can see that calendar. It stays on this phone and is never sent to an AI. If it leaks, reset it in Google Calendar and add the new one.</p>
-          </fieldset>
         </template>
         <template lwc:else>
           <p class="hint web-cal">Connect Google or Microsoft accounts to see their meetings. Routine only reads them. On the web a sign-in lasts about an hour; then tap Refresh. The phone app reads the calendars on your phone.</p>
@@ -121,7 +95,6 @@
             <button lwc:if={microsoftReady} type="button" class="later connect-microsoft" data-provider="microsoft" onclick={handleConnect}>Connect Microsoft account</button>
           </div>
           <p lwc:if={noWebProviders} class="hint not-set-up">Calendar sign-in isn’t set up on this website yet.</p>
-          <p class="hint links-on-phone">Calendar links (a Google Calendar secret address) are added in the phone app; their meetings show here too.</p>
           <p lwc:if={webCalError} class="error web-cal-error" role="alert">{webCalError}</p>
           <template for:each={webGroups} for:item="g">
             <fieldset key={g.key} class="cal-group web-group">
