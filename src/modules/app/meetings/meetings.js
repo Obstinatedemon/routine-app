@@ -1,7 +1,7 @@
 import { LightningElement, api } from 'lwc';
 import { getStore } from 'data/store';
 import { DEFAULT_WEEK_START, addDays, blocksForDate, dateKey, plansByDate } from 'data/model';
-import { addMeetingTask, meetingRows, meetingTaskIds, setPlacement } from 'data/meetings';
+import { meetingRows, setPlacement } from 'data/meetings';
 
 const noonOf = (key) => {
   const [y, m, d] = key.split('-').map(Number);
@@ -23,10 +23,8 @@ export default class Meetings extends LightningElement {
   meetings = [];
   versions = [];
   plans = new Map();
-  withTask = new Set();
   loaded = false;
   error = '';
-  announcement = '';
   unsubscribe;
 
   connectedCallback() {
@@ -67,17 +65,15 @@ export default class Meetings extends LightningElement {
         this.weekStart = start;
         return this.load();
       }
-      const [meetings, versions, plans, withTask] = await Promise.all([
+      const [meetings, versions, plans] = await Promise.all([
         store.listMeetings(from, to),
         store.listSchedules(),
-        store.listDayPlans(from, to),
-        meetingTaskIds(store, from, to)
+        store.listDayPlans(from, to)
       ]);
       if (from !== this.firstDay) return undefined;
       this.meetings = meetings.filter((m) => !m.deleted);
       this.versions = versions.filter((v) => !v.deleted);
       this.plans = plansByDate(plans);
-      this.withTask = withTask;
       this.error = '';
     } catch (e) {
       console.error('Meetings', e);
@@ -153,32 +149,11 @@ export default class Meetings extends LightningElement {
         cls: key === this.today ? 'day today' : key < this.today ? 'day past' : 'day',
         items: rows.map((r) => {
           const m = byId.get(r.id);
-          const added = this.withTask.has(r.id);
-          return {
-            ...r,
-            account: m.account || '',
-            cls: r.hidden ? 'meet hidden' : 'meet',
-            added,
-            canAdd: !added,
-            addLabel: `Add “${r.title}” as a task`
-          };
+          return { ...r, account: m.account || '', cls: r.hidden ? 'meet hidden' : 'meet' };
         })
       });
     }
     return out;
-  }
-
-  async handleAddTask(event) {
-    const m = this.meetings.find((x) => x.id === event.currentTarget.dataset.id);
-    if (!m) return;
-    try {
-      await addMeetingTask(getStore(), m);
-      this.withTask = new Set([...this.withTask, m.id]);
-      this.announcement = `Added “${m.title}” to your tasks.`;
-    } catch (e) {
-      console.error('Meeting task', e);
-      this.error = 'Couldn’t add that task. Try again.';
-    }
   }
 
   async handlePlacement(event) {

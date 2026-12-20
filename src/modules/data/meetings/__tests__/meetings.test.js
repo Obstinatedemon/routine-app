@@ -1,6 +1,6 @@
 import { createLocalStore } from 'data/store';
 import { phoneCalendarAccess, phoneCalendarsSupported, readPhoneEvents } from 'data/calendars';
-import { addMeetingTask, joinLinkOf, meetingRows, meetingTaskIds, upcomingMeetingDays, meetingsFromEvents, replaceMeetings, setPlacement, stableId, syncPhoneMeetings } from 'data/meetings';
+import { joinLinkOf, meetingRows, upcomingMeetingDays, meetingsFromEvents, replaceMeetings, setPlacement, stableId, syncPhoneMeetings } from 'data/meetings';
 
 jest.mock('data/calendars', () => ({
   phoneCalendarsSupported: jest.fn(() => true),
@@ -175,23 +175,8 @@ describe('upcoming meetings (RT-102)', () => {
 });
 
 describe('meetings screen helpers (RT-103)', () => {
-  const meeting = { id: 'mt1', updatedAt: 1, deleted: false, source: 'phone', calendarId: 'c1', eventId: 'e1', date: '2026-12-16',
-    start: '15:00', end: '15:30', allDay: false, title: 'Design review', joinUrl: 'https://teams.microsoft.com/meet/123?p=abc' };
-
   it('finds new Teams links too', () => {
     expect(joinLinkOf('Join: https://teams.microsoft.com/meet/2345678?p=XyZ now')).toBe('https://teams.microsoft.com/meet/2345678?p=XyZ');
     expect(joinLinkOf('https://teams.microsoft.com/meeting-notes')).toBe('');
-  });
-
-  it('adds a meeting as a task on its day, at its time, only once', async () => {
-    const task = await addMeetingTask(store, meeting);
-    expect(task).toEqual(expect.objectContaining({ kind: 'task', scope: 'day', scopeKey: '2026-12-16', date: '2026-12-16', text: 'Design review',
-      startTime: '15:00', endTime: '15:30', meetingId: 'mt1', joinUrl: meeting.joinUrl, done: false }));
-    expect(await addMeetingTask(store, meeting)).toBeNull();
-    expect(await store.listItems('day', '2026-12-16')).toHaveLength(1);
-    expect([...(await meetingTaskIds(store, '2026-12-14', '2026-12-20'))]).toEqual(['mt1']);
-    const allDay = await addMeetingTask(store, { ...meeting, id: 'mt2', allDay: true, start: '00:00', end: '24:00' });
-    expect(allDay.allDay).toBe(true);
-    expect(allDay.startTime).toBeUndefined();
   });
 });

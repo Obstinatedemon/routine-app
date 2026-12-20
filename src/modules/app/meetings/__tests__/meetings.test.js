@@ -79,14 +79,11 @@ describe('Meetings screen (RT-103)', () => {
     expect($(el, '.week-label').textContent).toBe('This week');
   });
 
-  it('adds a meeting as a task once, and shows it was added', async () => {
+  it('offers no Add as task: meetings stay meetings (RT-121)', async () => {
     const el = await mount();
-    $(el, '.add-task[data-id="b"]').click();
-    await flush();
-    const tasks = await store.listItems('day', '2026-12-16');
-    expect(tasks.map((t) => [t.text, t.startTime, t.meetingId])).toEqual([['Stand-up', '09:00', 'b']]);
-    expect($(el, '.add-task[data-id="b"]')).toBeNull();
-    expect(texts(el, '.task-added')).toEqual(['✓ Task added']);
+    expect($(el, '.add-task')).toBeNull();
+    expect(el.shadowRoot.textContent).not.toMatch(/as task/i);
+    expect(await store.listItems('day', '2026-12-16')).toEqual([]);
   });
 
   it('follows the first day of the week from Settings', async () => {
