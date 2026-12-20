@@ -3,7 +3,7 @@
 // device sees them, and shown in that day's plan. Meetings never change the
 // weekly timetable and never count towards streaks. Read-only: Routine never
 // writes to a calendar.
-import { dateKey, fmtClock, newTask, toMin } from 'data/model';
+import { dateKey, fmtClock, toMin } from 'data/model';
 import { listPhoneCalendars, phoneCalendarAccess, phoneCalendarsSupported, readPhoneEvents } from 'data/calendars';
 
 /** Days ahead that are read, today included. */
@@ -161,38 +161,6 @@ export async function syncPhoneMeetings(store, now = new Date()) {
     }
   }
   return changed;
-}
-
-/**
- * Turn a meeting into a task on its day, at its time, linked to it (RT-103).
- * A meeting that already has a task gets no second one.
- * @param {import('data/store').Store} store
- * @param {Meeting} m
- * @returns {Promise<import('data/model').Item | null>} the new task, or null if it had one
- */
-export async function addMeetingTask(store, m) {
-  const existing = (await store.listItems('day', m.date)).find((i) => !i.deleted && i.meetingId === m.id);
-  if (existing) return null;
-  const [y, mo, d] = m.date.split('-').map(Number);
-  const task = /** @type {any} */ ({
-    ...newTask({ scope: 'day', d: new Date(y, mo - 1, d, 12), text: m.title, category: 'work' }),
-    date: m.date,
-    meetingId: m.id,
-    ...(m.allDay ? { allDay: true } : { startDate: m.date, startTime: m.start, endDate: m.date, endTime: m.end === '24:00' ? '23:59' : m.end }),
-    ...(m.joinUrl ? { joinUrl: m.joinUrl } : {})
-  });
-  await store.saveItem(task);
-  return task;
-}
-
-/**
- * The ids of meetings that already have a task, between two dates.
- * @param {import('data/store').Store} store
- * @param {string} from
- * @param {string} to
- */
-export async function meetingTaskIds(store, from, to) {
-  return new Set((await store.listDatedItems(from, to)).filter((i) => !i.deleted && i.meetingId).map((i) => i.meetingId));
 }
 
 /** A meeting is shown or hidden (RT-58); old placements under a block read as shown (RT-120). */

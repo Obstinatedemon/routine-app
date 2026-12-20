@@ -36,11 +36,6 @@
 }
 
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
-.add-task {
-  min-height: 36px; padding: 0 12px; border: 0; border-radius: 18px; background: var(--bg);
-  color: var(--accent); font: 600 14px var(--font); cursor: pointer;
-}
-.task-added { font-size: 14px; color: #15803d; font-weight: 600; }
 .place {
   min-height: 36px; max-width: 100%; padding: 0 10px; border: 0; border-radius: 18px;
   background: var(--bg); color: var(--muted); font: 13px var(--font);
@@ -56,7 +51,6 @@ button:focus-visible, a:focus-visible, select:focus-visible { outline: 2px solid
 
 /* ---- Clean and minimal (RT-110): floating cards, pill buttons. Later rules win. ---- */
 .meet { border: 0; border-radius: var(--radius); box-shadow: var(--shadow); }
-.add-task { border-radius: 999px; }
 .join { border-radius: 999px; }
 
 /* ---- As on the design (RT-116). ---- */
