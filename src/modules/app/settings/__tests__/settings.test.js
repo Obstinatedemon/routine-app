@@ -3,19 +3,10 @@ import Settings from 'app/settings';
 import { createLocalStore, setStore } from 'data/store';
 import { deleteAccount } from 'data/auth';
 import { allowPhoneCalendars, listPhoneCalendars, phoneCalendarAccess, phoneCalendarsSupported } from 'data/calendars';
-import { connectAccount, refreshAccount, removeAccountMeetings, syncWebMeetings, tokenFor } from 'data/webCalendars';
 
 jest.mock('data/auth', () => ({ deleteAccount: jest.fn() }));
 jest.mock('data/firebase', () => ({ firebaseApp: jest.fn() }));
 jest.mock('firebase/ai', () => ({ getAI: jest.fn(), getGenerativeModel: jest.fn(), GoogleAIBackend: jest.fn() }));
-jest.mock('data/webCalendars', () => ({
-  webCalendarsConfigured: jest.fn(() => true),
-  connectAccount: jest.fn(),
-  refreshAccount: jest.fn(),
-  removeAccountMeetings: jest.fn(() => Promise.resolve()),
-  syncWebMeetings: jest.fn(() => Promise.resolve({ changed: 0, needSignIn: [] })),
-  tokenFor: jest.fn(() => 'tok')
-}));
 jest.mock('data/calendars', () => ({
   phoneCalendarsSupported: jest.fn(() => false),
   phoneCalendarAccess: jest.fn(),
@@ -476,49 +467,13 @@ describe('app-settings: phone calendars (RT-33)', () => {
   ];
   afterEach(() => phoneCalendarsSupported.mockReturnValue(false));
 
-  it('connects Google and Microsoft accounts on the web, with the main calendar chosen (RT-34)', async () => {
-    connectAccount.mockResolvedValueOnce({ account: 'me@gmail.com', calendars: [
-      { id: 'primary-id', name: 'Me', color: '#123456', primary: true }, { id: 'hol', name: 'Holidays', color: '#654321', primary: false }] });
+  it('on the website, says meetings come from the phone: no Google or Microsoft sign-in (RT-119)', async () => {
     const el = await mount();
-    expect($(el, '.web-cal')).not.toBeNull();
-    $(el, '.connect-google').click();
-    await flush();
-    expect(connectAccount).toHaveBeenCalledWith('google');
-    expect((await store.getSettings()).webCalendars).toEqual([{ provider: 'google', account: 'me@gmail.com', calendars: [{ id: 'primary-id', name: 'Me' }] }]);
-    expect(syncWebMeetings).toHaveBeenCalled();
-    const boxes = [...el.shadowRoot.querySelectorAll('.web-cal-check')];
-    expect(boxes.map((b) => b.checked)).toEqual([true, false]);
-    boxes[1].checked = true;
-    boxes[1].dispatchEvent(new CustomEvent('change'));
-    await flush();
-    expect((await store.getSettings()).webCalendars[0].calendars.map((c) => c.id)).toEqual(['primary-id', 'hol']);
-  });
-
-  it('says plainly when an organisation must approve Routine (work accounts)', async () => {
-    connectAccount.mockRejectedValueOnce(new Error('Your organisation needs to approve Routine before it can read this calendar.'));
-    const el = await mount();
-    $(el, '.connect-microsoft').click();
-    await flush();
-    expect($(el, '.web-cal-error').textContent).toMatch(/organisation needs to approve Routine/);
-  });
-
-  it('offers Refresh when the sign-in hour is up, and Disconnect removes the account and its meetings (RT-36)', async () => {
-    await store.saveSettings({ id: 's', updatedAt: 1, deleted: false,
-      webCalendars: [{ provider: 'microsoft', account: 'me@work.com', calendars: [{ id: 'cal', name: 'Calendar' }] }] });
-    tokenFor.mockReturnValue('');
-    refreshAccount.mockResolvedValueOnce({ account: 'me@work.com', calendars: [{ id: 'cal', name: 'Calendar', color: '#111111' }] });
-    const el = await mount();
-    expect($(el, '.refresh-web').getAttribute('aria-label')).toBe('Sign in again to me@work.com');
-    tokenFor.mockReturnValue('tok');
-    $(el, '.refresh-web').click();
-    await flush();
-    expect(refreshAccount).toHaveBeenCalledWith('microsoft', 'me@work.com');
-    expect($(el, '.refresh-web')).toBeNull();
-    $(el, '.disconnect-web').click();
-    await flush();
-    expect(removeAccountMeetings).toHaveBeenCalledWith(expect.anything(), 'microsoft', 'me@work.com');
-    expect((await store.getSettings()).webCalendars).toEqual([]);
-    expect($(el, '.web-group')).toBeNull();
+    expect($(el, '.web-cal').textContent).toMatch(/calendars on your phone/);
+    expect($(el, '.connect-google')).toBeNull();
+    expect($(el, '.connect-microsoft')).toBeNull();
+    expect(el.shadowRoot.textContent).not.toMatch(/Connect (Google|Microsoft)/);
+    expect($(el, '.meeting-titles')).not.toBeNull();
   });
 
   it('asks for access, then lists calendars by account and saves the chosen ones', async () => {

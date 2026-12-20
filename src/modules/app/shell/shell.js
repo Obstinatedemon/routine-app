@@ -1,7 +1,6 @@
 import { LightningElement } from 'lwc';
 import { getStore } from 'data/store';
 import { syncPhoneMeetings } from 'data/meetings';
-import { syncWebMeetings } from 'data/webCalendars';
 import { signOut, watchUser } from 'data/auth';
 import { dateKey, setCategories, todayKey as dayKeyOf } from 'data/model';
 import { checkLaptopReminders, onReminderTap, syncReminders } from 'data/reminders';
@@ -172,7 +171,6 @@ export default class Shell extends LightningElement {
     clearTimeout(this.meetingTimer);
     this.meetingTimer = setTimeout(() => {
       syncPhoneMeetings(getStore()).catch((e) => console.error('Meetings', e));
-      syncWebMeetings(getStore()).catch((e) => console.error('Web meetings', e));
     }, delay);
   }
 
