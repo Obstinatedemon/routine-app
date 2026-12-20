@@ -85,12 +85,9 @@ describe('app-search (RT-22)', () => {
     console.error.mockRestore();
   });
 
-  it('goes back to Today', async () => {
+  it('leaves going back to the header arrow, with no second back link (RT-116)', async () => {
     const el = await mount();
-    const close = jest.fn();
-    el.addEventListener('close', close);
-    $(el, '.back').click();
-    expect(close).toHaveBeenCalled();
+    expect($(el, '.back')).toBeNull();
   });
 });
 

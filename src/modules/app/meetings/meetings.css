@@ -58,3 +58,11 @@ button:focus-visible, a:focus-visible, select:focus-visible { outline: 2px solid
 .meet { border: 0; border-radius: var(--radius); box-shadow: var(--shadow); }
 .add-task { border-radius: 999px; }
 .join { border-radius: 999px; }
+
+/* ---- As on the design (RT-116). ---- */
+.week-bar { grid-template-columns: 36px 1fr 36px; }
+.nav { width: 36px; height: 36px; font-size: 18px; box-shadow: var(--shadow); }
+.week-label { font-size: 15px; font-weight: 700; }
+.day h2 { font-size: 13px; font-weight: 700; letter-spacing: 0; text-transform: none; }
+.day.today h2 { color: var(--accent-ink); }
+.meet { border-radius: 20px; box-shadow: var(--shadow); }

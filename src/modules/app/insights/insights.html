@@ -1,13 +1,10 @@
 <template>
   <div class="insights">
-    <label class="field">
-      <span>Period</span>
-      <select class="period" onchange={handlePeriod}>
-        <template for:each={periodOptions} for:item="p">
-          <option key={p.id} value={p.id} selected={p.selected}>{p.label}</option>
-        </template>
-      </select>
-    </label>
+    <div class="period" role="group" aria-label="Period">
+      <template for:each={periodOptions} for:item="p">
+        <button key={p.id} type="button" class={p.cls} data-id={p.id} aria-pressed={p.pressed} onclick={handlePeriod}>{p.label}</button>
+      </template>
+    </div>
     <p lwc:if={error} class="error" role="alert">{error}</p>
     <p lwc:if={noStats} class="hint empty">No blocks in this period yet.</p>
 
@@ -18,6 +15,7 @@
             <span class="dot" style={c.dotStyle} aria-hidden="true"></span>{c.label}
           </button>
           <p class="line">{c.line}</p>
+          <div class="meter" aria-hidden="true"><span style={c.barStyle}></span></div>
           <p class="hint">{c.extra}</p>
           <div class="actions">
             <button type="button" class="primary ask-about" data-cat={c.category} onclick={handleAskAbout}>{c.askLabel}</button>

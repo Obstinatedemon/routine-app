@@ -35,3 +35,8 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* ---- Clean and minimal (RT-110): floating cards, pill buttons. Later rules win. ---- */
 .card { border: 0; border-radius: var(--radius); box-shadow: var(--shadow); }
+
+/* ---- As on the design (RT-116). ---- */
+.cell { border-radius: 10px; }
+.none { border: 0; background: color-mix(in srgb, var(--ink) 4%, var(--bg)); }
+.today { outline-color: var(--accent); }

@@ -1,7 +1,6 @@
 <template>
   <div class="page">
-    <button type="button" class="back" onclick={handleBack}>‹ Today</button>
-    <p lwc:if={error} class="error" role="alert">{error}</p>
+        <p lwc:if={error} class="error" role="alert">{error}</p>
 
     <input type="search" class="settings-search" value={settingsQuery} placeholder="Search settings" aria-label="Search settings"
       autocomplete="off" oninput={handleSettingsQuery} />

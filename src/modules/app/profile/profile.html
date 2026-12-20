@@ -1,7 +1,6 @@
 <template>
   <div class="page">
     <button lwc:if={first} type="button" class="back skip" onclick={handleSkip}>Skip for now</button>
-    <button lwc:else type="button" class="back" onclick={handleBack}>‹ Settings</button>
 
     <form class="card" onsubmit={handleSave} novalidate>
       <h2>{heading}</h2>

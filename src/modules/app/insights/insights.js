@@ -47,11 +47,17 @@ export default class Insights extends LightningElement {
   // ---- Insights (RT-67) ----
 
   get periodOptions() {
-    return PERIODS.map((p) => ({ ...p, selected: p.id === this.period }));
+    return PERIODS.map((p) => ({
+      ...p,
+      pressed: String(p.id === this.period),
+      cls: p.id === this.period ? 'period-btn on' : 'period-btn'
+    }));
   }
 
   handlePeriod(event) {
-    this.period = event.target.value;
+    const id = event.currentTarget.dataset.id;
+    if (id === this.period) return;
+    this.period = id;
     this.load();
   }
 
@@ -69,6 +75,7 @@ export default class Insights extends LightningElement {
       return {
         ...s,
         dotStyle: `background: ${s.color}`,
+        barStyle: `width: ${s.planned ? Math.round((s.done * 100) / s.planned) : 0}%; background: ${s.color}`,
         line: `${s.done} of ${s.planned} done · ${s.skipped} skipped`,
         extra: `${s.remarks} remark${s.remarks === 1 ? '' : 's'} · ${s.uploads} upload${s.uploads === 1 ? '' : 's'}`,
         askLabel: `Ask about ${s.label}`,
