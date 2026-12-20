@@ -174,22 +174,73 @@ async function checked(res, company) {
   if (res.status === 400 && company === 'Google') {
     const body = await res.json().catch(() => ({}));
     if (/API_KEY_INVALID|API key not valid/i.test(JSON.stringify(body))) throw new AiError(`${company} refused the API key. Check it in Settings › AI assistant.`, 'key');
-    throw new AiError(`${company} couldn’t answer. Try again.`, 'failed');
+    // The provider's own reason, for the log; it never holds the key or the prompt.
+    console.error('AI request refused', res.status, body && body.error && body.error.message);
+    throw new AiError(`${company} couldn’t answer (error 400). Try again.`, 'failed');
   }
   if (res.status === 401 || res.status === 403) throw new AiError(`${company} refused the API key. Check it in Settings › AI assistant.`, 'key');
   if (res.status === 429) throw new AiError(`${company} is busy, or your quota is used up. Try again later.`, 'busy');
-  if (!res.ok) throw new AiError(`${company} couldn’t answer. Try again.`, 'failed');
+  if (res.status >= 500) throw new AiError(`${company} is overloaded right now (error ${res.status}). Try again in a minute.`, 'busy');
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    console.error('AI request refused', res.status, body && body.error && body.error.message);
+    throw new AiError(`${company} couldn’t answer (error ${res.status}). Try again.`, 'failed');
+  }
   return res.json();
 }
 
 /**
+ * A conversation every provider accepts (RT-123): no empty messages (a reply
+ * that was only a proposal has no text), starting with the owner, and turns
+ * alternating, with back-to-back turns of one side joined.
+ * @param {AiMessage[]} messages
+ * @returns {AiMessage[]}
+ */
+export function cleanMessages(messages) {
+  /** @type {AiMessage[]} */
+  const out = [];
+  for (const m of messages) {
+    const text = (m.text || '').trim();
+    const images = m.images || [];
+    if (!text && !images.length) continue;
+    if (!out.length && m.role !== 'user') continue;
+    const last = out[out.length - 1];
+    if (last && last.role === m.role) {
+      out[out.length - 1] = { ...last, text: [last.text, text].filter(Boolean).join('\n\n'), images: [...(last.images || []), ...images] };
+    } else out.push({ role: m.role, text: text || 'What does this show?', ...(images.length ? { images } : {}) });
+  }
+  return out;
+}
+
+/**
  * Send a conversation to one provider and return its text reply. Callers check
- * canAsk first; this never logs the key or the messages.
+ * canAsk first; this never logs the key or the messages. An overloaded
+ * provider is tried once more after a moment.
  * @param {AiProvider} provider
  * @param {{ system: string, messages: AiMessage[] }} request
  * @returns {Promise<string>}
  */
 export async function sendToProvider(provider, { system, messages }) {
+  const clean = cleanMessages(messages);
+  try {
+    return await sendOnce(provider, system, clean);
+  } catch (e) {
+    if (!(e instanceof AiError) || e.code !== 'busy' || !/overloaded/.test(e.message)) throw e;
+    await new Promise((r) => setTimeout(r, RETRY_MS));
+    return sendOnce(provider, system, clean);
+  }
+}
+
+/** Wait before trying an overloaded provider again. */
+export const RETRY_MS = 1500;
+
+/**
+ * One request to one provider.
+ * @param {AiProvider} provider
+ * @param {{ system: string, messages: AiMessage[] }} request
+ * @returns {Promise<string>}
+ */
+async function sendOnce(provider, system, messages) {
   const p = AI_PROVIDERS[provider];
   const key = keys()[provider];
   if (provider === 'gemini') {
@@ -198,6 +249,8 @@ export async function sendToProvider(provider, { system, messages }) {
       headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: system }] },
+        // Think briefly: the default (high) makes every answer slow (RT-123).
+        generationConfig: { thinkingConfig: { thinkingLevel: 'low' } },
         contents: messages.map((m) => ({
           role: m.role === 'assistant' ? 'model' : 'user',
           parts: [{ text: m.text }, ...(m.images || []).map((i) => ({ inlineData: { mimeType: i.mimeType, data: i.data } }))]
@@ -206,7 +259,9 @@ export async function sendToProvider(provider, { system, messages }) {
     });
     const data = await checked(res, p.company);
     const parts = (data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || [];
-    return parts.map((x) => x.text || '').join('');
+    const text = parts.filter((x) => !x.thought).map((x) => x.text || '').join('').trim();
+    if (!text) throw new AiError('Google gave an empty answer. Try asking again, a little differently.', 'failed');
+    return text;
   }
   if (provider === 'claude') {
     const res = await fetch('https://api.anthropic.com/v1/messages', {
