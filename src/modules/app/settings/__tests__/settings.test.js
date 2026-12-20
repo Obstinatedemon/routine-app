@@ -558,6 +558,16 @@ describe('app-settings: phone calendars (RT-33)', () => {
     expect(listPhoneCalendars).not.toHaveBeenCalled();
   });
 
+  it('takes meetings from the phone calendars only: no calendar links (RT-118)', async () => {
+    phoneCalendarsSupported.mockReturnValue(true);
+    phoneCalendarAccess.mockResolvedValue('granted');
+    listPhoneCalendars.mockResolvedValue(groups);
+    const el = await mount();
+    expect($(el, '.link-form')).toBeNull();
+    expect(el.shadowRoot.textContent).not.toMatch(/Calendar links|iCal/);
+    expect($(el, '.cal-check')).not.toBeNull();
+  });
+
   it('shows titles by default and switches to Busy only (RT-37)', async () => {
     phoneCalendarsSupported.mockReturnValue(true);
     phoneCalendarAccess.mockResolvedValue('granted');

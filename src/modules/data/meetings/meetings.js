@@ -12,7 +12,7 @@ export const MEETING_DAYS = 56;
 export const MEETING_DAYS_BACK = 28;
 
 /**
- * @typedef {{ id: string, updatedAt: number, deleted: boolean, source: 'phone' | 'google' | 'microsoft' | 'ical',
+ * @typedef {{ id: string, updatedAt: number, deleted: boolean, source: 'phone' | 'google' | 'microsoft',
  *   account?: string, calendarId: string, eventId: string, date: string, start: string, end: string,
  *   allDay: boolean, title: string, joinUrl: string, placement?: string }} Meeting
  */

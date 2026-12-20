@@ -2,10 +2,6 @@ import { LightningElement } from 'lwc';
 import { getStore } from 'data/store';
 import { syncPhoneMeetings } from 'data/meetings';
 import { syncWebMeetings } from 'data/webCalendars';
-import { syncLinkMeetings } from 'data/calendarLinks';
-
-/** Calendar links (RT-117) are read again this often while the app is open. */
-export const LINK_REFRESH_MS = 15 * 60 * 1000;
 import { signOut, watchUser } from 'data/auth';
 import { dateKey, setCategories, todayKey as dayKeyOf } from 'data/model';
 import { checkLaptopReminders, onReminderTap, syncReminders } from 'data/reminders';
@@ -105,11 +101,6 @@ export default class Shell extends LightningElement {
     this.askProfile();
     this.queueReminderSync();
     this.queueMeetingSync(0);
-    // Calendar links change without telling the app: read them again now and then.
-    clearInterval(this.linkTimer);
-    this.linkTimer = setInterval(() => {
-      if (document.visibilityState !== 'hidden') this.queueMeetingSync(0);
-    }, LINK_REFRESH_MS);
     // A block swapped for one day (RT-54) reminds at its new time.
     this.unsubscribePlans = store.subscribe('dayPlans', () => this.queueReminderSync());
     // A task with times (RT-55) reminds too: plan again when tasks change.
@@ -121,7 +112,6 @@ export default class Shell extends LightningElement {
   }
 
   stopData() {
-    clearInterval(this.linkTimer);
     if (this.unsubscribe) this.unsubscribe();
     this.unsubscribe = undefined;
     if (this.unsubscribeLogs) this.unsubscribeLogs();
@@ -183,7 +173,6 @@ export default class Shell extends LightningElement {
     this.meetingTimer = setTimeout(() => {
       syncPhoneMeetings(getStore()).catch((e) => console.error('Meetings', e));
       syncWebMeetings(getStore()).catch((e) => console.error('Web meetings', e));
-      syncLinkMeetings(getStore()).catch((e) => console.error('Calendar links', e));
     }, delay);
   }
 
