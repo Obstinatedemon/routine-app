@@ -1,6 +1,10 @@
 import { LightningElement, api } from 'lwc';
+import { getStore } from 'data/store';
+import { categoryStats, youStats } from 'data/insights';
+import { loadOwnStreaks } from 'data/streaks';
 
 const R = (id, label, sub, icon) => ({ id, label, sub, icon });
+
 
 /** The You tab (RT-105): the account, then the screens that used to sit in the side menu. */
 const GROUPS = [
@@ -30,6 +34,36 @@ export default class You extends LightningElement {
   @api user;
   /** Unread notifications, for the Notifications row. */
   @api unread = 0;
+  /** Now, for the stat tiles. */
+  @api now = new Date();
+
+  /** Day streak, last 7 days and this month (RT-115); empty until counted. */
+  stats = [];
+
+  connectedCallback() {
+    this.loadStats();
+  }
+
+  /** The tiles are extra: if counting fails, the screen shows without them. */
+  async loadStats() {
+    try {
+      const store = getStore();
+      const now = this.now || new Date();
+      const [week, month, streaks] = await Promise.all([
+        categoryStats(store, 'week', now),
+        categoryStats(store, 'month', now),
+        loadOwnStreaks(store, now)
+      ]);
+      this.stats = youStats(week, month, streaks.day, now).map((t) => ({ ...t, cls: t.accent ? 'stat-value accent' : 'stat-value' }));
+    } catch (e) {
+      console.error('You stats', e);
+      this.stats = [];
+    }
+  }
+
+  get hasStats() {
+    return this.stats.length > 0;
+  }
 
   get name() {
     return (this.user && (this.user.name || this.user.email)) || 'Your account';
@@ -47,9 +81,10 @@ export default class You extends LightningElement {
     return GROUPS.map((g) => ({
       ...g,
       rows: g.rows.map((r) => {
-        if (r.id !== 'notifications') return r;
+        const row = { ...r, iconCls: `row-icon tint-${r.id}` };
+        if (r.id !== 'notifications') return row;
         const n = Number(this.unread) || 0;
-        return { ...r, sub: n ? `${n} unread` : 'Reminders that fired' };
+        return { ...row, sub: n ? `${n} unread` : 'Reminders that fired' };
       })
     }));
   }

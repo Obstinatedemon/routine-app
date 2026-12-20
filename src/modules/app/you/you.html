@@ -8,13 +8,22 @@
       </span>
     </section>
 
+    <ul lwc:if={hasStats} class="stats" aria-label="Your numbers">
+      <template for:each={stats} for:item="t">
+        <li key={t.id} class="card stat">
+          <span class={t.cls}>{t.value}</span>
+          <span class="stat-label">{t.label}</span>
+        </li>
+      </template>
+    </ul>
+
     <template for:each={groups} for:item="g">
       <section key={g.id} class="group" aria-label={g.label}>
         <h2>{g.label}</h2>
         <div class="card list">
           <template for:each={g.rows} for:item="r">
             <button key={r.id} type="button" class="row" data-id={r.id} onclick={handleRow}>
-              <span class="row-icon">
+              <span class={r.iconCls}>
                 <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                   stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d={r.icon}></path></svg>
               </span>

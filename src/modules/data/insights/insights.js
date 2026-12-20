@@ -88,3 +88,25 @@ export function suggestedQuestions(s, period) {
     `What small change would help me keep ${s.label} going?`
   ];
 }
+
+/**
+ * The three tiles on the You screen (RT-115): day streak, share done in the last
+ * 7 days, and gym sessions this month (all blocks done when there is no gym).
+ * @param {CategoryStat[]} week
+ * @param {CategoryStat[]} month
+ * @param {number} streak
+ * @param {Date} now
+ */
+export function youStats(week, month, streak, now) {
+  const planned = week.reduce((n, s) => n + s.planned, 0);
+  const done = week.reduce((n, s) => n + s.done, 0);
+  const gym = month.find((s) => s.category === 'gym');
+  const monthName = now.toLocaleDateString('en-GB', { month: 'short' });
+  return [
+    { id: 'streak', value: String(streak || 0), label: 'Day streak', accent: true },
+    { id: 'week', value: planned ? `${Math.round((done * 100) / planned)}%` : '–', label: 'Last 7 days', accent: false },
+    gym
+      ? { id: 'gym', value: String(gym.done), label: `Gym in ${monthName}`, accent: false }
+      : { id: 'month', value: String(month.reduce((n, s) => n + s.done, 0)), label: `Done in ${monthName}`, accent: false }
+  ];
+}
