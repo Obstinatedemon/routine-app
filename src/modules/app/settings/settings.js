@@ -13,6 +13,7 @@ import {
   AI_CATEGORIES, AI_LEVELS, AI_PROVIDERS, aiOf, grantConsent, hasKey, removeKey, revokeConsent, saveKey
 } from 'data/ai';
 import { allowPhoneCalendars, listPhoneCalendars, phoneCalendarAccess, phoneCalendarsSupported } from 'data/calendars';
+import { addCalendarLink, lastReadOf, listCalendarLinks, removeCalendarLink, syncLinkMeetings } from 'data/calendarLinks';
 import {
   connectAccount, refreshAccount, removeAccountMeetings, syncWebMeetings, tokenFor, webCalendarsConfigured
 } from 'data/webCalendars';
@@ -486,6 +487,69 @@ export default class Settings extends LightningElement {
     if (event.target.checked) on.add(id);
     else on.delete(id);
     this.save({ phoneCalendars: [...on] });
+  }
+
+  // ---- Calendar links (RT-117): a secret iCal address, kept on this phone ----
+
+  /** @type {import('data/calendarLinks').CalendarLink[]} */
+  links = listCalendarLinks();
+  linkError = '';
+  linkBusy = false;
+  /** Bumped after a read so each link's last result shows. */
+  linkReads = 0;
+
+  get linkRows() {
+    // eslint-disable-next-line no-unused-expressions
+    this.linkReads;
+    return this.links.map((l) => {
+      const r = lastReadOf(l.id);
+      let status = 'Not read yet';
+      if (r && r.error) status = r.error;
+      else if (r) status = r.count === 1 ? '1 meeting read' : `${r.count} meetings read`;
+      return { ...l, status, failed: !!(r && r.error), statusCls: r && r.error ? 'link-status error' : 'link-status', removeLabel: `Remove ${l.name}` };
+    });
+  }
+
+  get hasLinks() {
+    return this.links.length > 0;
+  }
+
+  async handleAddLink(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const name = form.querySelector('.link-name');
+    const url = form.querySelector('.link-url');
+    try {
+      addCalendarLink(name.value, url.value);
+    } catch (e) {
+      this.linkError = e instanceof Error ? e.message : String(e);
+      return;
+    }
+    this.linkError = '';
+    name.value = '';
+    url.value = '';
+    this.links = listCalendarLinks();
+    await this.readLinks();
+  }
+
+  async handleRemoveLink(event) {
+    await removeCalendarLink(getStore(), event.currentTarget.dataset.id);
+    this.links = listCalendarLinks();
+  }
+
+  async readLinks() {
+    this.linkBusy = true;
+    try {
+      await syncLinkMeetings(getStore());
+    } catch (e) {
+      console.error('Calendar links', e);
+    }
+    this.linkBusy = false;
+    this.linkReads++;
+  }
+
+  handleReadLinks() {
+    this.readLinks();
   }
 
   // ---- Which devices remind (RT-32), laptop permission (RT-31) ----
