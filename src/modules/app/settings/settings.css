@@ -153,3 +153,16 @@ section.card + section.card { margin-top: -16px; border-top: 1px solid var(--lin
 .sec-head { min-height: 56px; font-size: 16px; font-weight: 700; }
 input.settings-search { min-height: 46px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--card); box-shadow: var(--shadow); }
 .profile-card { padding: 14px 18px; }
+
+/* Calendar links (RT-117). */
+.links { display: grid; gap: 10px; margin: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; }
+.links legend { padding: 0 4px; font-size: 13px; color: var(--muted); }
+.link-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.link-row { display: flex; align-items: center; gap: 10px; min-height: 52px; }
+.link-text { display: grid; gap: 2px; flex-grow: 1; min-width: 0; }
+.link-text strong { font-size: 15px; overflow-wrap: anywhere; }
+.link-status { font-size: 13px; color: var(--muted); }
+.link-status.error { color: var(--danger); }
+.link-form { display: grid; gap: 10px; }
+.link-form input { min-height: 44px; width: 100%; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--ink); font: 16px var(--font); }
+.read-links, .add-link { justify-self: start; }
