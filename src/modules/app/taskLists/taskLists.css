@@ -146,3 +146,35 @@ input.round:checked {
 .chevron { display: inline-block; font-size: 18px; line-height: 1; color: var(--muted); transition: transform 150ms ease-out; }
 .chevron.open { transform: rotate(180deg); }
 @media (prefers-color-scheme: dark) { .sec-title.overdue { color: #fbbf24; } }
+
+/* ---- As on the design (RT-113): light view tabs, headings over white cards, clean rows. ---- */
+.levels {
+  display: flex; gap: 18px; padding: 0 4px; border-radius: 0; background: none; overflow-x: auto; scrollbar-width: none;
+}
+.levels::-webkit-scrollbar { display: none; }
+.level {
+  position: relative; flex-shrink: 0; min-height: 40px; padding: 0; border-radius: 0; background: none; box-shadow: none;
+  color: var(--muted); font: 700 14px var(--font);
+}
+.level.on { background: none; box-shadow: none; color: var(--ink); }
+.level.on::after { content: ''; position: absolute; left: 0; right: 0; bottom: 4px; height: 3px; border-radius: 2px; background: var(--accent); }
+.chip { min-height: 38px; border: 0; background: var(--card); box-shadow: var(--shadow); font-weight: 700; }
+.chip.on { background: var(--ink); color: var(--card); }
+
+.section { padding: 0; border-radius: 0; background: none; box-shadow: none; }
+.sec-head { min-height: 40px; padding: 0 4px; }
+.sec-title { font-size: 13px; color: var(--muted); }
+.sec-count { font-size: 12px; }
+.section .list { margin: 4px 0 0; padding: 4px 0; border-radius: 20px; background: var(--card); box-shadow: var(--shadow); }
+.section .task { min-height: 56px; padding: 0 8px 0 18px; border-bottom: 0; }
+.task label { gap: 14px; }
+.task input.round { width: 24px; height: 24px; border-color: #c9c6bf; }
+.section .task .dot { display: none; }
+.task .text { display: grid; gap: 1px; font-size: 16px; }
+.task .when { display: block; margin: 0; font-size: 12px; color: var(--muted); }
+.task .edit, .task .delete {
+  display: flex; align-items: center; justify-content: center; width: 36px; min-width: 36px; height: 36px; min-height: 36px; padding: 0;
+  border: 0; border-radius: 50%; background: none; color: var(--muted); font-size: 20px;
+}
+.task .edit:hover, .task .delete:hover { background: var(--fill); color: var(--ink); }
+.empty.card { padding: 18px; }

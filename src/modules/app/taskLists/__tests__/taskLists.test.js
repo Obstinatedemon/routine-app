@@ -362,7 +362,7 @@ describe('app-task-lists: Overview by when (RT-109)', () => {
     expect(section(el, 'Today').querySelector('.sec-count').textContent).toBe('2 left');
   });
 
-  it('ticks a task where it is stored, and adds new ones to today', async () => {
+  it('ticks a task where it is stored, and the + adds new ones to today (RT-113)', async () => {
     await getStore().saveItem(item('d', 'day', '2026-12-18', 'Renew insurance'));
     const el = await mountOverview();
     const box = section(el, 'This week').querySelector('input');
@@ -371,16 +371,28 @@ describe('app-task-lists: Overview by when (RT-109)', () => {
     await flush();
     expect((await getStore().listItems('day', '2026-12-18'))[0].done).toBe(true);
     expect(section(el, 'This week').querySelector('.sec-count').textContent).toBe('All done');
-    const form = $(el, '.card form.add');
-    form.querySelector('input').value = 'Buy milk';
-    form.dispatchEvent(new CustomEvent('submit'));
+    expect($(el, 'form.add')).toBeNull(); // the Overview adds with the app's + button
+    el.addTask();
     await flush();
-    expect((await getStore().listItems('day', '2026-12-14')).map((t) => t.text)).toEqual(['Buy milk']);
+    const task = $(el, 'app-task-editor').task;
+    expect([task.scope, task.scopeKey]).toEqual(['day', '2026-12-14']);
+  });
+
+  it('edits from a pencil icon with a name, and keeps quick add for the period views (RT-113)', async () => {
+    await getStore().saveItem(item('d', 'day', '2026-12-14', 'Call the plumber'));
+    const el = await mountOverview();
+    const edit = section(el, 'Today').querySelector('.edit');
+    expect(edit.getAttribute('aria-label')).toContain('Call the plumber');
+    expect(edit.querySelector('svg').getAttribute('aria-hidden')).toBe('true');
+    expect(edit.textContent).toBe('');
+    $(el, '.level[data-id="day"]').click();
+    await flush();
+    expect($(el, 'form.add')).not.toBeNull();
   });
 
   it('says so when there are no tasks', async () => {
     const el = await mountOverview();
-    expect($(el, '.empty').textContent).toBe('No tasks yet. Add one below.');
+    expect($(el, '.empty').textContent).toBe('No tasks yet. Tap + to add one.');
     expect($(el, '.period')).toBeNull();
   });
 });

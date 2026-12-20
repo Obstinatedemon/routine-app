@@ -364,7 +364,7 @@ describe('Android Back button (RT-76)', () => {
     const el = await mount();
     await go(el, 'tasks');
     const tasks = $(el, 'app-task-lists');
-    tasks.shadowRoot.querySelector('.more-options').click();
+    tasks.addTask();
     await flush();
     expect(tasks.shadowRoot.querySelector('app-task-editor')).not.toBeNull();
     await back();
