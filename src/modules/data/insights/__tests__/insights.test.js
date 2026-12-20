@@ -1,7 +1,7 @@
 import { createLocalStore } from 'data/store';
 import { SEED } from 'data/seed';
 import { ensureBlockIds } from 'data/model';
-import { categoryStats, insightQuestion, periodDays, suggestedQuestions } from 'data/insights';
+import { categoryStats, insightQuestion, periodDays, suggestedQuestions, youStats } from 'data/insights';
 
 const now = new Date(2026, 11, 14, 20, 0);
 let store;
@@ -34,5 +34,21 @@ describe('insights by category (RT-67)', () => {
     const s = { category: 'gym', label: 'Gym', color: '#000', planned: 6, done: 2, skipped: 1, remarks: 1, uploads: 0 };
     expect(insightQuestion(s, 'week')).toBe('Give me insights on my Gym blocks in the last 7 days: 2 of 6 done, 1 skipped, 1 remark, 0 uploads. What is working, and one thing to try?');
     expect(suggestedQuestions(s, 'month')[0]).toBe('Which days did I miss Gym this month, and why might that be?');
+  });
+});
+
+describe('youStats (RT-115)', () => {
+  const st = (category, planned, done) => ({ category, label: category, color: '', planned, done, skipped: 0, remarks: 0, uploads: 0 });
+  const dec = new Date(2026, 11, 20, 9, 0);
+
+  it('gives the streak, the share done in 7 days and gym this month', () => {
+    const tiles = youStats([st('gym', 6, 5), st('routine', 14, 12)], [st('gym', 20, 18)], 12, dec);
+    expect(tiles.map((t) => [t.value, t.label])).toEqual([['12', 'Day streak'], ['85%', 'Last 7 days'], ['18', 'Gym in Dec']]);
+    expect(tiles[0].accent).toBe(true);
+  });
+
+  it('counts every block done this month when there is no gym, and a dash with nothing planned', () => {
+    const tiles = youStats([], [st('routine', 10, 4), st('work', 5, 3)], 0, dec);
+    expect(tiles.map((t) => [t.value, t.label])).toEqual([['0', 'Day streak'], ['–', 'Last 7 days'], ['7', 'Done in Dec']]);
   });
 });

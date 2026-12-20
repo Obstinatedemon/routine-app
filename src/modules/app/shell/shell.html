@@ -81,7 +81,7 @@
       </template>
 
       <template lwc:elseif={isYou}>
-        <app-you user={user} unread={unreadCount} onnavigate={handleNavigate} onsignout={handleSignOut}></app-you>
+        <app-you user={user} unread={unreadCount} now={now} onnavigate={handleNavigate} onsignout={handleSignOut}></app-you>
       </template>
 
       <template lwc:elseif={isSettings}>
