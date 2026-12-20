@@ -63,7 +63,7 @@ describe('AI providers, keys and consent (RT-64, RT-38, RT-39)', () => {
 
     fetch.mockReturnValueOnce(json({ error: { status: 'INVALID_ARGUMENT', details: [{ reason: 'API_KEY_INVALID' }] } }, 400));
     await expect(sendToProvider('gemini', { system: 's', messages: [] })).rejects.toMatchObject({ code: 'key' });
-    fetch.mockReturnValueOnce(json({}, 429));
+    fetch.mockReturnValueOnce(json({}, 429)).mockReturnValueOnce(json({}, 429)); // both models busy
     await expect(sendToProvider('gemini', { system: 's', messages: [] })).rejects.toMatchObject({ code: 'busy' });
   });
 
@@ -155,13 +155,28 @@ describe('Gemini slow and failing (RT-123)', () => {
     expect(contents).toEqual([{ role: 'user', parts: [{ text: 'One\n\nTwo' }] }]);
   });
 
-  it('tries an overloaded Gemini once more, and says why when it still fails', async () => {
-    jest.spyOn(global, 'setTimeout').mockImplementation((fn) => { fn(); return 0; });
+  it('hands a busy Gemini over to Flash-Lite at once, and says why when that is busy too (RT-124)', async () => {
+    const wait = jest.spyOn(global, 'setTimeout');
     fetch.mockReturnValueOnce(json({}, 503)).mockReturnValueOnce(json({ candidates: [{ content: { parts: [{ text: 'Back' }] } }] }));
     expect(await ask([{ role: 'user', text: 'Hi' }])).toBe('Back');
-    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch.mock.calls[0][0]).toContain('/models/gemini-3.8-flash:generateContent');
+    expect(fetch.mock.calls[1][0]).toContain('/models/gemini-3.5-flash-lite:generateContent');
+    expect(JSON.parse(fetch.mock.calls[1][1].body).generationConfig).toBeUndefined(); // Flash-Lite thinks near-off already
+    expect(fetch.mock.calls[1][1].headers['x-goog-api-key']).toBe('AIza-mine');
+    expect(wait).not.toHaveBeenCalledWith(expect.any(Function), expect.any(Number));
+    fetch.mockReturnValueOnce(json({}, 429)).mockReturnValueOnce(json({ candidates: [{ content: { parts: [{ text: 'Lite' }] } }] }));
+    expect(await ask([{ role: 'user', text: 'Hi' }])).toBe('Lite'); // the free per-minute limit too
     fetch.mockReturnValueOnce(json({}, 503)).mockReturnValueOnce(json({}, 503));
     await expect(ask([{ role: 'user', text: 'Hi' }])).rejects.toThrow('Google is overloaded right now (error 503). Try again in a minute.');
+    wait.mockRestore();
+  });
+
+  it('tries an overloaded Claude once more after a moment', async () => {
+    saveKey('claude', 'sk-ant');
+    jest.spyOn(global, 'setTimeout').mockImplementation((fn) => { fn(); return 0; });
+    fetch.mockReturnValueOnce(json({}, 529)).mockReturnValueOnce(json({ content: [{ type: 'text', text: 'Again' }] }));
+    expect(await sendToProvider('claude', { system: 's', messages: [{ role: 'user', text: 'Hi' }] })).toBe('Again');
+    expect(fetch).toHaveBeenCalledTimes(2);
     setTimeout.mockRestore();
   });
 
@@ -174,5 +189,41 @@ describe('Gemini slow and failing (RT-123)', () => {
     fetch.mockReturnValueOnce(json({ candidates: [{ finishReason: 'SAFETY' }] }));
     await expect(ask([{ role: 'user', text: 'Hi' }])).rejects.toThrow(/empty answer/);
     log.mockRestore();
+  });
+});
+
+describe('Groq, fast and free (RT-124)', () => {
+  beforeEach(() => saveKey('groq', 'gsk_mine'));
+
+  it('is a fourth AI with its own free key and steps', () => {
+    expect(AI_PROVIDERS.groq).toMatchObject({ label: 'Groq', model: 'openai/gpt-oss-120b', keyUrl: 'https://console.groq.com/keys' });
+    expect(AI_PROVIDERS.groq.cost).toMatch(/^Free, and very fast: no card needed/);
+    expect(AI_PROVIDERS.groq.steps.join(' ')).toMatch(/gsk_/);
+  });
+
+  it('asks Groq to reason briefly, with the system prompt first', async () => {
+    fetch.mockReturnValueOnce(json({ choices: [{ message: { content: 'Quick answer', reasoning: 'hidden' } }] }));
+    expect(await sendToProvider('groq', { system: 'Be kind', messages: [{ role: 'user', text: 'Hi' }] })).toBe('Quick answer');
+    const [url, init] = fetch.mock.calls[0];
+    expect(url).toBe('https://api.groq.com/openai/v1/chat/completions');
+    expect(init.headers.authorization).toBe('Bearer gsk_mine');
+    expect(JSON.parse(init.body)).toEqual({ model: 'openai/gpt-oss-120b', reasoning_effort: 'low',
+      messages: [{ role: 'system', content: 'Be kind' }, { role: 'user', content: 'Hi' }] });
+    fetch.mockReturnValueOnce(json({}, 429));
+    await expect(sendToProvider('groq', { system: 's', messages: [{ role: 'user', text: 'Hi' }] })).rejects.toThrow('Groq is busy, or your quota is used up. Try again later.');
+  });
+
+  it('says plainly that it can’t read files, without sending them', async () => {
+    await expect(sendToProvider('groq', { system: 's', messages: [{ role: 'user', text: 'What is this?', images: [{ mimeType: 'image/png', data: 'A' }] }] }))
+      .rejects.toMatchObject({ code: 'unsupported', message: expect.stringMatching(/^Groq can’t read photos or documents/) });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('checks a Groq key before keeping it', async () => {
+    fetch.mockReturnValueOnce(json({ data: [] }));
+    await expect(testKey('groq', 'gsk_new')).resolves.toBeUndefined();
+    expect(fetch.mock.calls[0]).toEqual(['https://api.groq.com/openai/v1/models', { headers: { authorization: 'Bearer gsk_new' } }]);
+    fetch.mockReturnValueOnce(json({}, 401));
+    await expect(testKey('groq', 'bad')).rejects.toThrow('Groq didn’t accept that key. Copy it again from GroqCloud and paste the whole key.');
   });
 });

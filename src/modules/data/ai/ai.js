@@ -5,7 +5,7 @@
 // database, logs or prompts. No request is made to a provider before the
 // owner has agreed to what it may read, and revoking stops the next request.
 
-/** @typedef {'gemini' | 'claude' | 'openai'} AiProvider */
+/** @typedef {'gemini' | 'claude' | 'openai' | 'groq'} AiProvider */
 /** @typedef {'off' | 'read' | 'suggest' | 'act'} AiLevel */
 /** @typedef {{ at: number, categories: string[] }} AiConsent */
 /**
@@ -17,6 +17,8 @@
 export const AI_PROVIDERS = {
   gemini: {
     label: 'Gemini', company: 'Google', model: 'gemini-3.8-flash', site: 'Google AI Studio',
+    // Asked at once when the main model is overloaded or busy (RT-124): faster, higher free limits.
+    fallbackModel: 'gemini-3.5-flash-lite',
     keyUrl: 'https://aistudio.google.com/app/apikey',
     cost: 'Free to start: Google gives every account a free daily allowance. On the free allowance, Google may use what’s sent to improve its products.',
     steps: [
@@ -45,6 +47,17 @@ export const AI_PROVIDERS = {
       'Tap “Get my key”. The OpenAI Platform opens; sign in with your ChatGPT account.',
       'Open Settings › Billing and add some credit.',
       'Go to API keys, tap “Create new secret key”, name it Routine, and copy it. It’s shown only once.',
+      'Come back to Routine, tap “Paste”, then “Save key”.'
+    ]
+  },
+  groq: {
+    label: 'Groq', company: 'Groq', model: 'openai/gpt-oss-120b', site: 'GroqCloud', noFiles: true,
+    keyUrl: 'https://console.groq.com/keys',
+    cost: 'Free, and very fast: no card needed. The free plan has daily limits, and Groq can’t read photos or documents.',
+    steps: [
+      'Tap “Get my key”. GroqCloud opens; sign in with Google or your email.',
+      'Tap “Create API Key”, name it Routine, and tap Submit.',
+      'Copy the key (it starts with gsk_). It’s shown only once.',
       'Come back to Routine, tap “Paste”, then “Save key”.'
     ]
   }
@@ -159,6 +172,7 @@ export function canAsk(ai, provider) {
 // ---- Sending ----
 
 const GEMINI_API = 'https://generativelanguage.googleapis.com/v1beta';
+const GROQ_API = 'https://api.groq.com/openai/v1';
 
 export class AiError extends Error {
   /** @param {string} message @param {string} code */
@@ -222,10 +236,17 @@ export function cleanMessages(messages) {
  */
 export async function sendToProvider(provider, { system, messages }) {
   const clean = cleanMessages(messages);
+  const p = AI_PROVIDERS[provider];
+  if (p.noFiles && clean.some((m) => m.images && m.images.length)) {
+    throw new AiError(`${p.label} can’t read photos or documents. Choose Gemini, Claude or ChatGPT in Settings › AI assistant to ask about a file.`, 'unsupported');
+  }
   try {
     return await sendOnce(provider, system, clean);
   } catch (e) {
-    if (!(e instanceof AiError) || e.code !== 'busy' || !/overloaded/.test(e.message)) throw e;
+    if (!(e instanceof AiError) || e.code !== 'busy') throw e;
+    // A busy Gemini (overloaded, or the free per-minute limit) hands over to its lighter model (RT-124).
+    if (p.fallbackModel) return sendOnce(provider, system, clean, p.fallbackModel);
+    if (!/overloaded/.test(e.message)) throw e;
     await new Promise((r) => setTimeout(r, RETRY_MS));
     return sendOnce(provider, system, clean);
   }
@@ -237,20 +258,24 @@ export const RETRY_MS = 1500;
 /**
  * One request to one provider.
  * @param {AiProvider} provider
- * @param {{ system: string, messages: AiMessage[] }} request
+ * @param {string} system
+ * @param {AiMessage[]} messages
+ * @param {string} [model]  another of the provider's models (Gemini's fallback)
  * @returns {Promise<string>}
  */
-async function sendOnce(provider, system, messages) {
+async function sendOnce(provider, system, messages, model) {
   const p = AI_PROVIDERS[provider];
   const key = keys()[provider];
   if (provider === 'gemini') {
-    const res = await fetch(`${GEMINI_API}/models/${p.model}:generateContent`, {
+    const id = model || p.model;
+    const res = await fetch(`${GEMINI_API}/models/${id}:generateContent`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: system }] },
         // Think briefly: the default (high) makes every answer slow (RT-123).
-        generationConfig: { thinkingConfig: { thinkingLevel: 'low' } },
+        // Flash-Lite already thinks near-off by default, so it gets no setting.
+        ...(id === p.model ? { generationConfig: { thinkingConfig: { thinkingLevel: 'low' } } } : {}),
         contents: messages.map((m) => ({
           role: m.role === 'assistant' ? 'model' : 'user',
           parts: [{ text: m.text }, ...(m.images || []).map((i) => ({ inlineData: { mimeType: i.mimeType, data: i.data } }))]
@@ -285,6 +310,21 @@ async function sendOnce(provider, system, messages) {
     });
     const data = await checked(res, p.company);
     return (data.content || []).filter((c) => c.type === 'text').map((c) => c.text).join('\n');
+  }
+  if (provider === 'groq') {
+    const res = await fetch(`${GROQ_API}/chat/completions`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
+      body: JSON.stringify({
+        model: p.model,
+        reasoning_effort: 'low',
+        messages: [{ role: 'system', content: system }, ...messages.map((m) => ({ role: m.role, content: m.text }))]
+      })
+    });
+    const data = await checked(res, p.company);
+    const text = ((data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '').trim();
+    if (!text) throw new AiError('Groq gave an empty answer. Try asking again, a little differently.', 'failed');
+    return text;
   }
   const res = await fetch('https://api.openai.com/v1/chat/completions', {
     method: 'POST',
@@ -322,7 +362,8 @@ export async function testKey(provider, key) {
       res = await fetch('https://api.anthropic.com/v1/models?limit=1', {
         headers: { 'x-api-key': k, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' }
       });
-    } else res = await fetch('https://api.openai.com/v1/models', { headers: { authorization: `Bearer ${k}` } });
+    } else if (provider === 'groq') res = await fetch(`${GROQ_API}/models`, { headers: { authorization: `Bearer ${k}` } });
+    else res = await fetch('https://api.openai.com/v1/models', { headers: { authorization: `Bearer ${k}` } });
   } catch {
     throw new AiError(`Couldn’t reach ${p.company}. Check your internet connection and try again.`, 'network');
   }

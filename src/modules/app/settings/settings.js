@@ -309,7 +309,7 @@ export default class Settings extends LightningElement {
         status: consent
           ? `Allowed on ${new Date(consent.at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}: ${consent.categories.length} kinds of data`
           : 'Not allowed',
-        consentText: `Routine will send the data you tick below to ${p.company} (${p.label}), only so it can answer your questions and suggest changes to your routine. It uses your own ${p.company} account and API key.${id === 'gemini' ? ' On Google’s free allowance, Google may use what’s sent to improve its products.' : ''} Nothing is sent until you agree, and you can revoke this at any time.`,
+        consentText: `Routine will send the data you tick below to ${p.company === p.label ? p.company : `${p.company} (${p.label})`}, only so it can answer your questions and suggest changes to your routine. It uses your own ${p.company} account and API key.${id === 'gemini' ? ' On Google’s free allowance, Google may use what’s sent to improve its products.' : ''} Nothing is sent until you agree, and you can revoke this at any time.`,
         categories: AI_CATEGORIES.map((c) => ({ ...c, checked: this.aiDraft.includes(c.id), key: `${id}-${c.id}` }))
       };
     });

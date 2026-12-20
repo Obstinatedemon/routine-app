@@ -605,6 +605,18 @@ describe('app-settings: AI assistant (RT-64, RT-38, RT-39)', () => {
     expect(link.getAttribute('aria-label')).toBe('Get my Gemini key from Google AI Studio');
   });
 
+  it('offers Groq as a fourth AI, free, with its own steps and consent (RT-124)', async () => {
+    const el = await mount();
+    expect([...el.shadowRoot.querySelectorAll('.ai-provider option')].map((o) => o.textContent)).toEqual(['Gemini', 'Claude', 'ChatGPT', 'Groq']);
+    const groq = row(el, 'groq');
+    expect(groq.querySelector('.key-help summary').textContent).toBe('How to get your Groq key');
+    expect(groq.querySelector('.key-cost').textContent).toMatch(/^Free, and very fast/);
+    expect(groq.querySelector('.get-key').getAttribute('href')).toBe('https://console.groq.com/keys');
+    groq.querySelector('.allow-ai').click();
+    await flush();
+    expect(row(el, 'groq').querySelector('.consent-text').textContent).toMatch(/^Routine will send the data you tick below to Groq, only so/);
+  });
+
   it('pastes the copied key, and says so when nothing was copied (RT-122)', async () => {
     const readText = jest.fn().mockResolvedValueOnce('  AIza-copied ').mockResolvedValueOnce('');
     Object.defineProperty(navigator, 'clipboard', { value: { readText }, configurable: true });
