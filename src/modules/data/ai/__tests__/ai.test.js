@@ -1,5 +1,5 @@
 import {
-  AI_PROVIDERS, aiOf, canAsk, CHAT_CACHE, grantConsent, hasKey, removeKey, revokeConsent, saveKey, sendToProvider, testKey
+  AI_PROVIDERS, aiOf, canAsk, CHAT_CACHE, cleanMessages, grantConsent, hasKey, removeKey, revokeConsent, saveKey, sendToProvider, testKey
 } from 'data/ai';
 
 const json = (body, status = 200) => Promise.resolve({ ok: status < 400, status, json: () => Promise.resolve(body) });
@@ -123,5 +123,56 @@ describe('AI providers, keys and consent (RT-64, RT-38, RT-39)', () => {
     fetch.mockRejectedValueOnce(new TypeError('offline'));
     await expect(testKey('openai', 'sk-good')).rejects.toThrow(/Couldn’t reach OpenAI/);
     expect(hasKey('openai')).toBe(false); // testing never saves
+  });
+});
+
+describe('Gemini slow and failing (RT-123)', () => {
+  const ask = (messages) => sendToProvider('gemini', { system: 's', messages });
+  beforeEach(() => saveKey('gemini', 'AIza-mine'));
+
+  it('asks Gemini to think briefly, and keeps its thoughts out of the answer', async () => {
+    fetch.mockReturnValueOnce(json({ candidates: [{ content: { parts: [{ text: 'Let me think…', thought: true }, { text: 'Answer' }] } }] }));
+    expect(await ask([{ role: 'user', text: 'Hi' }])).toBe('Answer');
+    expect(JSON.parse(fetch.mock.calls[0][1].body).generationConfig).toEqual({ thinkingConfig: { thinkingLevel: 'low' } });
+  });
+
+  it('never sends an empty turn: a proposal-only reply is dropped from the history', async () => {
+    expect(cleanMessages([
+      { role: 'assistant', text: 'Hello, how can I help?' },
+      { role: 'user', text: 'Add stretching' },
+      { role: 'assistant', text: '' },
+      { role: 'user', text: 'And tomorrow?' },
+      { role: 'user', text: '  ' },
+      { role: 'user', text: '', images: [{ mimeType: 'image/png', data: 'A' }] }
+    ])).toEqual([
+      { role: 'user', text: 'Add stretching\n\nAnd tomorrow?', images: [{ mimeType: 'image/png', data: 'A' }] }
+    ]);
+    expect(cleanMessages([{ role: 'user', text: '', images: [{ mimeType: 'image/png', data: 'A' }] }]))
+      .toEqual([{ role: 'user', text: 'What does this show?', images: [{ mimeType: 'image/png', data: 'A' }] }]);
+    fetch.mockReturnValueOnce(json({ candidates: [{ content: { parts: [{ text: 'OK' }] } }] }));
+    await ask([{ role: 'user', text: 'One' }, { role: 'assistant', text: '' }, { role: 'user', text: 'Two' }]);
+    const contents = JSON.parse(fetch.mock.calls[0][1].body).contents;
+    expect(contents).toEqual([{ role: 'user', parts: [{ text: 'One\n\nTwo' }] }]);
+  });
+
+  it('tries an overloaded Gemini once more, and says why when it still fails', async () => {
+    jest.spyOn(global, 'setTimeout').mockImplementation((fn) => { fn(); return 0; });
+    fetch.mockReturnValueOnce(json({}, 503)).mockReturnValueOnce(json({ candidates: [{ content: { parts: [{ text: 'Back' }] } }] }));
+    expect(await ask([{ role: 'user', text: 'Hi' }])).toBe('Back');
+    expect(fetch).toHaveBeenCalledTimes(2);
+    fetch.mockReturnValueOnce(json({}, 503)).mockReturnValueOnce(json({}, 503));
+    await expect(ask([{ role: 'user', text: 'Hi' }])).rejects.toThrow('Google is overloaded right now (error 503). Try again in a minute.');
+    setTimeout.mockRestore();
+  });
+
+  it('names the error code, and treats an empty answer as a failure', async () => {
+    const log = jest.spyOn(console, 'error').mockImplementation(() => {});
+    fetch.mockReturnValueOnce(json({ error: { message: 'contents.parts must not be empty' } }, 400));
+    await expect(ask([{ role: 'user', text: 'Hi' }])).rejects.toThrow('Google couldn’t answer (error 400). Try again.');
+    expect(log).toHaveBeenCalledWith('AI request refused', 400, 'contents.parts must not be empty');
+    expect(JSON.stringify(log.mock.calls)).not.toContain('AIza');
+    fetch.mockReturnValueOnce(json({ candidates: [{ finishReason: 'SAFETY' }] }));
+    await expect(ask([{ role: 'user', text: 'Hi' }])).rejects.toThrow(/empty answer/);
+    log.mockRestore();
   });
 });
