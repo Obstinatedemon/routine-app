@@ -9,7 +9,6 @@ jest.mock('data/ai', () => {
   return { ...actual, sendToProvider: jest.fn() };
 });
 jest.mock('data/firebase', () => ({ firebaseApp: jest.fn() }));
-jest.mock('firebase/ai', () => ({ getAI: jest.fn(), getGenerativeModel: jest.fn(), GoogleAIBackend: jest.fn() }));
 
 const now = new Date(2026, 11, 14, 9, 0);
 let store;
@@ -17,6 +16,7 @@ const setAi = (ai) => store.saveSettings({ id: 's', updatedAt: Date.now(), delet
 
 beforeEach(async () => {
   localStorage.clear();
+  localStorage.setItem('routine:aiKeys', JSON.stringify({ gemini: 'test-key' })); // every AI needs the user's own key (RT-122)
   sessionStorage.clear();
   jest.clearAllMocks();
   store = createLocalStore('ai-actions');

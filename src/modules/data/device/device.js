@@ -1,5 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 import { App } from '@capacitor/app';
+import { Clipboard } from '@capacitor/clipboard';
 
 /**
  * The phone's own buttons (RT-76). Android's Back button closes the app unless
@@ -34,5 +35,19 @@ export async function registerWebApp() {
   } catch (e) {
     console.error('Service worker', e);
     return false;
+  }
+}
+
+/**
+ * The text on the clipboard, for pasting an API key (RT-122): the native
+ * clipboard on the phone, the browser's on the web. '' if it can't be read.
+ * @returns {Promise<string>}
+ */
+export async function readClipboard() {
+  try {
+    if (Capacitor.isNativePlatform()) return ((await Clipboard.read()).value || '').trim();
+    return ((await navigator.clipboard.readText()) || '').trim();
+  } catch {
+    return '';
   }
 }

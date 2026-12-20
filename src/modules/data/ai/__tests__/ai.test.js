@@ -1,20 +1,7 @@
-import { getGenerativeModel } from 'firebase/ai';
 import {
-  AI_PROVIDERS, aiOf, canAsk, CHAT_CACHE, grantConsent, hasKey, removeKey, revokeConsent, saveKey, sendToProvider
+  AI_PROVIDERS, aiOf, canAsk, CHAT_CACHE, grantConsent, hasKey, removeKey, revokeConsent, saveKey, sendToProvider, testKey
 } from 'data/ai';
 
-jest.mock('data/firebase', () => ({ firebaseApp: jest.fn(() => ({})) }));
-jest.mock('firebase/ai', () => {
-  const generateContent = jest.fn();
-  return {
-    getAI: jest.fn(() => ({})),
-    GoogleAIBackend: jest.fn(),
-    getGenerativeModel: jest.fn(() => ({ generateContent })),
-    generateContent
-  };
-});
-
-const { generateContent } = jest.requireMock('firebase/ai');
 const json = (body, status = 200) => Promise.resolve({ ok: status < 400, status, json: () => Promise.resolve(body) });
 
 beforeEach(() => {
@@ -29,8 +16,8 @@ describe('AI providers, keys and consent (RT-64, RT-38, RT-39)', () => {
     expect(aiOf(null)).toMatchObject({ level: 'off', provider: 'gemini', consents: {} });
   });
 
-  it('keeps pasted keys on this device only, never needed for Gemini', () => {
-    expect(hasKey('gemini')).toBe(true);
+  it('keeps pasted keys on this device only, Gemini’s too (RT-122)', () => {
+    expect(hasKey('gemini')).toBe(false);
     expect(hasKey('claude')).toBe(false);
     saveKey('claude', '  sk-ant-x  ');
     expect(hasKey('claude')).toBe(true);
@@ -46,6 +33,8 @@ describe('AI providers, keys and consent (RT-64, RT-38, RT-39)', () => {
     expect(canAsk(ai, 'gemini').reason).toBe('Allow Gemini in Settings › AI assistant first.');
     ai = grantConsent(ai, 'gemini', ['timetable', 'tasks', 'goals', 'nonsense'], 5);
     expect(ai.consents.gemini).toEqual({ at: 5, categories: ['timetable', 'tasks'] }); // Goals are gone (RT-105)
+    expect(canAsk(ai, 'gemini').reason).toBe('Add your Google API key in Settings › AI assistant.');
+    saveKey('gemini', 'AIza-mine');
     expect(canAsk(ai, 'gemini')).toEqual({ ok: true, reason: '' });
     ai = grantConsent(ai, 'openai', ['tasks']);
     expect(canAsk(ai, 'openai').reason).toBe('Add your OpenAI API key in Settings › AI assistant.');
@@ -59,12 +48,23 @@ describe('AI providers, keys and consent (RT-64, RT-38, RT-39)', () => {
     expect(sessionStorage.getItem(CHAT_CACHE)).toBeNull();
   });
 
-  it('sends to Gemini through Firebase AI Logic with the system prompt', async () => {
-    generateContent.mockResolvedValue({ response: { text: () => 'Hello' } });
+  it('sends to Gemini with the user’s own key and the system prompt (RT-122)', async () => {
+    saveKey('gemini', 'AIza-mine');
+    fetch.mockReturnValueOnce(json({ candidates: [{ content: { parts: [{ text: 'Hel' }, { text: 'lo' }] } }] }));
     const reply = await sendToProvider('gemini', { system: 'Be kind', messages: [{ role: 'user', text: 'Hi', images: [{ mimeType: 'image/png', data: 'AAA' }] }] });
     expect(reply).toBe('Hello');
-    expect(getGenerativeModel.mock.calls[0][1]).toEqual({ model: AI_PROVIDERS.gemini.model, systemInstruction: 'Be kind' });
-    expect(generateContent.mock.calls[0][0].contents[0]).toEqual({ role: 'user', parts: [{ text: 'Hi' }, { inlineData: { mimeType: 'image/png', data: 'AAA' } }] });
+    const [url, init] = fetch.mock.calls[0];
+    expect(url).toBe(`https://generativelanguage.googleapis.com/v1beta/models/${AI_PROVIDERS.gemini.model}:generateContent`);
+    expect(init.headers['x-goog-api-key']).toBe('AIza-mine');
+    expect(url).not.toContain('AIza');
+    const body = JSON.parse(init.body);
+    expect(body.systemInstruction).toEqual({ parts: [{ text: 'Be kind' }] });
+    expect(body.contents[0]).toEqual({ role: 'user', parts: [{ text: 'Hi' }, { inlineData: { mimeType: 'image/png', data: 'AAA' } }] });
+
+    fetch.mockReturnValueOnce(json({ error: { status: 'INVALID_ARGUMENT', details: [{ reason: 'API_KEY_INVALID' }] } }, 400));
+    await expect(sendToProvider('gemini', { system: 's', messages: [] })).rejects.toMatchObject({ code: 'key' });
+    fetch.mockReturnValueOnce(json({}, 429));
+    await expect(sendToProvider('gemini', { system: 's', messages: [] })).rejects.toMatchObject({ code: 'busy' });
   });
 
   it('sends to Claude and ChatGPT with the device key, and explains a refused key', async () => {
@@ -84,5 +84,44 @@ describe('AI providers, keys and consent (RT-64, RT-38, RT-39)', () => {
 
     fetch.mockReturnValueOnce(json({}, 401));
     await expect(sendToProvider('openai', { system: 's', messages: [] })).rejects.toMatchObject({ code: 'key' });
+  });
+
+  it('every AI has steps, a page to get the key and what it costs (RT-122)', () => {
+    expect(AI_PROVIDERS.gemini.keyUrl).toBe('https://aistudio.google.com/app/apikey');
+    expect(AI_PROVIDERS.claude.keyUrl).toBe('https://console.anthropic.com/settings/keys');
+    expect(AI_PROVIDERS.openai.keyUrl).toBe('https://platform.openai.com/api-keys');
+    for (const p of Object.values(AI_PROVIDERS)) {
+      expect(p.steps.length).toBeGreaterThanOrEqual(3);
+      expect(p.steps[0]).toMatch(/Get my key/);
+      expect(p.steps[p.steps.length - 1]).toMatch(/Paste/);
+      expect(p.cost).toBeTruthy();
+    }
+    expect(AI_PROVIDERS.gemini.cost).toMatch(/^Free/);
+    expect(AI_PROVIDERS.claude.cost).toMatch(/Pro or Max plan doesn’t cover it/);
+    expect(AI_PROVIDERS.openai.cost).toMatch(/Plus or Pro plan doesn’t cover it/);
+  });
+
+  it('checks a key with its provider before it is kept (RT-122)', async () => {
+    await expect(testKey('gemini', '  ')).rejects.toThrow('Paste your Google API key first.');
+    expect(fetch).not.toHaveBeenCalled();
+
+    fetch.mockReturnValueOnce(json({ models: [] }));
+    await expect(testKey('gemini', ' AIza-good ')).resolves.toBeUndefined();
+    expect(fetch.mock.calls[0][1].headers['x-goog-api-key']).toBe('AIza-good');
+
+    fetch.mockReturnValueOnce(json({}, 401));
+    await expect(testKey('claude', 'sk-ant-bad')).rejects.toThrow('Anthropic didn’t accept that key. Copy it again from Claude Console and paste the whole key.');
+    expect(fetch.mock.calls[1][1].headers['x-api-key']).toBe('sk-ant-bad');
+
+    fetch.mockReturnValueOnce(json({}, 400));
+    await expect(testKey('gemini', 'nope')).rejects.toMatchObject({ code: 'key' });
+
+    fetch.mockReturnValueOnce(json({ data: [] }));
+    await expect(testKey('openai', 'sk-good')).resolves.toBeUndefined();
+    expect(fetch.mock.calls[3][1].headers.authorization).toBe('Bearer sk-good');
+
+    fetch.mockRejectedValueOnce(new TypeError('offline'));
+    await expect(testKey('openai', 'sk-good')).rejects.toThrow(/Couldn’t reach OpenAI/);
+    expect(hasKey('openai')).toBe(false); // testing never saves
   });
 });
