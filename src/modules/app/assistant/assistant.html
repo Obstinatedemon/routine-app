@@ -12,8 +12,9 @@
         <button type="button" class="primary open-settings" onclick={handleOpenSettings}>Open Settings</button>
       </section>
 
+      <div class="chat-tools">
       <label class="who">
-        <span>AI for this chat</span>
+        <span class="sr-only">AI for this chat</span>
         <select class="chat-provider" onchange={handleProvider}>
           <template for:each={providerOptions} for:item="o">
             <option key={o.value} value={o.value} selected={o.selected}>{o.label}</option>
@@ -42,12 +43,13 @@
         </label>
         <p class="hint">Say “yes” or “haan” to approve the suggestion on screen, “no” or “nahi” to decline.</p>
       </details>
+      </div>
 
       <p lwc:if={hasMessages} class="sr-only" aria-live="polite">{messages.length} messages</p>
       <ol class="msgs">
         <template for:each={shownMessages} for:item="m">
           <li key={m.id} class={m.cls}>
-            <span class="who-said">{m.who}</span>
+            <span class="who-said sr-only">{m.who}</span>
             <p class="text">{m.text}</p>
             <p lwc:if={m.hasFile} class="file-chip"><span class="file-name">{m.fileName}</span> · <span class="file-state">{m.fileState}</span></p>
             <ul lwc:if={m.hasApplied} class="applied" aria-label="Done straight away">
@@ -96,28 +98,46 @@
         </template>
       </ol>
 
+      <div class="suggest" role="group" aria-label="Suggestions">
+        <template for:each={suggestions} for:item="q">
+          <button key={q} type="button" class="chip-q" data-q={q} disabled={busy} onclick={handleSuggest}>{q}</button>
+        </template>
+      </div>
+
       <p lwc:if={error} class="error" role="alert">{error}</p>
-      <div class="attach" role="group" aria-label="Attach for analysis">
-        <button type="button" class="ghost pick" data-kind="camera" onclick={handlePick}>Camera</button>
-        <button type="button" class="ghost pick" data-kind="image" onclick={handlePick}>Screenshot</button>
-        <button type="button" class="ghost pick" data-kind="doc" onclick={handlePick}>Document</button>
-        <input type="file" class="file-camera" accept="image/*" capture="environment" hidden onchange={handleFile} />
-        <input type="file" class="file-image" accept="image/*" hidden onchange={handleFile} />
-        <input type="file" class="file-doc" accept="application/pdf,image/*" hidden onchange={handleFile} />
+      <input type="file" class="file-camera" accept="image/*" capture="environment" hidden onchange={handleFile} />
+      <input type="file" class="file-image" accept="image/*" hidden onchange={handleFile} />
+      <input type="file" class="file-doc" accept="application/pdf,image/*" hidden onchange={handleFile} />
+
+      <div class="composer">
+        <div lwc:if={attachOpen} class="attach" role="group" aria-label="Attach for analysis">
+          <button type="button" class="pick" data-kind="camera" onclick={handlePick}>Camera</button>
+          <button type="button" class="pick" data-kind="image" onclick={handlePick}>Screenshot</button>
+          <button type="button" class="pick" data-kind="doc" onclick={handlePick}>Document</button>
+        </div>
+        <p lwc:if={fileName} class="pending-file">
+          <span>Attached: {fileName}</span>
+          <button type="button" class="link remove-file" onclick={handleRemoveFile}>Remove</button>
+        </p>
+        <p lwc:if={showMic} class="mic-state" aria-live="polite">{micState}</p>
+        <form class="ask" onsubmit={handleAsk}>
+          <label class="sr-only" for="ask-input">Ask the assistant</label>
+          <textarea id="ask-input" class="ask-input" rows="1" placeholder="Message Routine…"></textarea>
+          <button type="button" class="icon-btn attach-toggle" aria-label="Attach a photo or document" aria-expanded={attachExpanded}
+            onclick={handleAttachToggle}>
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round"><path d="M16 7l-7 7a2 2 0 0 0 3 3l7-7a4 4 0 0 0-6-6l-7 7a6 6 0 0 0 9 9l6-6"></path></svg>
+          </button>
+          <button lwc:if={showMic} type="button" class={micClass} aria-label={micLabel} aria-pressed={micPressed} onclick={handleMic}>
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3"></path></svg>
+          </button>
+          <button type="submit" class="send" aria-label="Send" disabled={busy}>
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+              stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"></path></svg>
+          </button>
+        </form>
       </div>
-      <p lwc:if={fileName} class="pending-file">
-        <span>Attached: {fileName}</span>
-        <button type="button" class="link remove-file" onclick={handleRemoveFile}>Remove</button>
-      </p>
-      <div lwc:if={showMic} class="mic-row">
-        <button type="button" class={micClass} aria-pressed={micPressed} onclick={handleMic}>{micLabel}</button>
-        <span class="mic-state" aria-live="polite">{micState}</span>
-      </div>
-      <form class="ask" onsubmit={handleAsk}>
-        <label class="sr-only" for="ask-input">Ask the assistant</label>
-        <textarea id="ask-input" class="ask-input" rows="2" placeholder="Ask about your routine…"></textarea>
-        <button type="submit" class="primary send" disabled={busy}>Send</button>
-      </form>
     </template>
 
     <template lwc:elseif={isLog}>
