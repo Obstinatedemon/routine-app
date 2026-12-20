@@ -1,6 +1,6 @@
 import { createLocalStore } from 'data/store';
 import { phoneCalendarAccess, phoneCalendarsSupported, readPhoneEvents } from 'data/calendars';
-import { addMeetingTask, joinLinkOf, meetingRows, meetingTaskIds, upcomingMeetingDays, meetingsFromEvents, placeMeeting, replaceMeetings, setPlacement, stableId, syncPhoneMeetings } from 'data/meetings';
+import { addMeetingTask, joinLinkOf, meetingRows, meetingTaskIds, upcomingMeetingDays, meetingsFromEvents, replaceMeetings, setPlacement, stableId, syncPhoneMeetings } from 'data/meetings';
 
 jest.mock('data/calendars', () => ({
   phoneCalendarsSupported: jest.fn(() => true),
@@ -110,7 +110,7 @@ describe('meetings (RT-35)', () => {
     expect(left.map((m) => m.calendarId)).toEqual(['c1']);
   });
 
-  describe('placement (RT-58)', () => {
+  describe('show or hide, never under a block (RT-58, RT-120)', () => {
     const blocks = [
       { key: 'gym', title: 'Gym', startMin: 8 * 60 + 30, endMin: 10 * 60 + 30 },
       { key: 'work1', title: 'Work block 1', startMin: 14 * 60, endMin: 16 * 60 + 45, takesMeetings: true }
@@ -118,23 +118,24 @@ describe('meetings (RT-35)', () => {
     const [inWork] = meetingsFromEvents([event({ start: at(15), end: at(15, 30) })], 'phone');
     const [atGym] = meetingsFromEvents([event({ eventId: 'g' })], 'phone');
 
-    it('puts a meeting inside a block that takes meetings, otherwise as its own item', () => {
-      expect(placeMeeting(inWork, blocks)).toEqual({ where: 'block', block: blocks[1] });
-      expect(placeMeeting(atGym, blocks)).toEqual({ where: 'own' });
+    it('lists every meeting as its own item with its clash, even in a block once marked for meetings', () => {
+      const rows = meetingRows([inWork, atGym], blocks);
+      expect(rows.map((r) => [r.title, r.clash, r.hidden])).toEqual([
+        [atGym.title, 'Clashes with Gym', false],
+        [inWork.title, 'Clashes with Work block 1', false]
+      ]);
+      expect(rows[0]).not.toHaveProperty('placeLabel');
+      expect(rows[0]).not.toHaveProperty('blockKey');
     });
 
-    it('follows the owner’s choice for one meeting', () => {
-      expect(placeMeeting({ ...atGym, placement: 'block:work1' }, blocks).block.key).toBe('work1');
-      expect(placeMeeting({ ...inWork, placement: 'own' }, blocks)).toEqual({ where: 'own' });
-      expect(placeMeeting({ ...inWork, placement: 'hidden' }, blocks)).toEqual({ where: 'hidden' });
-      expect(placeMeeting({ ...inWork, placement: 'block:gone' }, blocks)).toEqual({ where: 'own' });
-    });
-
-    it('labels the place, offers every block, and drops the clash note inside a block', () => {
-      const [row] = meetingRows([inWork], blocks);
-      expect(row).toMatchObject({ where: 'block', blockKey: 'work1', placeLabel: 'In Work block 1', clash: '' });
-      expect(row.options.map((o) => o.label)).toEqual(['Place automatically', 'Under Gym', 'Under Work block 1', 'As its own item', 'Hide']);
-      expect(row.options.find((o) => o.selected).value).toBe('auto');
+    it('offers only Show and Hide, and reads old block placements as shown', () => {
+      for (const placement of [undefined, 'auto', 'own', 'block:work1']) {
+        const [row] = meetingRows([{ ...inWork, placement }], blocks);
+        expect(row.options.map((o) => [o.label, o.selected])).toEqual([['Show', true], ['Hide', false]]);
+      }
+      const [hidden] = meetingRows([{ ...inWork, placement: 'hidden' }], blocks);
+      expect(hidden.hidden).toBe(true);
+      expect(hidden.options.find((o) => o.selected).label).toBe('Hide');
     });
 
     it('keeps a chosen place when the calendar is read again, and changes only that meeting', async () => {

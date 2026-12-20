@@ -26,7 +26,6 @@
               <p class="title">{m.title}</p>
               <p lwc:if={m.account} class="meta account">{m.account}</p>
               <p lwc:if={m.clash} class="meta clash">{m.clash}</p>
-              <p lwc:if={m.placeLabel} class="meta place-label">{m.placeLabel}</p>
               <div class="actions">
                 <button lwc:if={m.canAdd} type="button" class="add-task" data-id={m.id} aria-label={m.addLabel} onclick={handleAddTask}>+ Add as task</button>
                 <span lwc:if={m.added} class="task-added">✓ Task added</span>

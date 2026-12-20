@@ -195,37 +195,14 @@ export async function meetingTaskIds(store, from, to) {
   return new Set((await store.listDatedItems(from, to)).filter((i) => !i.deleted && i.meetingId).map((i) => i.meetingId));
 }
 
-/** Where a meeting can go (RT-58). */
-export const PLACEMENTS = { AUTO: 'auto', OWN: 'own', HIDDEN: 'hidden' };
+/** A meeting is shown or hidden (RT-58); old placements under a block read as shown (RT-120). */
+export const PLACEMENTS = { SHOWN: 'own', HIDDEN: 'hidden' };
 
 /**
- * Where each of a day's meetings shows: under a block that takes meetings
- * (automatic, by time), under a block the owner chose, as its own item, or
- * hidden. A chosen block that isn't on that day falls back to its own item.
- * @param {Meeting} m
- * @param {Array<{ key: string, title: string, startMin: number, endMin: number, takesMeetings?: boolean }>} blocks
- * @returns {{ where: 'block' | 'own' | 'hidden', block?: { key: string, title: string } }}
- */
-export function placeMeeting(m, blocks) {
-  const p = m.placement || PLACEMENTS.AUTO;
-  if (p === PLACEMENTS.HIDDEN) return { where: 'hidden' };
-  if (p.startsWith('block:')) {
-    const b = blocks.find((x) => x.key === p.slice(6));
-    return b ? { where: 'block', block: b } : { where: 'own' };
-  }
-  if (p === PLACEMENTS.AUTO && !m.allDay) {
-    const s = toMin(m.start);
-    const b = blocks.find((x) => x.takesMeetings && x.startMin <= s && s < x.endMin);
-    if (b) return { where: 'block', block: b };
-  }
-  return { where: 'own' };
-}
-
-/**
- * Save where the owner put one meeting; the others keep theirs.
+ * Show or hide one meeting; the others keep theirs.
  * @param {import('data/store').Store} store
  * @param {Meeting} m
- * @param {string} placement  'auto', 'own', 'hidden' or 'block:<key>'
+ * @param {string} placement  'own' or 'hidden'
  */
 export function setPlacement(store, m, placement) {
   return store.saveMeeting({ ...m, placement, updatedAt: Date.now() });
@@ -233,10 +210,9 @@ export function setPlacement(store, m, placement) {
 
 /**
  * A day's meetings for Today: sorted, with a time label, the routine blocks
- * they overlap (clashes are flagged, never moved), where each one shows, and
- * the places it can be moved to.
+ * they overlap (clashes are flagged, never moved), and whether each is hidden.
  * @param {Meeting[]} meetings
- * @param {Array<{ key: string, title: string, startMin: number, endMin: number, optional?: boolean, takesMeetings?: boolean }>} blocks  that day's blocks
+ * @param {Array<{ key: string, title: string, startMin: number, endMin: number, optional?: boolean }>} blocks  that day's blocks
  */
 export const UPCOMING_DAYS = 7;
 
@@ -276,28 +252,19 @@ export function meetingRows(meetings, blocks) {
     .map((m) => {
       const s = toMin(m.start);
       const e = toMin(m.end);
-      const place = placeMeeting(m, real);
-      const clashes = m.allDay || place.where === 'block' ? []
-        : real.filter((b) => b.startMin < e && s < b.endMin).map((b) => b.title);
-      const current = m.placement || PLACEMENTS.AUTO;
-      const options = [
-        [PLACEMENTS.AUTO, 'Place automatically'],
-        ...real.map((b) => [`block:${b.key}`, `Under ${b.title}`]),
-        [PLACEMENTS.OWN, 'As its own item'],
-        [PLACEMENTS.HIDDEN, 'Hide']
-      ].map(([value, label]) => ({ value, label, selected: value === current }));
+      const hidden = m.placement === PLACEMENTS.HIDDEN;
+      const clashes = m.allDay ? [] : real.filter((b) => b.startMin < e && s < b.endMin).map((b) => b.title);
+      const options = [[PLACEMENTS.SHOWN, 'Show'], [PLACEMENTS.HIDDEN, 'Hide']]
+        .map(([value, label]) => ({ value, label, selected: (value === PLACEMENTS.HIDDEN) === hidden }));
       return {
         id: m.id,
         title: m.title,
         time: m.allDay ? 'All day' : `${fmtClock(s)}–${fmtClock(e)}`,
         joinUrl: m.joinUrl,
         clash: clashes.length ? `Clashes with ${clashes.join(', ')}` : '',
-        where: place.where,
-        blockKey: place.block ? place.block.key : '',
-        placeLabel: place.block ? `In ${place.block.title}` : '',
-        hidden: place.where === 'hidden',
+        hidden,
         options,
-        placeAria: `Where “${m.title}” shows`
+        placeAria: `Show or hide “${m.title}”`
       };
     });
 }

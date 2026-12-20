@@ -71,16 +71,12 @@ h2 {
 .m-body { display: grid; flex-grow: 1; min-width: 0; }
 .m-title { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
 .m-clash { font-size: 12px; color: #c2410c; }
-.m-place-label { font-size: 12px; color: var(--accent-ink); }
 .m-place {
   justify-self: start; margin-top: 4px; min-height: 32px; padding: 2px 6px; border: 1px solid var(--line);
   border-radius: 8px; background: var(--bg); color: var(--ink); font: 13px var(--font);
 }
 .show-hidden { justify-self: start; min-height: 40px; border: 0; background: none; color: var(--accent-ink); font: 600 14px var(--font); }
 /* Meetings inside the current block (RT-58) */
-.block-meetings { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
-.bm { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 4px 10px; border-radius: 10px; background: var(--bg); }
-.bm .m-title { flex-grow: 1; min-width: 0; }
 .m-join {
   display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border-radius: 10px;
   background: var(--accent); color: #fff; font: 600 14px var(--font); text-decoration: none;
