@@ -10,8 +10,9 @@ import { deleteAccount } from 'data/auth';
 import { allowLaptopReminders, laptopPermission, remindersSupported } from 'data/reminders';
 import { backupName, exportData, importData, readBackup, saveBackup } from 'data/backup';
 import {
-  AI_CATEGORIES, AI_LEVELS, AI_PROVIDERS, aiOf, grantConsent, hasKey, removeKey, revokeConsent, saveKey
+  AI_CATEGORIES, AI_LEVELS, AI_PROVIDERS, aiOf, grantConsent, hasKey, removeKey, revokeConsent, saveKey, testKey
 } from 'data/ai';
+import { readClipboard } from 'data/device';
 import { allowPhoneCalendars, listPhoneCalendars, phoneCalendarAccess, phoneCalendarsSupported } from 'data/calendars';
 
 /**
@@ -287,8 +288,18 @@ export default class Settings extends LightningElement {
         id,
         label: p.label,
         company: p.company,
-        needsKey: p.needsKey,
         hasKey: hasKey(id),
+        cost: p.cost,
+        site: p.site,
+        keyUrl: p.keyUrl,
+        steps: p.steps.map((text, i) => ({ key: `${id}-${i}`, text })),
+        // The chosen AI's steps are open; the others fold away.
+        helpOpen: id === this.ai.provider,
+        getKeyLabel: `Get my ${p.label} key from ${p.site}`,
+        pasteLabel: `Paste your ${p.company} API key`,
+        checking: this.keyChecking === id,
+        saveText: this.keyChecking === id ? 'Checking…' : 'Save key',
+        keyError: this.keyErrors[id] || '',
         allowed: !!consent,
         canAllow: !consent && !asking,
         asking,
@@ -298,7 +309,7 @@ export default class Settings extends LightningElement {
         status: consent
           ? `Allowed on ${new Date(consent.at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}: ${consent.categories.length} kinds of data`
           : 'Not allowed',
-        consentText: `Routine will send the data you tick below to ${p.company} (${p.label}), only so it can answer your questions and suggest changes to your routine. Nothing is sent until you agree, and you can revoke this at any time.`,
+        consentText: `Routine will send the data you tick below to ${p.company} (${p.label}), only so it can answer your questions and suggest changes to your routine. It uses your own ${p.company} account and API key.${id === 'gemini' ? ' On Google’s free allowance, Google may use what’s sent to improve its products.' : ''} Nothing is sent until you agree, and you can revoke this at any time.`,
         categories: AI_CATEGORIES.map((c) => ({ ...c, checked: this.aiDraft.includes(c.id), key: `${id}-${c.id}` }))
       };
     });
@@ -355,13 +366,39 @@ export default class Settings extends LightningElement {
     this.saveAi(revokeConsent(this.ai, event.currentTarget.dataset.id));
   }
 
-  handleSaveKey(event) {
+  /** The provider whose key is being checked, and each one's last problem (RT-122). */
+  keyChecking = '';
+  keyErrors = {};
+
+  async handlePasteKey(event) {
     const id = event.currentTarget.dataset.id;
     const input = this.template.querySelector(`.ai-key[data-id="${id}"]`);
-    if (!input || !input.value.trim()) return;
-    saveKey(id, input.value);
-    input.value = '';
-    this.keyTick++;
+    const text = await readClipboard();
+    if (!input) return;
+    if (text) {
+      input.value = text;
+      this.keyErrors = { ...this.keyErrors, [id]: '' };
+    } else {
+      this.keyErrors = { ...this.keyErrors, [id]: 'Nothing to paste. Copy the key first, or long-press the box and choose Paste.' };
+    }
+  }
+
+  async handleSaveKey(event) {
+    const id = event.currentTarget.dataset.id;
+    const input = this.template.querySelector(`.ai-key[data-id="${id}"]`);
+    if (!input || this.keyChecking) return;
+    const key = input.value.trim();
+    this.keyChecking = id;
+    try {
+      await testKey(/** @type {any} */ (id), key);
+      saveKey(id, key);
+      input.value = '';
+      this.keyErrors = { ...this.keyErrors, [id]: '' };
+      this.keyTick++;
+    } catch (e) {
+      this.keyErrors = { ...this.keyErrors, [id]: e instanceof Error ? e.message : String(e) };
+    }
+    this.keyChecking = '';
   }
 
   handleRemoveKey(event) {

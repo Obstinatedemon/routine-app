@@ -6,7 +6,6 @@ import { allowPhoneCalendars, listPhoneCalendars, phoneCalendarAccess, phoneCale
 
 jest.mock('data/auth', () => ({ deleteAccount: jest.fn() }));
 jest.mock('data/firebase', () => ({ firebaseApp: jest.fn() }));
-jest.mock('firebase/ai', () => ({ getAI: jest.fn(), getGenerativeModel: jest.fn(), GoogleAIBackend: jest.fn() }));
 jest.mock('data/calendars', () => ({
   phoneCalendarsSupported: jest.fn(() => false),
   phoneCalendarAccess: jest.fn(),
@@ -572,6 +571,7 @@ describe('app-settings: AI assistant (RT-64, RT-38, RT-39)', () => {
     row(el, 'gemini').querySelector('.allow-ai').click();
     await flush();
     expect(row(el, 'gemini').querySelector('.consent-text').textContent).toMatch(/^Routine will send the data you tick below to Google \(Gemini\)/);
+    expect(row(el, 'gemini').querySelector('.consent-text').textContent).toMatch(/your own Google account and API key\. On Google’s free allowance, Google may use what’s sent to improve its products\./);
     const boxes = [...row(el, 'gemini').querySelectorAll('.ai-cat')];
     expect(boxes.filter((b) => b.checked).map((b) => b.dataset.category)).toEqual(['timetable', 'history', 'tasks']);
     boxes.find((b) => b.dataset.category === 'notes').checked = true;
@@ -588,7 +588,56 @@ describe('app-settings: AI assistant (RT-64, RT-38, RT-39)', () => {
     expect(row(el, 'gemini').querySelector('.ai-status').textContent).toBe('Not allowed');
   });
 
+  const reply = (status, body = {}) => Promise.resolve({ ok: status < 400, status, json: () => Promise.resolve(body) });
+
+  it('shows how to get a key for the chosen AI, with a link to the right page (RT-122)', async () => {
+    await store.saveSettings({ id: 's', updatedAt: 1, deleted: false, ai: { level: 'suggest', provider: 'claude' } });
+    const el = await mount();
+    const help = (id) => row(el, id).querySelector('.key-help');
+    expect(help('claude').open).toBe(true);
+    expect(help('gemini').open).toBe(false);
+    expect(help('gemini').querySelector('summary').textContent).toBe('How to get your Gemini key');
+    expect([...help('claude').querySelectorAll('.key-steps li')].map((li) => li.textContent)[1]).toMatch(/Billing/);
+    expect(help('claude').querySelector('.key-cost').textContent).toMatch(/Pro or Max plan doesn’t cover it/);
+    const link = help('gemini').querySelector('.get-key');
+    expect(link.getAttribute('href')).toBe('https://aistudio.google.com/app/apikey');
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.getAttribute('aria-label')).toBe('Get my Gemini key from Google AI Studio');
+  });
+
+  it('pastes the copied key, and says so when nothing was copied (RT-122)', async () => {
+    const readText = jest.fn().mockResolvedValueOnce('  AIza-copied ').mockResolvedValueOnce('');
+    Object.defineProperty(navigator, 'clipboard', { value: { readText }, configurable: true });
+    const el = await mount();
+    row(el, 'gemini').querySelector('.paste-key').click();
+    await flush();
+    expect(row(el, 'gemini').querySelector('.ai-key').value).toBe('AIza-copied');
+    row(el, 'gemini').querySelector('.paste-key').click();
+    await flush();
+    expect(row(el, 'gemini').querySelector('.key-error').textContent).toMatch(/^Nothing to paste/);
+    delete navigator.clipboard;
+  });
+
+  it('keeps a key only after the provider accepts it (RT-122)', async () => {
+    global.fetch = jest.fn(() => reply(400, { error: { details: [{ reason: 'API_KEY_INVALID' }] } }));
+    const el = await mount();
+    const input = row(el, 'gemini').querySelector('.ai-key');
+    input.value = 'AIza-wrong';
+    row(el, 'gemini').querySelector('.save-key').click();
+    await flush();
+    expect(row(el, 'gemini').querySelector('.key-error').textContent).toMatch(/^Google didn’t accept that key/);
+    expect(localStorage.getItem('routine:aiKeys')).toBeNull();
+    expect(input.value).toBe('AIza-wrong');
+    global.fetch = jest.fn(() => reply(200, { models: [] }));
+    row(el, 'gemini').querySelector('.save-key').click();
+    await flush();
+    expect(JSON.parse(localStorage.getItem('routine:aiKeys'))).toEqual({ gemini: 'AIza-wrong' });
+    expect(row(el, 'gemini').querySelector('.key-saved')).not.toBeNull();
+    expect(row(el, 'gemini').querySelector('.key-error')).toBeNull();
+  });
+
   it('saves a pasted key on this device only, not in settings', async () => {
+    global.fetch = jest.fn(() => reply(200, { data: [] }));
     const el = await mount();
     const input = row(el, 'claude').querySelector('.ai-key');
     input.value = 'sk-ant-123';

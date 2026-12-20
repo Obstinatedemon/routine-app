@@ -1,11 +1,9 @@
 // @ts-check
 // The AI assistant's providers, keys and consent (RT-64, RT-38, RT-39).
-// Gemini goes through Firebase AI Logic (no key in the app). Claude and
-// ChatGPT use a key the owner pastes; it stays on this device only, never in
-// the database, logs or prompts. No request is made to a provider before the
+// Every AI uses the owner's own account (RT-122): they paste their own API
+// key, never the app's. The key stays on this device only, never in the
+// database, logs or prompts. No request is made to a provider before the
 // owner has agreed to what it may read, and revoking stops the next request.
-import { getAI, getGenerativeModel, GoogleAIBackend } from 'firebase/ai';
-import { firebaseApp } from 'data/firebase';
 
 /** @typedef {'gemini' | 'claude' | 'openai'} AiProvider */
 /** @typedef {'off' | 'read' | 'suggest' | 'act'} AiLevel */
@@ -17,9 +15,39 @@ import { firebaseApp } from 'data/firebase';
 /** @typedef {{ role: 'user' | 'assistant', text: string, images?: { mimeType: string, data: string }[] }} AiMessage */
 
 export const AI_PROVIDERS = {
-  gemini: { label: 'Gemini', company: 'Google', model: 'gemini-3.8-flash', needsKey: false },
-  claude: { label: 'Claude', company: 'Anthropic', model: 'claude-sonnet-5-5', needsKey: true },
-  openai: { label: 'ChatGPT', company: 'OpenAI', model: 'gpt-5-mini', needsKey: true }
+  gemini: {
+    label: 'Gemini', company: 'Google', model: 'gemini-3.8-flash', site: 'Google AI Studio',
+    keyUrl: 'https://aistudio.google.com/app/apikey',
+    cost: 'Free to start: Google gives every account a free daily allowance. On the free allowance, Google may use what’s sent to improve its products.',
+    steps: [
+      'Tap “Get my key”. Google AI Studio opens; sign in with your Google account.',
+      'Tap “Create API key”. If it asks for a project, pick the one it suggests.',
+      'Tap the copy icon next to the new key.',
+      'Come back to Routine, tap “Paste”, then “Save key”.'
+    ]
+  },
+  claude: {
+    label: 'Claude', company: 'Anthropic', model: 'claude-sonnet-5-5', site: 'Claude Console',
+    keyUrl: 'https://console.anthropic.com/settings/keys',
+    cost: 'Paid: you buy API credit in the Claude Console. A Claude Pro or Max plan doesn’t cover it.',
+    steps: [
+      'Tap “Get my key”. The Claude Console opens; sign in or create an account.',
+      'Open Billing and add some credit (a few dollars lasts a long time).',
+      'Go to API keys, tap “Create key”, name it Routine, and copy it. It’s shown only once.',
+      'Come back to Routine, tap “Paste”, then “Save key”.'
+    ]
+  },
+  openai: {
+    label: 'ChatGPT', company: 'OpenAI', model: 'gpt-5-mini', site: 'OpenAI Platform',
+    keyUrl: 'https://platform.openai.com/api-keys',
+    cost: 'Paid: you buy API credit on the OpenAI Platform. A ChatGPT Plus or Pro plan doesn’t cover it.',
+    steps: [
+      'Tap “Get my key”. The OpenAI Platform opens; sign in with your ChatGPT account.',
+      'Open Settings › Billing and add some credit.',
+      'Go to API keys, tap “Create new secret key”, name it Routine, and copy it. It’s shown only once.',
+      'Come back to Routine, tap “Paste”, then “Save key”.'
+    ]
+  }
 };
 
 /** What the AI may read; notes, meetings and uploads are off until chosen. */
@@ -63,7 +91,7 @@ function keys() {
 
 /** @param {AiProvider} provider */
 export function hasKey(provider) {
-  return !AI_PROVIDERS[provider].needsKey || !!keys()[provider];
+  return !!keys()[provider];
 }
 
 /** @param {AiProvider} provider @param {string} key */
@@ -130,6 +158,8 @@ export function canAsk(ai, provider) {
 
 // ---- Sending ----
 
+const GEMINI_API = 'https://generativelanguage.googleapis.com/v1beta';
+
 export class AiError extends Error {
   /** @param {string} message @param {string} code */
   constructor(message, code) {
@@ -140,6 +170,12 @@ export class AiError extends Error {
 
 /** @param {Response} res @param {string} company */
 async function checked(res, company) {
+  // Google answers a wrong key with 400 API_KEY_INVALID, the others with 401.
+  if (res.status === 400 && company === 'Google') {
+    const body = await res.json().catch(() => ({}));
+    if (/API_KEY_INVALID|API key not valid/i.test(JSON.stringify(body))) throw new AiError(`${company} refused the API key. Check it in Settings › AI assistant.`, 'key');
+    throw new AiError(`${company} couldn’t answer. Try again.`, 'failed');
+  }
   if (res.status === 401 || res.status === 403) throw new AiError(`${company} refused the API key. Check it in Settings › AI assistant.`, 'key');
   if (res.status === 429) throw new AiError(`${company} is busy, or your quota is used up. Try again later.`, 'busy');
   if (!res.ok) throw new AiError(`${company} couldn’t answer. Try again.`, 'failed');
@@ -155,23 +191,23 @@ async function checked(res, company) {
  */
 export async function sendToProvider(provider, { system, messages }) {
   const p = AI_PROVIDERS[provider];
+  const key = keys()[provider];
   if (provider === 'gemini') {
-    const ai = getAI(firebaseApp(), { backend: new GoogleAIBackend() });
-    const model = getGenerativeModel(ai, { model: p.model, systemInstruction: system });
-    try {
-      const r = await model.generateContent({
+    const res = await fetch(`${GEMINI_API}/models/${p.model}:generateContent`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: system }] },
         contents: messages.map((m) => ({
           role: m.role === 'assistant' ? 'model' : 'user',
           parts: [{ text: m.text }, ...(m.images || []).map((i) => ({ inlineData: { mimeType: i.mimeType, data: i.data } }))]
         }))
-      });
-      return r.response.text();
-    } catch (e) {
-      if (/quota|429|exhausted/i.test(String(e && e.message))) throw new AiError('Gemini is busy, or today’s free quota is used up. Try again later.', 'busy');
-      throw new AiError('Gemini couldn’t answer. Try again.', 'failed');
-    }
+      })
+    });
+    const data = await checked(res, p.company);
+    const parts = (data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || [];
+    return parts.map((x) => x.text || '').join('');
   }
-  const key = keys()[provider];
   if (provider === 'claude') {
     const res = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
@@ -211,4 +247,33 @@ export async function sendToProvider(provider, { system, messages }) {
   });
   const data = await checked(res, p.company);
   return (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '';
+}
+
+/**
+ * Check a key with its provider before keeping it (RT-122). Listing the
+ * models costs nothing and needs a valid key.
+ * @param {AiProvider} provider
+ * @param {string} key
+ * @returns {Promise<void>} rejects with an AiError saying what's wrong
+ */
+export async function testKey(provider, key) {
+  const p = AI_PROVIDERS[provider];
+  const k = key.trim();
+  if (!k) throw new AiError(`Paste your ${p.company} API key first.`, 'key');
+  let res;
+  try {
+    if (provider === 'gemini') res = await fetch(`${GEMINI_API}/models?pageSize=1`, { headers: { 'x-goog-api-key': k } });
+    else if (provider === 'claude') {
+      res = await fetch('https://api.anthropic.com/v1/models?limit=1', {
+        headers: { 'x-api-key': k, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' }
+      });
+    } else res = await fetch('https://api.openai.com/v1/models', { headers: { authorization: `Bearer ${k}` } });
+  } catch {
+    throw new AiError(`Couldn’t reach ${p.company}. Check your internet connection and try again.`, 'network');
+  }
+  if (res.ok) return;
+  if ([400, 401, 403].includes(res.status)) {
+    throw new AiError(`${p.company} didn’t accept that key. Copy it again from ${p.site} and paste the whole key.`, 'key');
+  }
+  await checked(res, p.company);
 }

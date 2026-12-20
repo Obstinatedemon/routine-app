@@ -127,18 +127,31 @@
         <template for:each={aiProviders} for:item="p">
           <div key={p.id} class="ai-row" data-id={p.id}>
             <p class="ai-head"><strong>{p.label}</strong> <span class="hint ai-status">{p.status}</span></p>
-            <template lwc:if={p.needsKey}>
-              <template lwc:if={p.hasKey}>
-                <p class="hint key-saved">Key saved on this device only.</p>
-                <button type="button" class="later remove-key" data-id={p.id} onclick={handleRemoveKey}>Remove key</button>
-              </template>
-              <template lwc:else>
-                <label class="field">
-                  <span>{p.keyLabel}</span>
+            <template lwc:if={p.hasKey}>
+              <p class="hint key-saved">Your key is saved on this device only.</p>
+              <button type="button" class="later remove-key" data-id={p.id} onclick={handleRemoveKey}>Remove key</button>
+            </template>
+            <template lwc:else>
+              <details class="key-help" open={p.helpOpen}>
+                <summary>How to get your {p.label} key</summary>
+                <p class="hint key-cost">{p.cost}</p>
+                <ol class="key-steps">
+                  <template for:each={p.steps} for:item="st">
+                    <li key={st.key}>{st.text}</li>
+                  </template>
+                </ol>
+                <a class="get-key" href={p.keyUrl} target="_blank" rel="noopener noreferrer" aria-label={p.getKeyLabel}>Get my key</a>
+              </details>
+              <label class="field">
+                <span>{p.keyLabel}</span>
+                <span class="key-input">
                   <input type="password" class="ai-key" data-id={p.id} autocomplete="off" spellcheck="false" />
-                </label>
-                <button type="button" class="later save-key" data-id={p.id} onclick={handleSaveKey}>Save key on this device</button>
-              </template>
+                  <button type="button" class="later paste-key" data-id={p.id} aria-label={p.pasteLabel} onclick={handlePasteKey}>Paste</button>
+                </span>
+              </label>
+              <p lwc:if={p.keyError} class="error key-error" role="alert">{p.keyError}</p>
+              <button type="button" class="save save-key" data-id={p.id} disabled={p.checking} onclick={handleSaveKey}>{p.saveText}</button>
+              <p class="hint">Routine checks the key with {p.company}, then keeps it on this device only. It never goes to Routine’s servers or into a prompt.</p>
             </template>
             <button lwc:if={p.canAllow} type="button" class="later allow-ai" data-id={p.id} aria-label={p.allowLabel} onclick={handleAiAllow}>Allow…</button>
             <button lwc:if={p.allowed} type="button" class="later revoke-ai" data-id={p.id} aria-label={p.revokeLabel} onclick={handleAiRevoke}>Revoke</button>

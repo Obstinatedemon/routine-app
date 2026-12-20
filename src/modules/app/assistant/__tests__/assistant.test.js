@@ -23,7 +23,6 @@ jest.mock('data/voice', () => ({
 jest.mock('@capacitor-community/speech-recognition', () => ({ SpeechRecognition: {} }));
 jest.mock('@capacitor-community/text-to-speech', () => ({ TextToSpeech: {} }));
 jest.mock('data/firebase', () => ({ firebaseApp: jest.fn() }));
-jest.mock('firebase/ai', () => ({ getAI: jest.fn(), getGenerativeModel: jest.fn(), GoogleAIBackend: jest.fn() }));
 
 const flush = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
 const $ = (el, sel) => el.shadowRoot.querySelector(sel);
@@ -53,6 +52,7 @@ async function send(el, text) {
 
 beforeEach(async () => {
   localStorage.clear();
+  localStorage.setItem('routine:aiKeys', JSON.stringify({ gemini: 'test-key' })); // every AI needs the user's own key (RT-122)
   sessionStorage.clear();
   jest.clearAllMocks();
   store = createLocalStore('assistant-ui');

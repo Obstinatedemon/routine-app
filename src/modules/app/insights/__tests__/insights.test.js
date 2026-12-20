@@ -17,7 +17,6 @@ jest.mock('data/files', () => {
   };
 });
 jest.mock('data/firebase', () => ({ firebaseApp: jest.fn() }));
-jest.mock('firebase/ai', () => ({ getAI: jest.fn(), getGenerativeModel: jest.fn(), GoogleAIBackend: jest.fn() }));
 
 const flush = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
 const $ = (el, sel) => el.shadowRoot.querySelector(sel);
