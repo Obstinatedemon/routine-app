@@ -63,3 +63,54 @@ button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-
 .msg.ai { border-radius: 20px 20px 20px 6px; box-shadow: var(--shadow); }
 .proposal { border-radius: 16px; }
 .msg.user { border-radius: 20px 20px 6px 20px; }
+
+/* ---- As on the design (RT-114): light tabs, bubbles, suggestions, a pinned message bar. ---- */
+.assistant { padding-bottom: 96px; }
+.tabs { display: flex; gap: 18px; padding: 0 4px; }
+.tab {
+  position: relative; min-height: 40px; padding: 0; border: 0; border-radius: 0; background: none; color: var(--muted); font: 700 14px var(--font);
+}
+.tab.on { background: none; color: var(--ink); }
+.tab.on::after { content: ''; position: absolute; left: 0; right: 0; bottom: 4px; height: 3px; border-radius: 2px; background: var(--accent); }
+.chat-tools { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; }
+.chat-tools .who { display: block; }
+.chat-tools select { min-height: 36px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--card); box-shadow: var(--shadow); font-size: 14px; font-weight: 600; }
+.chat-tools .voice { padding: 0 14px; border-radius: 18px; background: var(--card); }
+.chat-tools .voice summary { min-height: 36px; display: flex; align-items: center; font-size: 14px; }
+.chat-tools .voice[open] { flex-basis: 100%; padding-bottom: 10px; }
+.msg { max-width: 82%; padding: 12px 16px; }
+.msg .text { font-size: 15px; }
+.suggest { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip-q {
+  min-height: 38px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--card);
+  color: var(--ink); font: 14px var(--font); cursor: pointer;
+}
+.chip-q[disabled] { opacity: 0.6; }
+.composer {
+  position: fixed; z-index: 4; left: 12px; right: 12px; bottom: calc(86px + env(safe-area-inset-bottom));
+  max-width: 736px; margin: 0 auto; display: grid; gap: 6px;
+}
+.composer .attach { display: flex; gap: 8px; justify-content: flex-start; }
+.pick {
+  min-height: 40px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--card); color: var(--ink);
+  box-shadow: var(--shadow); font: 600 14px var(--font); cursor: pointer;
+}
+.composer .pending-file, .composer .mic-state {
+  justify-self: start; margin: 0; padding: 6px 12px; border-radius: 999px; background: var(--card); box-shadow: var(--shadow); font-size: 13px;
+}
+.ask {
+  display: flex; align-items: center; gap: 6px; padding: 6px 6px 6px 18px; border-radius: 28px;
+  background: var(--card); box-shadow: 0 4px 20px rgba(22, 24, 29, 0.12);
+}
+.ask textarea {
+  flex-grow: 1; min-width: 0; min-height: 40px; max-height: 120px; padding: 10px 0; border: 0; background: none; resize: none; outline: none;
+}
+.ask:focus-within { box-shadow: 0 0 0 2px var(--accent), 0 4px 20px rgba(22, 24, 29, 0.12); }
+.icon-btn, .composer .mic, .send {
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 40px; height: 40px; min-height: 40px; padding: 0;
+  border: 0; border-radius: 50%; background: none; color: var(--ink); cursor: pointer;
+}
+.composer .mic { background: var(--fill); }
+.composer .mic.on { background: #b42318; color: #fff; }
+.send { background: var(--accent); color: #fff; }
+.send[disabled] { opacity: 0.6; }

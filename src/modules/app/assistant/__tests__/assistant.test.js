@@ -244,3 +244,35 @@ describe('insights and check-ins in the chat (RT-67, RT-69)', () => {
     expect($$(el, '.msg .text').map((m) => m.textContent)).toEqual(['Give me insights on my Gym blocks', 'Mornings work best for you.']);
   });
 });
+
+describe('as on the design (RT-114)', () => {
+  it('sends a suggestion as the question, and keeps who said what for screen readers', async () => {
+    await setAi('suggest');
+    sendToProvider.mockResolvedValue('18 of 22 gym sessions done.');
+    const el = await mount();
+    expect($$(el, '.chip-q').map((b) => b.textContent)).toEqual(['How did my week go?', 'Plan tomorrow', 'What’s next today?']);
+    $$(el, '.chip-q')[0].click();
+    await flush();
+    expect(sendToProvider).toHaveBeenCalled();
+    expect($$(el, '.msg .text').map((t) => t.textContent)).toEqual(['How did my week go?', '18 of 22 gym sessions done.']);
+    expect($(el, '.who-said').classList.contains('sr-only')).toBe(true);
+  });
+
+  it('opens Camera, Screenshot and Document from the paperclip, and closes after a pick', async () => {
+    const el = await mount();
+    const toggle = $(el, '.attach-toggle');
+    expect(toggle.getAttribute('aria-label')).toBe('Attach a photo or document');
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect($(el, '.pick')).toBeNull();
+    toggle.click();
+    await flush();
+    expect($$(el, '.pick').map((b) => b.textContent)).toEqual(['Camera', 'Screenshot', 'Document']);
+    const input = $(el, '.file-doc');
+    input.click = jest.fn();
+    $$(el, '.pick')[2].click();
+    await flush();
+    expect(input.click).toHaveBeenCalled();
+    expect($(el, '.pick')).toBeNull();
+    expect($(el, '.send').getAttribute('aria-label')).toBe('Send');
+  });
+});

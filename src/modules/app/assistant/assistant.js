@@ -187,7 +187,27 @@ export default class Assistant extends LightningElement {
 
   // ---- Attachments (RT-66) ----
 
+  /** Questions to start from, as on the design (RT-114). */
+  get suggestions() {
+    return ['How did my week go?', 'Plan tomorrow', 'What’s next today?'];
+  }
+
+  handleSuggest(event) {
+    this.send(event.currentTarget.dataset.q);
+  }
+
+  attachOpen = false;
+
+  get attachExpanded() {
+    return String(this.attachOpen);
+  }
+
+  handleAttachToggle() {
+    this.attachOpen = !this.attachOpen;
+  }
+
   handlePick(event) {
+    this.attachOpen = false;
     this.template.querySelector(`.file-${event.currentTarget.dataset.kind}`).click();
   }
 
