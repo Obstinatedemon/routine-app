@@ -23,7 +23,6 @@ input[type='time'], select {
 .cal-row { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 15px; }
 .cal-row input { width: 20px; height: 20px; accent-color: var(--accent); }
 .cal-dot { width: 10px; height: 10px; border-radius: 5px; flex-shrink: 0; }
-.web-connect, .web-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 /* AI assistant (RT-64, RT-38) */
 .ai-row { display: grid; gap: 8px; padding: 10px 0; border-top: 1px solid var(--line); }
 .ai-head { margin: 0; font-size: 15px; }
